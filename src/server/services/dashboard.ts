@@ -1,7 +1,9 @@
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
-import { courses, taskChanges, tasks, type User } from "../db/schema";
+import { courses, importBatches, taskChanges, tasks, type User } from "../db/schema";
+import { weekOfDate } from "../core/terms";
+import { userContext } from "./context";
 import { getCatalog } from "./catalog";
 import { pendingReviewCount } from "./imports";
 import { courseRef, isOverdue, listPendingConflicts, loadTaskDTOs } from "./tasks";
@@ -54,7 +56,41 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
       course: courseRef(r.course),
     }));
   const catalog = await getCatalog(db, user);
+  const ctx = await userContext(db, user);
+  let term: DashboardDTO["term"] = null;
+  if (ctx.term) {
+    const inFinals = !!(ctx.term.finalsStart && ctx.term.finalsEnd && now.toISODate()! >= ctx.term.finalsStart && now.toISODate()! <= ctx.term.finalsEnd);
+    const wk = weekOfDate(now, ctx.term);
+    term = { name: ctx.term.name, week: wk !== null && wk >= 0 && wk <= 11 ? wk : null, inFinals };
+  }
+  const conflicts = await listPendingConflicts(db, user.id);
+  const toReview = await pendingReviewCount(db, user.id);
+  const endOfWeek = now.plus({ days: 7 }).toISO()!;
+  const nowIso = now.toISO()!;
+  const futureOpen = open.filter((t) => at(t) && iso(at(t)) >= nowIso).sort(byDate);
+  const [{ n: committed }] = await db.select({ n: sql<number>`count(*)::int` }).from(importBatches).where(and(eq(importBatches.userId, user.id), eq(importBatches.status, "committed")));
+  const canvas = catalog.find((c) => c.kind === "canvas");
+  const gmail = catalog.find((c) => c.kind === "gmail");
+  const setup: DashboardDTO["setup"] = [
+    { id: "term", label: "Pick your academic term", description: "So “Week 5” and “finals week” resolve to real dates.", done: !!ctx.term, href: "/settings#term" },
+    { id: "canvas", label: "Connect Canvas", description: "Paste your Calendar Feed link — assignments sync automatically.", done: !!canvas?.connections.some((c) => c.status === "connected"), href: "/integrations#canvas" },
+    { id: "import", label: "Import a syllabus or course site", description: "PDFs, pasted text, course websites and GitHub repos.", done: Number(committed) > 0 || all.some((t) => t.sourceTypes.some((s) => ["syllabus_pdf", "syllabus_text", "web", "github"].includes(s))), href: "/review" },
+    { id: "gmail", label: "Connect Gmail or import an email", description: "Catch extensions and cancellations announced by email.", done: !!gmail?.connections.length || all.some((t) => t.sourceTypes.some((s) => ["gmail", "email_file", "email_text"].includes(s))), href: "/integrations#gmail" },
+    { id: "notify", label: "Turn on email or push reminders", description: "Get reminded even when Due Reminder isn't open.", done: ctx.settings.channels.email || ctx.settings.channels.push, href: "/settings#channels" },
+  ];
   return {
+    user: { name: user.name, isDemo: user.isDemo },
+    term,
+    stats: {
+      dueToday: today.length,
+      dueThisWeek: open.filter((t) => !EXAM(t) && at(t) && iso(at(t)) >= sod && iso(at(t)) <= endOfWeek).length,
+      overdue: overdue.length,
+      examsSoon: exams.filter((t) => at(t) && iso(at(t)) <= in14).length,
+      toReview,
+      conflicts: conflicts.length,
+    },
+    nextUp: futureOpen[0] ?? null,
+    setup,
     now: now.toISO()!,
     timezone: user.timezone,
     today,
@@ -64,8 +100,8 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
     completed,
     needsDate,
     recentChanges,
-    conflicts: await listPendingConflicts(db, user.id),
-    pendingReviewItems: await pendingReviewCount(db, user.id),
+    conflicts,
+    pendingReviewItems: toReview,
     sources: catalog.map((c) => ({ kind: c.kind, name: c.name, status: c.status, lastSyncedAt: c.connections.map((x) => x.lastSyncedAt).filter(Boolean).sort().pop() ?? null, detail: c.statusDetail })),
   };
 }

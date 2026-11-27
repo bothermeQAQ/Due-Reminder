@@ -251,6 +251,11 @@ export interface SettingsDTO {
 export interface DashboardDTO {
   now: string;
   timezone: string;
+  user: { name: string | null; isDemo: boolean };
+  term: { name: string; week: number | null; inFinals: boolean } | null;
+  stats: { dueToday: number; dueThisWeek: number; overdue: number; examsSoon: number; toReview: number; conflicts: number };
+  nextUp: TaskDTO | null;
+  setup: Array<{ id: string; label: string; description: string; done: boolean; href: string }>;
   today: TaskDTO[];
   upcoming: TaskDTO[];
   exams: TaskDTO[];
