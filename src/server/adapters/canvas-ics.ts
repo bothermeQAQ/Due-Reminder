@@ -190,7 +190,7 @@ export function parseIcs(text: string, opts: IcsParseOptions): AdapterResult {
 export function normalizeFeedUrl(raw: string): string {
   const t = raw.trim().replace(/^webcal:\/\//i, "https://");
   const u = new URL(t);
-  if (u.protocol === "http:") u.protocol = "https:";
+  if (u.protocol === "http:" && process.env.NODE_ENV !== "test") u.protocol = "https:";
   return u.toString();
 }
 

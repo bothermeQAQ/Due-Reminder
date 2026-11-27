@@ -139,6 +139,8 @@ export function findDates(rawText: string, ctx: DateContext): FoundDate[] {
       }
       continue;
     }
+    // Vague relative phrases ("the week before", "a few days later") don't name a day.
+    if (!/\d|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun|today|tonight|tomorrow|noon|midnight)/i.test(r.text)) continue;
     // "this week", "next month" are not days.
     if (/^(this|next|last|coming)\s+(week|month|year|quarter|semester|term)$/i.test(r.text.trim())) continue;
     // Drop matches that are only a month name ("may") or a bare number.

@@ -52,7 +52,7 @@ export interface ExtractContext extends DateContext {
 
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
-  "(?:final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term(?:\\s+exam)?|homework|hw|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final)";
+  "(?:final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset)(?=\\s*#?\\d)|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final)";
 const TITLE_RE = new RegExp(
   `\\b(?:(?:weekly|in-class|take-home|online|written|group|individual)\\s+)?${TITLE_CORE}(?:\\s*#?\\s*0*\\d{1,3}[a-z]?\\b)?(?:\\s*[:\\-–]\\s*(?!\\s*(?:due|deadline|tbd|tba|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|week|wk|in-class|in class|on|at|by)[a-z]*\\b)[A-Za-z][^,;.()\\n|]{1,60})?`,
   "gi",
@@ -93,7 +93,11 @@ interface TitleHit {
   title: string;
   index: number;
   raw: string;
+  /** Unnumbered, non-major, lower-case or determiner-led mention ("a Python project", "this assignment"). */
+  weak: boolean;
 }
+
+const MAJOR_TITLE = /final\s+(exam|examination|project|paper|report|presentation)|mid-?\s?term|proposal|milestone|presentation|capstone/i;
 
 function findTitles(text: string): TitleHit[] {
   const hits: TitleHit[] = [];
@@ -107,7 +111,11 @@ function findTitles(text: string): TitleHit[] {
     if (/^final$/i.test(title)) title = "Final Exam";
     if (/^(test|report|reading|paper|proposal|worksheet|reflection)$/i.test(title) && !/\bdue\b/i.test(text)) continue;
     if (title.length < 2) continue;
-    hits.push({ title: titleCase(title), index: m.index, raw: m[0] });
+    const before = text.slice(Math.max(0, m.index - 30), m.index);
+    const generic = !/\d/.test(raw) && !MAJOR_TITLE.test(raw);
+    const capitalized = /^[A-Z]/.test(raw.trim());
+    const determiner = /\b(a|an|this|that|the|your|each|every|our|my|their|its|any|first|next|last|previous|same|python|new)\s+$/i.test(before);
+    hits.push({ title: titleCase(title), index: m.index, raw: m[0], weak: generic && (!capitalized || determiner) });
   }
   // Remove hits fully contained in a previous one.
   return hits.filter((h, i) => !hits.some((o, j) => j !== i && o.index <= h.index && o.index + o.raw.length >= h.index + h.raw.length && o.raw.length > h.raw.length));
@@ -406,12 +414,12 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
 
   const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false) => {
     const titles = findTitles(segment);
-    const parts: Array<{ title: string | null; text: string; titleIndex: number }> = [];
+    const parts: Array<{ title: string | null; text: string; titleIndex: number; weak?: boolean }> = [];
     if (titles.length > 1) {
       for (let i = 0; i < titles.length; i++) {
         const start = titles[i].index;
         const end = i + 1 < titles.length ? titles[i + 1].index : segment.length;
-        parts.push({ title: titles[i].title, text: segment.slice(start, end), titleIndex: 0 });
+        parts.push({ title: titles[i].title, text: segment.slice(start, end), titleIndex: 0, weak: titles[i].weak });
       }
       // dates before the first title apply to all parts (e.g. "Oct 6: HW1, Quiz 1")
       const prefix = segment.slice(0, titles[0].index);
@@ -419,7 +427,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         inheritedRow = findDates(prefix, ctx)[0];
       }
     } else if (titles.length === 1) {
-      parts.push({ title: titles[0].title, text: segment, titleIndex: titles[0].index });
+      parts.push({ title: titles[0].title, text: segment, titleIndex: titles[0].index, weak: titles[0].weak });
     } else if (ctx.defaultTitle && /\b(due|deadline|submit)\b/i.test(segment)) {
       parts.push({ title: ctx.defaultTitle, text: segment, titleIndex: 0 });
     } else {
@@ -436,6 +444,13 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const resolved =
         resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn, titleIndex: part.titleIndex }) ??
         (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn }));
+      if (part.weak && !dueColumn && !intentful) {
+        // Prose mentions ("now you're working on a Python project…") are not deadlines unless the
+        // sentence explicitly states one.
+        const explicit = findDates(part.text, ctx).some((d) => d.dayCertain);
+        const isExamType = EXAM_TYPES.includes(type);
+        if (isExamType ? !explicit : !(/\b(due|deadline)\b/i.test(part.text) && (explicit || (resolved && resolved.status !== "derived")))) continue;
+      }
       if (!resolved && !intentful) {
         // Recurrence: "Reading responses due every Sunday at 11:59pm".
         const rec = findRecurrence(part.text);
@@ -578,7 +593,27 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     }
     for (const seg of segmentsOf(text)) emit(seg, block, null);
   }
-  return { candidates: dedupeWithinDocument(candidates), warnings };
+  return { candidates: pruneRedundantSeries(dedupeWithinDocument(candidates)), warnings };
+}
+
+/**
+ * A recurring rule ("assignments are always due on Tuesday") is redundant when the source also
+ * lists the individual items: drop the generated series if ≥2 explicit items of the same kind fall
+ * on the series' dates.
+ */
+export function pruneRedundantSeries(cands: Candidate[]): Candidate[] {
+  const series = new Map<string, Candidate[]>();
+  for (const c of cands) if (c.seriesKey) series.set(c.seriesKey, [...(series.get(c.seriesKey) ?? []), c]);
+  if (series.size === 0) return cands;
+  const explicit = cands.filter((c) => !c.seriesKey && c.dueAt);
+  const drop = new Set<string>();
+  for (const [key, inst] of series) {
+    const days = new Set(inst.map((c) => c.dueAt?.slice(0, 10)));
+    const fam = (t: string) => (["assignment", "homework", "paper", "project"].includes(t) ? "work" : t);
+    const hits = explicit.filter((e) => fam(e.type) === fam(inst[0].type) && days.has(e.dueAt!.slice(0, 10)));
+    if (hits.length >= 2) drop.add(key);
+  }
+  return cands.filter((c) => !c.seriesKey || !drop.has(c.seriesKey));
 }
 
 /** Same title + same due date twice in one document → keep the most confident. */

@@ -144,7 +144,7 @@ export function inferType(text: string): TaskType {
   if (/\bdiscussion (post|assignment|board|response|worksheet)|\bdiscussion\s*#?\d/.test(t)) return "discussion";
   if (/\breading|\bread\b|\bchapter\b|\bresponse\b/.test(t)) return "reading";
   if (/\b(homework|hw\s*\d|hw\b|problem set|pset|ps\s*\d)/.test(t)) return "homework";
-  if (/\b(assignment|assn|asgn|pa\s*\d|worksheet|exercise)/.test(t)) return "assignment";
+  if (/\b(assignment|assn|asgn|pa\s*\d|mp\s*\d|worksheet|exercise)/.test(t)) return "assignment";
   return "other";
 }
 
