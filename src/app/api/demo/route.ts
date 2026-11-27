@@ -5,7 +5,7 @@ import { clientIp, rateLimit } from "@/server/security/rate-limit";
 
 /** Start an isolated, temporary demo sandbox (no personal accounts needed). */
 export const POST = publicRoute(async ({ db, req }) => {
-  await rateLimit(db, `demo:${clientIp(req.headers)}`, 20, 3600);
+  await rateLimit(db, `demo:${clientIp(req.headers)}`, Number(process.env.DEMO_RATE_LIMIT_PER_HOUR ?? 20), 3600);
   const user = await createDemoUser(db);
   const s = await createSession(db, user.id, req.headers.get("user-agent"));
   await setSessionCookie(s.token, s.expiresAt < user.demoExpiresAt! ? s.expiresAt : user.demoExpiresAt!);
