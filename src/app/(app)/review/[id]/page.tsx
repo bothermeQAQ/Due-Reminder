@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, localInputToIso, TYPE_LABELS } from "@/lib/format";
 import type { ImportBatchDTO, ImportItemDTO, TaskType } from "@/lib/types";
-import { Badge, Button, Card, cn, Empty, ErrorText, Input, Label, Modal, Select, Spinner, useToast } from "@/components/ui";
+import { Badge, Button, Card, cn, Empty, ErrorText, Input, Label, ListSkeleton, Modal, Select, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { useTz } from "@/components/shell/useTz";
 
@@ -20,6 +20,28 @@ const ACTION: Record<string, { label: string; color: string }> = {
   skip: { label: "Skipped", color: "gray" },
   invalid: { label: "Invalid", color: "red" },
 };
+
+function chipLabel(k: string, n: number) {
+  const one = n === 1;
+  switch (k) {
+    case "create":
+      return one ? "new task" : "new tasks";
+    case "update":
+      return one ? "update to an existing task" : "updates to existing tasks";
+    case "merge":
+      return one ? "matches an existing task" : "match existing tasks";
+    case "duplicate":
+      return "already imported";
+    case "conflict":
+      return one ? "conflict" : "conflicts";
+    case "cancel":
+      return one ? "cancellation" : "cancellations";
+    case "needsdate":
+      return one ? "needs a date" : "need a date";
+    default:
+      return k;
+  }
+}
 
 function confColor(c: number) {
   return c >= 0.8 ? "green" : c >= 0.6 ? "yellow" : "red";
@@ -136,7 +158,7 @@ export default function BatchPage() {
     router.push("/review");
   };
   if (error) return <p className="text-red-600">{(error as Error).message}</p>;
-  if (!b) return <Spinner />;
+  if (!b) return <ListSkeleton rows={6} />;
   const warnings = (b.meta?.warnings as string[] | undefined) ?? [];
   const accepted = b.items!.filter((i) => i.decision === "accepted").length;
   return (
@@ -156,13 +178,10 @@ export default function BatchPage() {
         actions={
           open ? (
             <>
-              <Button onClick={() => all("accepted")}>Select all</Button>
-              <Button onClick={() => all("rejected")}>Select none</Button>
-              <Button variant="ghost" onClick={discard}>
+              <Button size="sm" onClick={() => all("accepted")}>Select all</Button>
+              <Button size="sm" onClick={() => all("rejected")}>Select none</Button>
+              <Button size="sm" variant="ghost" onClick={discard}>
                 Discard
-              </Button>
-              <Button variant="primary" loading={busy} onClick={commit} disabled={accepted === 0}>
-                Import {accepted} selected
               </Button>
             </>
           ) : (
@@ -170,8 +189,24 @@ export default function BatchPage() {
           )
         }
       />
+      {b.items!.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {Object.entries(
+            b.items!.reduce<Record<string, number>>((m, i) => {
+              const k = i.candidate.dateStatus === "week_only" || i.candidate.dateStatus === "tbd" ? "needsdate" : i.previewAction ?? "create";
+              m[k] = (m[k] ?? 0) + 1;
+              return m;
+            }, {}),
+          ).map(([k, n]) => (
+            <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-medium text-slate-700 shadow-card ring-1 ring-slate-200/70">
+              <span className={cn("h-2 w-2 rounded-full", k === "create" ? "bg-brand-500" : k === "update" || k === "cancel" ? "bg-violet-500" : k === "conflict" ? "bg-amber-500" : k === "needsdate" ? "bg-amber-300" : k === "merge" ? "bg-emerald-500" : "bg-slate-300")} />
+              {n} {chipLabel(k, n)}
+            </span>
+          ))}
+        </div>
+      )}
       {warnings.length > 0 && (
-        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="mb-4 rounded-xl bg-amber-50 p-3.5 text-[13px] text-amber-900 ring-1 ring-amber-200">
           <ul className="list-disc space-y-0.5 pl-5">
             {warnings.map((w, i) => (
               <li key={i}>{w}</li>
@@ -247,6 +282,18 @@ export default function BatchPage() {
           </ul>
         )}
       </Card>
+      {open && b.items!.length > 0 && (
+        <div className="sticky bottom-20 z-20 mt-4 md:bottom-4">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-pop">
+            <span className="text-[13px]">
+              <strong>{accepted}</strong> of {b.items!.length} selected
+            </span>
+            <Button variant="primary" loading={busy} onClick={commit} disabled={accepted === 0}>
+              Import {accepted} selected
+            </Button>
+          </div>
+        </div>
+      )}
       <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit before importing">
         {editing && (
           <EditItem

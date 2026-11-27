@@ -96,7 +96,7 @@ export default function CalendarPage() {
           )}
           {view === "month" && (
             <div className="overflow-x-auto">
-              <div className="grid min-w-[640px] grid-cols-7 border-l border-t border-slate-200 text-xs">
+              <div className="grid min-w-[640px] grid-cols-7 overflow-hidden rounded-lg border-l border-t border-slate-200 text-xs">
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
                   <div key={d} className="border-b border-r border-slate-200 bg-slate-50 px-1.5 py-1 font-medium text-slate-600">
                     {d}
@@ -107,7 +107,9 @@ export default function CalendarPage() {
                   const items = byDay.get(k) ?? [];
                   return (
                     <div key={k} className={cn("min-h-24 border-b border-r border-slate-200 p-1", d.month !== cursor.month && "bg-slate-50/60 text-slate-400")}>
-                      <div className={cn("mb-0.5 text-right text-[11px]", k === today && "font-bold text-blue-700")}>{d.day}</div>
+                      <div className="mb-0.5 flex justify-end">
+                        <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px]", k === today ? "bg-brand-600 font-semibold text-white" : "text-slate-500")}>{d.day}</span>
+                      </div>
                       <div className="space-y-0.5">
                         {items.slice(0, 4).map((t) => (
                           <Chip key={t.id} t={t} tz={tz} hrefFor={hrefFor} />
@@ -126,7 +128,7 @@ export default function CalendarPage() {
                 const k = d.toISODate()!;
                 const items = byDay.get(k) ?? [];
                 return (
-                  <div key={k} className={cn("min-h-40 rounded-md border border-slate-200 p-2", k === today && "border-blue-400 bg-blue-50/40")}>
+                  <div key={k} className={cn("min-h-40 rounded-xl border border-slate-200 bg-white p-2", k === today && "border-brand-300 bg-brand-50/40")}>
                     <div className="mb-1 text-xs font-medium text-slate-600">{d.toFormat("ccc d")}</div>
                     <div className="space-y-1">
                       {items.length === 0 && <div className="text-[11px] text-slate-400">—</div>}
@@ -146,7 +148,7 @@ export default function CalendarPage() {
               <div className="space-y-4">
                 {[...new Set(listItems.map((t) => DateTime.fromISO(when(t)!, { zone: tz }).toISODate()!))].map((day) => (
                   <div key={day}>
-                    <h3 className={cn("text-xs font-semibold uppercase tracking-wide text-slate-500", day === today && "text-blue-700")}>{DateTime.fromISO(day, { zone: tz }).toFormat("cccc, LLL d")}</h3>
+                    <h3 className={cn("text-xs font-semibold uppercase tracking-wide text-slate-500", day === today && "text-brand-700")}>{DateTime.fromISO(day, { zone: tz }).toFormat("cccc, LLL d")}</h3>
                     <ul className="divide-y divide-slate-100">
                       {listItems
                         .filter((t) => DateTime.fromISO(when(t)!, { zone: tz }).toISODate() === day)

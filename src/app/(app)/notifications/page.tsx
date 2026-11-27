@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { AlarmClock, Bell, GitCompare, History, Newspaper, PlugZap, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { fmtDate, relative } from "@/lib/format";
 import type { NotificationDTO } from "@/lib/types";
@@ -7,15 +8,15 @@ import { Badge, Button, Card, cn, Empty, Spinner, useToast } from "@/components/
 import { PageHeader } from "@/components/shell/PageHeader";
 import { useTz } from "@/components/shell/useTz";
 
-const KIND: Record<string, { label: string; color: string }> = {
-  reminder: { label: "Reminder", color: "blue" },
-  overdue: { label: "Overdue", color: "red" },
-  change: { label: "Deadline change", color: "purple" },
-  new_task: { label: "New task", color: "green" },
-  conflict: { label: "Needs review", color: "yellow" },
-  digest: { label: "Daily digest", color: "gray" },
-  sync_error: { label: "Sync problem", color: "red" },
-  test: { label: "Test", color: "gray" },
+const KIND: Record<string, { label: string; color: string; icon: LucideIcon; tone: string }> = {
+  reminder: { label: "Reminder", color: "blue", icon: AlarmClock, tone: "bg-brand-50 text-brand-600" },
+  overdue: { label: "Overdue", color: "red", icon: TriangleAlert, tone: "bg-red-50 text-red-600" },
+  change: { label: "Deadline change", color: "purple", icon: History, tone: "bg-violet-50 text-violet-600" },
+  new_task: { label: "New task", color: "green", icon: Sparkles, tone: "bg-emerald-50 text-emerald-600" },
+  conflict: { label: "Needs review", color: "yellow", icon: GitCompare, tone: "bg-amber-50 text-amber-600" },
+  digest: { label: "Daily digest", color: "gray", icon: Newspaper, tone: "bg-slate-100 text-slate-600" },
+  sync_error: { label: "Sync problem", color: "red", icon: PlugZap, tone: "bg-red-50 text-red-600" },
+  test: { label: "Test", color: "gray", icon: Bell, tone: "bg-slate-100 text-slate-600" },
 };
 
 export default function NotificationsPage() {
@@ -58,10 +59,13 @@ export default function NotificationsPage() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {data.items.map((n) => {
-              const k = KIND[n.kind] ?? { label: n.kind, color: "gray" };
+              const k = KIND[n.kind] ?? KIND.test;
               return (
-                <li key={n.id} className={cn("flex gap-3 py-3", !n.readAt && "bg-blue-50/40")}>
-                  <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-blue-600")} />
+                <li key={n.id} className={cn("-mx-2 flex gap-3 rounded-lg px-2 py-3", !n.readAt && "bg-brand-50/40")}>
+                  <span className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-full", k.tone)}>
+                    <k.icon className="h-4 w-4" />
+                    {!n.readAt && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-white" />}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge color={k.color}>{k.label}</Badge>

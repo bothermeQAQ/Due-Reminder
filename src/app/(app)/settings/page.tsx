@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
-import { Badge, Button, Card, ErrorText, Input, Label, Select, Spinner, Toggle, useToast } from "@/components/ui";
+import { Badge, Button, Card, ErrorText, Input, Label, ListSkeleton, Select, Spinner, Toggle, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/shell/PageHeader";
 
 const PRESET_OFFSETS = [
@@ -339,15 +339,37 @@ export default function SettingsPage() {
   const { data: s, error } = useApi<SettingsDTO>("/api/settings");
   const save = useSave();
   if (error) return <p className="text-red-600">{(error as Error).message}</p>;
-  if (!s) return <Spinner />;
+  if (!s) return <ListSkeleton rows={6} />;
+  const sections = [
+    { id: "profile", label: "Profile & timezone" },
+    { id: "term", label: "Academic term" },
+    { id: "reminders", label: "Reminders" },
+    { id: "channels", label: "Notification channels" },
+    { id: "sync", label: "Synchronization" },
+    { id: "courses", label: "Courses" },
+    { id: "privacy", label: "Privacy & data" },
+  ];
   return (
     <>
       <PageHeader title="Settings" description={s.user.isDemo ? "Demo account — changes are saved in your sandbox only." : s.user.email} />
-      <div className="space-y-4">
-        <TimezoneCard key={s.user.timezone} s={s} />
-        <Terms s={s} />
-        <Reminders s={s} />
-        <Channels s={s} />
+      <div className="lg:grid lg:grid-cols-[12rem_1fr] lg:gap-8">
+        <nav className="sticky top-6 hidden self-start lg:block" aria-label="Settings sections">
+          <ul className="space-y-0.5">
+            {sections.map((x) => (
+              <li key={x.id}>
+                <a href={`#${x.id}`} className="block rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-white hover:text-slate-900">
+                  {x.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      <div className="min-w-0 space-y-5 [&>div]:scroll-mt-6">
+        <div id="profile"><TimezoneCard key={s.user.timezone} s={s} /></div>
+        <div id="term"><Terms s={s} /></div>
+        <div id="reminders"><Reminders s={s} /></div>
+        <div id="channels"><Channels s={s} /></div>
+        <div id="sync">
         <Card title="Synchronization">
           <div className="grid max-w-xl gap-3 sm:grid-cols-2">
             <div>
@@ -375,8 +397,10 @@ export default function SettingsPage() {
             Background jobs run via: {s.capabilities.schedulerMode}. Platform data (Canvas, saved Gradescope pages) is applied directly; items extracted from emails and pages below the threshold wait in Import &amp; review.
           </p>
         </Card>
-        <Courses />
-        <Privacy s={s} />
+        </div>
+        <div id="courses"><Courses /></div>
+        <div id="privacy"><Privacy s={s} /></div>
+      </div>
       </div>
     </>
   );

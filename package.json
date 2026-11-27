@@ -24,7 +24,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "seed:grader": "tsx scripts/seed-grader.ts"
+    "seed:grader": "tsx scripts/seed-grader.ts",
+    "local": "npm run db:migrate && next build && ENABLE_INPROCESS_SCHEDULER=true next start --port 3000",
+    "local:start": "ENABLE_INPROCESS_SCHEDULER=true next start --port 3000"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

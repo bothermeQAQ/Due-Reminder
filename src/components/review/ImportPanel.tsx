@@ -88,15 +88,18 @@ export function ImportPanel({ defaultKind = "auto" }: { defaultKind?: string }) 
         {mode === "file" ? (
           <>
             <div
-              className="rounded-lg border-2 border-dashed border-slate-300 p-5 text-center"
+              className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center transition-colors hover:border-brand-400 hover:bg-brand-50/40"
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
                 setFiles(Array.from(e.dataTransfer.files).slice(0, 5));
               }}
             >
-              <Upload className="mx-auto h-6 w-6 text-slate-400" />
-              <p className="mt-1 text-sm text-slate-600">Drop syllabus PDFs, .ics calendars, .eml emails or a saved Gradescope page — or</p>
+              <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-white text-brand-600 shadow-card ring-1 ring-slate-200">
+                <Upload className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-[14px] font-medium text-slate-800">Drop files here</p>
+              <p className="mt-0.5 text-[13px] text-slate-500">Syllabus PDFs (text or scanned) · .ics calendars · .eml emails · saved Gradescope pages</p>
               <input ref={input} type="file" multiple accept=".pdf,.ics,.ical,.eml,.txt,.md,.html,.htm" className="mt-2 text-sm" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} aria-label="Choose files" />
               <p className="mt-1 text-xs text-slate-500">Up to 5 files · PDF ≤ 15 MB, others ≤ 5 MB</p>
             </div>
@@ -151,7 +154,7 @@ export function ImportPanel({ defaultKind = "auto" }: { defaultKind?: string }) 
             <span>Try a sample:</span>
             {SAMPLES.map((s) => (
               <span key={s.id} className="inline-flex items-center">
-                <button type="button" className="rounded bg-slate-100 px-2 py-1 text-slate-700 hover:bg-slate-200 disabled:opacity-50" disabled={busy} onClick={() => trySample(s.id)}>
+                <button type="button" className="rounded-full bg-white px-2.5 py-1 text-[12px] font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 disabled:opacity-50" disabled={busy} onClick={() => trySample(s.id)}>
                   {s.label}
                 </button>
                 <a href={`/api/samples/${s.id}`} className="ml-0.5 p-1 text-slate-400 hover:text-slate-700" title="Download sample" aria-label={`Download ${s.label}`}>

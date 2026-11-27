@@ -4,25 +4,27 @@ async function startDemo(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Good|Working late/);
 }
 
 test("demo dashboard shows real-parsed sample data and honest source statuses", async ({ page }) => {
   await startDemo(page);
-  await expect(page.getByText("Demo mode")).toBeVisible();
-  await expect(page.getByText("Recent deadline changes")).toBeVisible();
+  await expect(page.getByText("Demo", { exact: true })).toBeVisible();
+  await expect(page.getByText("Recent changes")).toBeVisible();
   await expect(page.getByText("Configuration required").first()).toBeVisible(); // Gmail without OAuth creds
-  await expect(page.getByText(/extracted items? waiting for your review/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /To review/ })).toContainText(/[1-9]/); // sample syllabus waiting
+  await expect(page.getByText("Next up")).toBeVisible();
 });
 
 test("task detail shows merged sources, evidence and change history; mark done works", async ({ page }) => {
   await startDemo(page);
   await page.goto("/tasks?status=all");
-  await page.getByRole("link", { name: "Homework 3" }).click();
+  await page.getByRole("link", { name: "Homework 3", exact: true }).first().click();
   const drawer = page.getByRole("dialog");
-  await expect(drawer.getByText("Sources (3)")).toBeVisible();
+  await drawer.getByRole("tab", { name: /Sources/ }).click();
   await expect(drawer.getByText("Sets the deadline")).toBeVisible();
-  await expect(drawer.getByText("Change history")).toBeVisible();
+  await expect(drawer.getByText("Gradescope page", { exact: true })).toBeVisible();
+  await drawer.getByRole("tab", { name: /History/ }).click();
   await expect(drawer.getByText(/extended/).first()).toBeVisible();
   await drawer.getByRole("button", { name: "Mark done" }).click();
   await expect(drawer.getByRole("button", { name: "Mark not done" })).toBeVisible();

@@ -1,12 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, CircleSlash, RefreshCw } from "lucide-react";
+import { CalendarClock, CheckCircle2, CircleSlash, ClipboardCheck, FileText, Globe, Mail, RefreshCw, type LucideIcon } from "lucide-react";
+
+const KIND_ICON: Record<string, LucideIcon> = { canvas: CalendarClock, gradescope: ClipboardCheck, gmail: Mail, syllabus: FileText, web: Globe };
+const KIND_TONE: Record<string, string> = {
+  canvas: "bg-red-50 text-red-600",
+  gradescope: "bg-teal-50 text-teal-600",
+  gmail: "bg-amber-50 text-amber-600",
+  syllabus: "bg-brand-50 text-brand-600",
+  web: "bg-slate-100 text-slate-600",
+};
 import { Suspense, useEffect, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { fmtDate, relative } from "@/lib/format";
 import type { IntegrationCatalogDTO, IntegrationDTO } from "@/lib/types";
-import { Badge, Button, Card, ErrorText, Input, Label, Modal, Spinner, Textarea, Toggle, useToast } from "@/components/ui";
+import { Badge, Button, ErrorText, Input, Label, ListSkeleton, Modal, Textarea, Toggle, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { useTz } from "@/components/shell/useTz";
 import { StatusBadge } from "@/components/tasks/badges";
@@ -346,21 +355,35 @@ export default function IntegrationsPage() {
       </Suspense>
       <PageHeader title="Integrations" description="Every data source with its real status. Nothing shows “Connected” unless a working connection exists." />
       {error && <p className="text-red-600">{(error as Error).message}</p>}
-      {!catalog && !error && <Spinner />}
+      {!catalog && !error && <ListSkeleton rows={6} />}
       <div className="space-y-4">
         {(catalog ?? []).map((c) => {
           const m = (id: string) => c.methods.find((x) => x.id === id);
+          const Icon = KIND_ICON[c.kind];
           return (
-            <Card
-              key={c.kind}
-              title={
-                <span className="flex items-center gap-2">
-                  {c.name} {c.kind === "syllabus" ? <Badge>Import only</Badge> : c.kind === "gradescope" ? (<><StatusBadge status="unsupported" /><Badge color="blue">Import available</Badge></>) : <StatusBadge status={c.status} />}
+            <section key={c.kind} id={c.kind} className="scroll-mt-6 rounded-xl bg-white p-4 shadow-card ring-1 ring-slate-200/70 sm:p-5">
+              <div className="mb-3 flex items-start gap-3">
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${KIND_TONE[c.kind]}`}>
+                  <Icon className="h-5 w-5" />
                 </span>
-              }
-              subtitle={c.summary}
-            >
-              <p className="mb-3 text-sm text-slate-700">{c.statusDetail}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-[16px] font-semibold text-slate-900">{c.name}</h2>
+                    {c.kind === "syllabus" ? (
+                      <Badge>Import only</Badge>
+                    ) : c.kind === "gradescope" ? (
+                      <>
+                        <StatusBadge status="unsupported" />
+                        <Badge color="blue">Import available</Badge>
+                      </>
+                    ) : (
+                      <StatusBadge status={c.status} />
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[13px] text-slate-500">{c.summary}</p>
+                </div>
+              </div>
+              <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-600">{c.statusDetail}</p>
               {c.connections.length > 0 && (
                 <ul className="mb-4 space-y-2">
                   {c.connections.map((conn) => (
@@ -400,7 +423,7 @@ export default function IntegrationsPage() {
                   </ul>
                 )}
               </details>
-            </Card>
+            </section>
           );
         })}
       </div>

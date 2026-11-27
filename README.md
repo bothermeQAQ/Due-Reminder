@@ -4,6 +4,8 @@ Due Reminder collects a university student's deadlines from Canvas, Gradescope, 
 
 > **Status: V1 (development).** This is the first working version for the UCSD DSC 190 (Fall 2026) final project. It is not the final submission. What actually works and what has been verified is documented in [docs/V1_STATUS.md](docs/V1_STATUS.md).
 
+![Due Reminder dashboard (demo data)](docs/screenshots/dashboard.png)
+
 ## What it does
 
 | Source | How | Notes |
@@ -22,6 +24,14 @@ Core engine:
 - **Dates are timezone- and DST-aware.** Relative dates are resolved from an explicit reference date. A missing year is inferred from the academic term. Unknown dates stay "TBD" instead of being guessed.
 - **Every task links to its evidence:** the quoted text, PDF page, email or Canvas link.
 
+## Run it locally (one command)
+
+After the first-time setup below, this builds the app, applies migrations and starts the server with the background scheduler built in. Reminders keep firing while the browser is closed, and no separate worker is needed:
+
+```bash
+npm run local          # http://localhost:3000  (later: `npm run local:start` to skip the rebuild)
+```
+
 ## Quick start (local)
 
 Requirements: Node 20+, PostgreSQL 14+, optionally `tesseract` (OCR).
@@ -32,8 +42,8 @@ cp .env.example .env
 npm run keys            # prints ENCRYPTION_KEY, CRON_SECRET, VAPID keys → paste into .env
 createdb due_reminder   # or point DATABASE_URL at any Postgres
 npm run db:migrate
-npm run build && npm start      # http://localhost:3000
-npm run worker                  # background syncs + reminders (separate terminal)
+npm run local                   # build + start with the built-in scheduler → http://localhost:3000
+# or, as separate processes:  npm run build && npm start   +   npm run worker
 ```
 
 Open http://localhost:3000. Click **Try the demo** for a private sandbox with fictional sample courses (no accounts needed), or create an account.
@@ -49,6 +59,16 @@ npm run typecheck && npm run lint
 ```
 
 See [docs/TESTING.md](docs/TESTING.md) for what each suite covers, including the 14 required scenarios.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Tasks](docs/screenshots/tasks.png) | ![Task sources](docs/screenshots/task-sources.png) |
+| ![Import review](docs/screenshots/review.png) | ![Calendar](docs/screenshots/calendar.png) |
+| ![Integrations](docs/screenshots/integrations.png) | ![Mobile](docs/screenshots/mobile-dashboard.png) |
+
+Regenerate with `PLAYWRIGHT_CHROMIUM_PATH=… npx tsx scripts/screenshots.ts` while the app is running.
 
 ## Documentation
 
