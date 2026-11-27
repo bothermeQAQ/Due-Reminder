@@ -72,7 +72,7 @@ export async function assertSafeUrl(raw: string, opts: { allowPrivateForTests?: 
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new UnsafeUrlError("Only http(s) URLs are allowed.");
   if (url.username || url.password) throw new UnsafeUrlError("URLs with embedded credentials are not allowed.");
-  const allowTest = opts.allowPrivateForTests && process.env.NODE_ENV === "test";
+  const allowTest = (opts.allowPrivateForTests || process.env.DR_TEST_ALLOW_PRIVATE === "1") && process.env.NODE_ENV === "test";
   if (url.port && !["80", "443"].includes(url.port) && !allowTest) throw new UnsafeUrlError("Only standard ports (80/443) are allowed.");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (!allowTest && BLOCKED_HOSTNAMES.some((r) => r.test(host))) throw new UnsafeUrlError("This host is not allowed.");

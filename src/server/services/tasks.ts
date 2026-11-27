@@ -1,0 +1,344 @@
+/** Task queries and user actions. Every query is scoped by userId (data isolation boundary). */
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { DB } from "../db/client";
+import { courses, taskChanges, taskConflicts, taskSources, tasks, type Course, type Task } from "../db/schema";
+import { ApiError } from "../errors";
+import { extractNumber, normalizeTitle } from "../core/normalize";
+import { DATE_STATUSES, SUBMISSION_STATUSES, TASK_TYPES } from "../core/types";
+import type { ChangeDTO, ConflictDTO, CourseRef, SourceDTO, TaskDTO, TaskDetailDTO } from "@/lib/types";
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+
+export function courseRef(c: Course | null | undefined): CourseRef | null {
+  return c ? { id: c.id, code: c.code, name: c.name, color: c.color } : null;
+}
+
+export function toTaskDTO(t: Task, course: Course | null | undefined, extra: { sourceTypes?: string[]; pendingConflicts?: number } = {}): TaskDTO {
+  return {
+    id: t.id,
+    title: t.title,
+    type: t.type as TaskDTO["type"],
+    course: courseRef(course),
+    description: t.description,
+    releaseAt: iso(t.releaseAt),
+    startAt: iso(t.startAt),
+    dueAt: iso(t.dueAt),
+    endAt: iso(t.endAt),
+    lateDueAt: iso(t.lateDueAt),
+    allDay: t.allDay,
+    timezone: t.timezone,
+    dateStatus: t.dateStatus as TaskDTO["dateStatus"],
+    dateText: t.dateText,
+    status: t.status as TaskDTO["status"],
+    completedAt: iso(t.completedAt),
+    submissionStatus: t.submissionStatus as TaskDTO["submissionStatus"],
+    lifecycle: t.lifecycle as TaskDTO["lifecycle"],
+    url: t.url,
+    confidence: t.confidence,
+    needsReview: t.needsReview,
+    sourceTypes: extra.sourceTypes ?? [],
+    pendingConflicts: extra.pendingConflicts ?? 0,
+    lastSyncedAt: iso(t.lastSyncedAt),
+    createdAt: t.createdAt.toISOString(),
+    updatedAt: t.updatedAt.toISOString(),
+    isDemo: t.isDemo,
+  };
+}
+
+export async function loadTaskDTOs(db: DB, userId: string, where?: ReturnType<typeof and>): Promise<TaskDTO[]> {
+  const rows = await db
+    .select({ task: tasks, course: courses })
+    .from(tasks)
+    .leftJoin(courses, eq(courses.id, tasks.courseId))
+    .where(and(eq(tasks.userId, userId), isNull(tasks.deletedAt), where));
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.task.id);
+  const srcs = await db
+    .select({ taskId: taskSources.taskId, sourceType: taskSources.sourceType })
+    .from(taskSources)
+    .where(and(eq(taskSources.userId, userId), inArray(taskSources.taskId, ids), isNull(taskSources.removedAt)));
+  const conf = await db
+    .select({ taskId: taskConflicts.taskId, n: sql<number>`count(*)::int` })
+    .from(taskConflicts)
+    .where(and(eq(taskConflicts.userId, userId), eq(taskConflicts.status, "pending"), inArray(taskConflicts.taskId, ids)))
+    .groupBy(taskConflicts.taskId);
+  const st = new Map<string, Set<string>>();
+  for (const s of srcs) st.set(s.taskId, (st.get(s.taskId) ?? new Set()).add(s.sourceType));
+  const cf = new Map(conf.map((c) => [c.taskId, Number(c.n)]));
+  return rows.map((r) => toTaskDTO(r.task, r.course, { sourceTypes: [...(st.get(r.task.id) ?? [])], pendingConflicts: cf.get(r.task.id) ?? 0 }));
+}
+
+export const taskFilterSchema = z.object({
+  q: z.string().max(200).optional(),
+  course: z.string().uuid().optional(),
+  type: z.enum(TASK_TYPES).optional(),
+  status: z.enum(["open", "done", "all", "overdue", "needs_date", "cancelled"]).optional(),
+  sort: z.enum(["due_asc", "due_desc", "updated"]).optional(),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+});
+
+export async function listTasks(db: DB, userId: string, f: z.infer<typeof taskFilterSchema>): Promise<TaskDTO[]> {
+  let list = await loadTaskDTOs(db, userId);
+  const now = Date.now();
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    list = list.filter((t) => t.title.toLowerCase().includes(q) || t.course?.code.toLowerCase().includes(q) || t.course?.name?.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q));
+  }
+  if (f.course) list = list.filter((t) => t.course?.id === f.course);
+  if (f.type) list = list.filter((t) => t.type === f.type);
+  const status = f.status ?? "open";
+  if (status === "open") list = list.filter((t) => t.status === "open" && t.lifecycle === "active");
+  else if (status === "done") list = list.filter((t) => t.status === "done" || ["submitted", "graded"].includes(t.submissionStatus));
+  else if (status === "overdue") list = list.filter((t) => isOverdue(t, now));
+  else if (status === "needs_date") list = list.filter((t) => !t.dueAt && t.lifecycle === "active");
+  else if (status === "cancelled") list = list.filter((t) => t.lifecycle !== "active");
+  if (f.from) list = list.filter((t) => (t.dueAt ?? t.startAt ?? "") >= f.from!);
+  if (f.to) list = list.filter((t) => (t.dueAt ?? t.startAt ?? "9999") <= f.to!);
+  const key = (t: TaskDTO) => t.dueAt ?? t.startAt ?? t.endAt ?? "9999";
+  if (f.sort === "due_desc") list.sort((a, b) => key(b).localeCompare(key(a)));
+  else if (f.sort === "updated") list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  else list.sort((a, b) => key(a).localeCompare(key(b)));
+  return list;
+}
+
+export function isOverdue(t: TaskDTO, now = Date.now()): boolean {
+  return t.status === "open" && t.lifecycle === "active" && !["submitted", "graded", "excused"].includes(t.submissionStatus) && !!t.dueAt && new Date(t.dueAt).getTime() < now;
+}
+
+async function ownedTask(db: DB, userId: string, id: string): Promise<Task> {
+  const [t] = await db.select().from(tasks).where(and(eq(tasks.id, id), eq(tasks.userId, userId), isNull(tasks.deletedAt)));
+  if (!t) throw new ApiError(404, "Task not found.");
+  return t;
+}
+
+function conflictDTO(c: typeof taskConflicts.$inferSelect, title?: string): ConflictDTO {
+  return {
+    id: c.id,
+    taskId: c.taskId,
+    taskTitle: title,
+    field: c.field,
+    currentValue: c.currentValue,
+    proposedValue: c.proposedValue,
+    sourceType: c.sourceType,
+    evidence: c.evidence,
+    reason: c.reason,
+    status: c.status,
+    createdAt: c.createdAt.toISOString(),
+  };
+}
+
+export async function getTaskDetail(db: DB, userId: string, id: string): Promise<TaskDetailDTO> {
+  const t = await ownedTask(db, userId, id);
+  const [course] = t.courseId ? await db.select().from(courses).where(eq(courses.id, t.courseId)) : [];
+  const srcs = await db.select().from(taskSources).where(and(eq(taskSources.taskId, id), eq(taskSources.userId, userId))).orderBy(taskSources.firstSeenAt);
+  const changes = await db.select().from(taskChanges).where(and(eq(taskChanges.taskId, id), eq(taskChanges.userId, userId))).orderBy(desc(taskChanges.changedAt));
+  const conflicts = await db.select().from(taskConflicts).where(and(eq(taskConflicts.taskId, id), eq(taskConflicts.userId, userId))).orderBy(desc(taskConflicts.createdAt));
+  const base = toTaskDTO(t, course, { sourceTypes: [...new Set(srcs.filter((s) => !s.removedAt).map((s) => s.sourceType))], pendingConflicts: conflicts.filter((c) => c.status === "pending").length });
+  return {
+    ...base,
+    sources: srcs.map(
+      (s): SourceDTO => ({
+        id: s.id,
+        sourceType: s.sourceType,
+        sourceLabel: s.sourceLabel,
+        sourceUrl: s.sourceUrl,
+        evidence: s.evidence,
+        evidenceLocation: s.evidenceLocation ?? null,
+        evidenceAt: iso(s.evidenceAt),
+        observedTitle: s.observedTitle,
+        observedDueAt: iso(s.observedDueAt),
+        observedLateDueAt: iso(s.observedLateDueAt),
+        confidence: s.confidence,
+        firstSeenAt: s.firstSeenAt.toISOString(),
+        lastSeenAt: s.lastSeenAt.toISOString(),
+        removedAt: iso(s.removedAt),
+        ownsDueDate: s.id === t.dueSourceId,
+      }),
+    ),
+    changes: changes.map(
+      (c): ChangeDTO => ({ id: c.id, field: c.field, oldValue: c.oldValue, newValue: c.newValue, kind: c.kind, sourceType: c.sourceType, evidence: c.evidence, changedAt: c.changedAt.toISOString() }),
+    ),
+    conflicts: conflicts.map((c) => conflictDTO(c)),
+  };
+}
+
+export async function listPendingConflicts(db: DB, userId: string): Promise<ConflictDTO[]> {
+  const rows = await db
+    .select({ c: taskConflicts, title: tasks.title })
+    .from(taskConflicts)
+    .innerJoin(tasks, eq(tasks.id, taskConflicts.taskId))
+    .where(and(eq(taskConflicts.userId, userId), eq(taskConflicts.status, "pending"), isNull(tasks.deletedAt)))
+    .orderBy(desc(taskConflicts.createdAt));
+  return rows.map((r) => conflictDTO(r.c, r.title));
+}
+
+const isoOrNull = z.string().datetime({ offset: true }).nullable();
+
+export const taskInputSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  type: z.enum(TASK_TYPES).default("assignment"),
+  courseId: z.string().uuid().nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
+  dueAt: isoOrNull.optional(),
+  startAt: isoOrNull.optional(),
+  endAt: isoOrNull.optional(),
+  lateDueAt: isoOrNull.optional(),
+  releaseAt: isoOrNull.optional(),
+  allDay: z.boolean().optional(),
+  dateStatus: z.enum(DATE_STATUSES).optional(),
+  dateText: z.string().max(200).nullable().optional(),
+  url: z.string().url().max(2000).nullable().optional(),
+  submissionStatus: z.enum(SUBMISSION_STATUSES).optional(),
+});
+
+async function assertCourse(db: DB, userId: string, courseId: string | null | undefined) {
+  if (!courseId) return;
+  const [c] = await db.select({ id: courses.id }).from(courses).where(and(eq(courses.id, courseId), eq(courses.userId, userId)));
+  if (!c) throw new ApiError(400, "Unknown course.");
+}
+
+export async function createManualTask(db: DB, userId: string, input: z.infer<typeof taskInputSchema>, tz: string, isDemo: boolean) {
+  await assertCourse(db, userId, input.courseId);
+  const now = new Date();
+  return db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    const [t] = await tx
+      .insert(tasks)
+      .values({
+        userId,
+        courseId: input.courseId ?? null,
+        title: input.title,
+        normalizedTitle: normalizeTitle(input.title),
+        taskNumber: extractNumber(input.title),
+        type: input.type,
+        description: input.description ?? null,
+        dueAt: input.dueAt ? new Date(input.dueAt) : null,
+        startAt: input.startAt ? new Date(input.startAt) : null,
+        endAt: input.endAt ? new Date(input.endAt) : null,
+        lateDueAt: input.lateDueAt ? new Date(input.lateDueAt) : null,
+        releaseAt: input.releaseAt ? new Date(input.releaseAt) : null,
+        allDay: input.allDay ?? false,
+        timezone: tz,
+        dateStatus: input.dueAt ? "confirmed" : input.dateStatus ?? "tbd",
+        dateText: input.dateText ?? null,
+        url: input.url ?? null,
+        confidence: 1,
+        isDemo,
+        dueLockedByUser: !!input.dueAt,
+      })
+      .returning();
+    const [src] = await tx
+      .insert(taskSources)
+      .values({ userId, taskId: t.id, sourceType: "manual", externalId: `manual:${t.id}`, sourceLabel: "Added manually", evidence: "Created by you", observedTitle: t.title, observedDueAt: t.dueAt, confidence: 1, evidenceAt: now })
+      .returning();
+    await tx.update(tasks).set({ dueSourceId: src.id }).where(eq(tasks.id, t.id));
+    return t.id;
+  });
+}
+
+export const taskPatchSchema = taskInputSchema.partial().extend({ status: z.enum(["open", "done"]).optional(), lifecycle: z.enum(["active", "cancelled"]).optional() });
+
+export async function updateTask(db: DB, userId: string, id: string, patch: z.infer<typeof taskPatchSchema>) {
+  const t = await ownedTask(db, userId, id);
+  await assertCourse(db, userId, patch.courseId);
+  const now = new Date();
+  const set: Partial<Task> = { updatedAt: now };
+  const changes: Array<{ field: string; oldValue: string | null; newValue: string | null }> = [];
+  const track = (field: string, oldV: unknown, newV: unknown) => {
+    const o = oldV instanceof Date ? oldV.toISOString() : oldV == null ? null : String(oldV);
+    const n = newV instanceof Date ? newV.toISOString() : newV == null ? null : String(newV);
+    if (o !== n) changes.push({ field, oldValue: o, newValue: n });
+  };
+  if (patch.title !== undefined) {
+    track("title", t.title, patch.title);
+    set.title = patch.title;
+    set.normalizedTitle = normalizeTitle(patch.title);
+    set.taskNumber = extractNumber(patch.title);
+  }
+  if (patch.type !== undefined) set.type = patch.type;
+  if (patch.courseId !== undefined) set.courseId = patch.courseId;
+  if (patch.description !== undefined) set.description = patch.description;
+  if (patch.url !== undefined) set.url = patch.url;
+  if (patch.dueAt !== undefined) {
+    const nd = patch.dueAt ? new Date(patch.dueAt) : null;
+    track("due_at", t.dueAt, nd);
+    set.dueAt = nd;
+    set.dueLockedByUser = true; // later automatic updates become conflicts instead of overwriting
+    set.dateStatus = nd ? "confirmed" : patch.dateStatus ?? "tbd";
+    set.needsReview = false;
+  }
+  if (patch.dateStatus !== undefined && patch.dueAt === undefined) set.dateStatus = patch.dateStatus;
+  if (patch.dateText !== undefined) set.dateText = patch.dateText;
+  if (patch.allDay !== undefined) set.allDay = patch.allDay;
+  for (const k of ["startAt", "endAt", "lateDueAt", "releaseAt"] as const) {
+    if (patch[k] !== undefined) {
+      const nd = patch[k] ? new Date(patch[k]!) : null;
+      if (k === "lateDueAt") track("late_due_at", t.lateDueAt, nd);
+      set[k] = nd;
+    }
+  }
+  if (patch.submissionStatus !== undefined) {
+    track("submission_status", t.submissionStatus, patch.submissionStatus);
+    set.submissionStatus = patch.submissionStatus;
+  }
+  if (patch.status !== undefined) {
+    track("status", t.status, patch.status);
+    set.status = patch.status;
+    set.completedAt = patch.status === "done" ? now : null;
+  }
+  if (patch.lifecycle !== undefined) {
+    track("lifecycle", t.lifecycle, patch.lifecycle);
+    set.lifecycle = patch.lifecycle;
+  }
+  await db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    await tx.update(tasks).set(set).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+    if (changes.length) {
+      await tx.insert(taskChanges).values(changes.map((c) => ({ ...c, userId, taskId: id, kind: "user", sourceType: "manual", evidence: "Edited by you", changedAt: now })));
+    }
+    if (patch.dueAt !== undefined) {
+      // A manual deadline is owned by a "manual" source so the engine respects it.
+      const [m] = await tx.select().from(taskSources).where(and(eq(taskSources.taskId, id), eq(taskSources.sourceType, "manual")));
+      const srcId = m
+        ? m.id
+        : (
+            await tx
+              .insert(taskSources)
+              .values({ userId, taskId: id, sourceType: "manual", externalId: `manual:${id}`, sourceLabel: "Edited by you", evidence: "Deadline set manually", confidence: 1, evidenceAt: now })
+              .returning()
+          )[0].id;
+      await tx.update(taskSources).set({ observedDueAt: set.dueAt ?? null, evidenceAt: now, lastSeenAt: now }).where(eq(taskSources.id, srcId));
+      await tx.update(tasks).set({ dueSourceId: srcId }).where(eq(tasks.id, id));
+    }
+  });
+}
+
+/** Soft delete: keeps a tombstone so future syncs don't re-create it. */
+export async function deleteTask(db: DB, userId: string, id: string) {
+  await ownedTask(db, userId, id);
+  await db.update(tasks).set({ deletedAt: new Date() }).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
+}
+
+export async function resolveConflict(db: DB, userId: string, conflictId: string, accept: boolean) {
+  const [c] = await db.select().from(taskConflicts).where(and(eq(taskConflicts.id, conflictId), eq(taskConflicts.userId, userId)));
+  if (!c) throw new ApiError(404, "Conflict not found.");
+  if (c.status !== "pending") throw new ApiError(409, "Already resolved.");
+  const t = await ownedTask(db, userId, c.taskId);
+  const now = new Date();
+  await db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    await tx.update(taskConflicts).set({ status: accept ? "accepted" : "rejected", resolvedAt: now }).where(eq(taskConflicts.id, c.id));
+    if (!accept) return;
+    if (c.field === "due_at") {
+      const nd = c.proposedValue ? new Date(c.proposedValue) : null;
+      await tx.update(tasks).set({ dueAt: nd, dueSourceId: c.sourceId, dateStatus: nd ? "confirmed" : t.dateStatus, dueLockedByUser: false, updatedAt: now }).where(eq(tasks.id, t.id));
+    } else if (c.field === "lifecycle") {
+      await tx.update(tasks).set({ lifecycle: c.proposedValue ?? "active", updatedAt: now }).where(eq(tasks.id, t.id));
+    }
+    await tx.insert(taskChanges).values({ userId, taskId: t.id, field: c.field, oldValue: c.currentValue, newValue: c.proposedValue, kind: "conflict_resolved", sourceType: c.sourceType, sourceId: c.sourceId, evidence: c.evidence, changedAt: now });
+    // Other pending conflicts on the same field are now stale.
+    await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(and(eq(taskConflicts.taskId, t.id), eq(taskConflicts.field, c.field), eq(taskConflicts.status, "pending")));
+  });
+}

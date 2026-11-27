@@ -1,0 +1,105 @@
+/** Sign-up, sign-in, account deletion and data export. */
+import { and, eq, lt, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { DB } from "../db/client";
+import * as s from "../db/schema";
+import { ApiError } from "../errors";
+import { hashPassword, validatePasswordStrength, verifyPassword } from "../auth/password";
+import { decryptJson } from "../security/crypto";
+import { revokeGoogleToken, type GmailTokens } from "../adapters/gmail";
+import { currentPreset } from "../core/terms";
+
+export const signupSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(200),
+  password: z.string().min(1).max(200),
+  name: z.string().trim().max(100).optional(),
+  timezone: z.string().max(64).optional(),
+});
+
+export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promise<s.User> {
+  const weak = validatePasswordStrength(input.password);
+  if (weak) throw new ApiError(400, weak);
+  if (input.email.endsWith("@demo.local")) throw new ApiError(400, "This email domain is reserved.");
+  const existing = await db.select({ id: s.users.id }).from(s.users).where(sql`lower(${s.users.email}) = ${input.email}`);
+  if (existing.length) throw new ApiError(409, "An account with this email already exists.");
+  const [u] = await db
+    .insert(s.users)
+    .values({ email: input.email, name: input.name ?? null, passwordHash: await hashPassword(input.password), timezone: input.timezone || "America/Los_Angeles" })
+    .returning();
+  await db.insert(s.userSettings).values({ userId: u.id });
+  // Start with the current UCSD quarter preset; users can change or add terms in Settings.
+  const preset = currentPreset();
+  if (preset) {
+    const [t] = await db.insert(s.terms).values({ userId: u.id, name: preset.name, startDate: preset.startDate, endDate: preset.endDate, week1Start: preset.week1Start, finalsStart: preset.finalsStart, finalsEnd: preset.finalsEnd, timezone: preset.timezone }).returning();
+    await db.update(s.userSettings).set({ currentTermId: t.id }).where(eq(s.userSettings.userId, u.id));
+  }
+  return u;
+}
+
+export async function login(db: DB, email: string, password: string): Promise<s.User> {
+  const [u] = await db.select().from(s.users).where(sql`lower(${s.users.email}) = ${email.trim().toLowerCase()}`);
+  // Always run a hash comparison to keep timing similar for unknown emails.
+  const ok = await verifyPassword(password, u?.passwordHash ?? "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAA");
+  if (!u || !ok) throw new ApiError(401, "Incorrect email or password.");
+  if (u.isDemo && u.demoExpiresAt && u.demoExpiresAt < new Date()) throw new ApiError(401, "This demo session has expired.");
+  return u;
+}
+
+export async function changePassword(db: DB, user: s.User, current: string, next: string) {
+  if (!(await verifyPassword(current, user.passwordHash))) throw new ApiError(400, "Current password is incorrect.");
+  const weak = validatePasswordStrength(next);
+  if (weak) throw new ApiError(400, weak);
+  await db.update(s.users).set({ passwordHash: await hashPassword(next) }).where(eq(s.users.id, user.id));
+  await db.delete(s.sessions).where(eq(s.sessions.userId, user.id));
+}
+
+/** Delete the account and everything it owns (cascades), revoking Google grants first. */
+export async function deleteAccount(db: DB, userId: string) {
+  const gm = await db.select().from(s.integrations).where(and(eq(s.integrations.userId, userId), eq(s.integrations.kind, "gmail")));
+  for (const g of gm) {
+    const t = decryptJson<GmailTokens>(g.secretEnc);
+    if (t) await revokeGoogleToken(t.refreshToken ?? t.accessToken);
+  }
+  await db.delete(s.users).where(eq(s.users.id, userId));
+}
+
+/** Delete all task data but keep the account and settings. */
+export async function deleteAllTaskData(db: DB, userId: string) {
+  await db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    await tx.delete(s.tasks).where(eq(s.tasks.userId, userId));
+    await tx.delete(s.courses).where(eq(s.courses.userId, userId));
+    await tx.delete(s.importBatches).where(eq(s.importBatches.userId, userId));
+    await tx.delete(s.notifications).where(eq(s.notifications.userId, userId));
+    await tx.delete(s.processedMessages).where(eq(s.processedMessages.userId, userId));
+  });
+}
+
+/** Everything we store about the user, minus secrets. */
+export async function exportData(db: DB, userId: string) {
+  const [u] = await db.select().from(s.users).where(eq(s.users.id, userId));
+  const by = (col: Parameters<typeof eq>[0]) => eq(col, userId);
+  return {
+    exportedAt: new Date().toISOString(),
+    user: { id: u.id, email: u.email, name: u.name, timezone: u.timezone, createdAt: u.createdAt },
+    settings: await db.select().from(s.userSettings).where(by(s.userSettings.userId)),
+    terms: await db.select().from(s.terms).where(by(s.terms.userId)),
+    courses: await db.select().from(s.courses).where(by(s.courses.userId)),
+    tasks: await db.select().from(s.tasks).where(by(s.tasks.userId)),
+    taskSources: await db.select().from(s.taskSources).where(by(s.taskSources.userId)),
+    taskChanges: await db.select().from(s.taskChanges).where(by(s.taskChanges.userId)),
+    taskConflicts: await db.select().from(s.taskConflicts).where(by(s.taskConflicts.userId)),
+    integrations: (await db.select().from(s.integrations).where(eq(s.integrations.userId, userId))).map(({ secretEnc: _secret, ...rest }) => {
+      void _secret;
+      return rest;
+    }),
+    processedEmails: await db.select().from(s.processedMessages).where(by(s.processedMessages.userId)),
+    notifications: await db.select().from(s.notifications).where(by(s.notifications.userId)),
+  };
+}
+
+export async function purgeExpiredDemos(db: DB) {
+  const r = await db.delete(s.users).where(and(eq(s.users.isDemo, true), lt(s.users.demoExpiresAt, new Date()))).returning({ id: s.users.id });
+  await db.delete(s.oauthStates).where(lt(s.oauthStates.expiresAt, new Date()));
+  return r.length;
+}

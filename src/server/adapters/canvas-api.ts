@@ -241,9 +241,10 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
         const gradescope = /gradescope\.com/i.test(extUrl);
         const isQuiz = a.is_quiz_assignment || types.includes("online_quiz") || /quiz-lti|quizzes\.next/i.test(extUrl);
         if (a.quiz_id) quizAssignmentIds.add(String(a.id));
-        let type: TaskType = inferType(a.name);
-        if (type === "other") type = isQuiz ? "quiz" : "assignment";
-        if (!a.due_at && type === "other") continue;
+        const inferred: TaskType = inferType(a.name);
+        // Undated items with no deliverable-like name ("Roll Call Attendance") are not deadlines.
+        if (!a.due_at && inferred === "other" && !isQuiz) continue;
+        const type: TaskType = inferred === "other" ? (isQuiz ? "quiz" : "assignment") : inferred;
         const lockAfterDue = a.lock_at && a.due_at && new Date(a.lock_at) > new Date(a.due_at) ? a.lock_at : null;
         const crossKeys = [`canvas:${host}:assignment:${a.id}`];
         const gsId = extUrl.match(/gradescope\.com\/courses\/\d+\/assignments\/(\d+)/)?.[1];

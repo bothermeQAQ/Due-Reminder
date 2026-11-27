@@ -1,0 +1,197 @@
+/** Settings, academic terms and courses. */
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { DateTime } from "luxon";
+import { z } from "zod";
+import type { DB } from "../db/client";
+import { courses, pushSubscriptions, tasks, terms, userSettings, users, type User } from "../db/schema";
+import { ApiError } from "../errors";
+import { normalizeCourseCode } from "../core/normalize";
+import { TERM_PRESETS } from "../core/terms";
+import { canvasOAuthConfigs } from "../adapters/canvas-api";
+import { googleOAuthConfig } from "../adapters/gmail";
+import { findTesseract } from "../adapters/syllabus";
+import { aiProviderStatus } from "../ai/extract-ai";
+import { emailConfigured, pushConfigured } from "../notifications/channels";
+import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
+
+export function schedulerMode(): string {
+  if (process.env.ENABLE_INPROCESS_SCHEDULER === "true") return "in-process scheduler";
+  if (process.env.CRON_SECRET) return "external cron (POST /api/cron/tick) or `npm run worker`";
+  return "worker process (`npm run worker`)";
+}
+
+export async function getSettings(db: DB, user: User): Promise<SettingsDTO> {
+  let [s] = await db.select().from(userSettings).where(eq(userSettings.userId, user.id));
+  if (!s) [s] = await db.insert(userSettings).values({ userId: user.id }).returning();
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id));
+  const ai = aiProviderStatus();
+  return {
+    user: { id: user.id, email: user.email, name: user.name, timezone: user.timezone, isDemo: user.isDemo, demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null },
+    reminderOffsets: s.reminderOffsets,
+    channels: s.channels,
+    notificationEmail: s.notificationEmail,
+    digestEnabled: s.digestEnabled,
+    digestHour: s.digestHour,
+    overdueAlerts: s.overdueAlerts,
+    changeAlerts: s.changeAlerts,
+    newTaskAlerts: s.newTaskAlerts,
+    syncIntervalMinutes: s.syncIntervalMinutes,
+    autoImportThreshold: s.autoImportThreshold,
+    allowAiProcessing: s.allowAiProcessing,
+    allowAiForGmail: s.allowAiForGmail,
+    currentTermId: s.currentTermId,
+    capabilities: {
+      emailConfigured: emailConfigured(),
+      pushConfigured: pushConfigured(),
+      vapidPublicKey: pushConfigured() ? process.env.VAPID_PUBLIC_KEY! : null,
+      aiConfigured: ai.enabled,
+      aiModel: ai.model,
+      ocrAvailable: !!(await findTesseract()),
+      gmailConfigured: !!googleOAuthConfig(),
+      canvasOAuthInstances: canvasOAuthConfigs().map((c) => c.baseUrl),
+      schedulerMode: schedulerMode(),
+    },
+    pushSubscriptions: Number(n),
+  };
+}
+
+export const settingsPatchSchema = z.object({
+  name: z.string().trim().max(100).nullable().optional(),
+  timezone: z.string().max(64).optional(),
+  reminderOffsets: z.array(z.number().int().min(5).max(60 * 24 * 30)).max(12).optional(),
+  channels: z.object({ inApp: z.boolean(), email: z.boolean(), push: z.boolean() }).optional(),
+  notificationEmail: z.string().email().max(200).nullable().optional(),
+  digestEnabled: z.boolean().optional(),
+  digestHour: z.number().int().min(0).max(23).optional(),
+  overdueAlerts: z.boolean().optional(),
+  changeAlerts: z.boolean().optional(),
+  newTaskAlerts: z.boolean().optional(),
+  syncIntervalMinutes: z.number().int().min(0).max(24 * 60).optional(),
+  autoImportThreshold: z.number().min(0.5).max(1).optional(),
+  allowAiProcessing: z.boolean().optional(),
+  allowAiForGmail: z.boolean().optional(),
+  currentTermId: z.string().uuid().nullable().optional(),
+});
+
+export async function updateSettings(db: DB, user: User, patch: z.infer<typeof settingsPatchSchema>) {
+  if (patch.timezone !== undefined) {
+    if (!DateTime.now().setZone(patch.timezone).isValid) throw new ApiError(400, "Unknown timezone.");
+    await db.update(users).set({ timezone: patch.timezone, updatedAt: new Date() }).where(eq(users.id, user.id));
+  }
+  if (patch.name !== undefined) await db.update(users).set({ name: patch.name }).where(eq(users.id, user.id));
+  if (patch.currentTermId) {
+    const [t] = await db.select({ id: terms.id }).from(terms).where(and(eq(terms.id, patch.currentTermId), eq(terms.userId, user.id)));
+    if (!t) throw new ApiError(400, "Unknown term.");
+  }
+  if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "Demo accounts can't send email.", "demo_restricted");
+  if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
+    throw new ApiError(400, "Enable AI processing first.");
+  }
+  const { name: _n, timezone: _t, ...rest } = patch;
+  void _n;
+  void _t;
+  if (Object.keys(rest).length) {
+    await db.update(userSettings).set({ ...rest, reminderOffsets: rest.reminderOffsets ? [...new Set(rest.reminderOffsets)].sort((a, b) => b - a) : undefined, updatedAt: new Date() }).where(eq(userSettings.userId, user.id));
+  }
+}
+
+const termDTO = (t: typeof terms.$inferSelect): TermDTO => ({ id: t.id, name: t.name, startDate: t.startDate, endDate: t.endDate, week1Start: t.week1Start, finalsStart: t.finalsStart, finalsEnd: t.finalsEnd, timezone: t.timezone });
+
+export async function listTerms(db: DB, userId: string) {
+  return (await db.select().from(terms).where(eq(terms.userId, userId)).orderBy(terms.startDate)).map(termDTO);
+}
+
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const termInputSchema = z.object({
+  presetId: z.string().optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+  startDate: dateStr.optional(),
+  endDate: dateStr.optional(),
+  week1Start: dateStr.nullable().optional(),
+  finalsStart: dateStr.nullable().optional(),
+  finalsEnd: dateStr.nullable().optional(),
+  timezone: z.string().max(64).optional(),
+  makeCurrent: z.boolean().optional(),
+});
+
+export async function createTerm(db: DB, user: User, input: z.infer<typeof termInputSchema>): Promise<TermDTO> {
+  const preset = input.presetId ? TERM_PRESETS.find((p) => p.id === input.presetId) : undefined;
+  if (input.presetId && !preset) throw new ApiError(400, "Unknown preset.");
+  const v = preset ?? input;
+  if (!v.name || !v.startDate || !v.endDate) throw new ApiError(400, "Name, start and end date are required.");
+  if (v.startDate > v.endDate) throw new ApiError(400, "Start date must be before end date.");
+  const [t] = await db
+    .insert(terms)
+    .values({ userId: user.id, name: v.name, startDate: v.startDate, endDate: v.endDate, week1Start: v.week1Start ?? null, finalsStart: v.finalsStart ?? null, finalsEnd: v.finalsEnd ?? null, timezone: v.timezone ?? user.timezone })
+    .returning();
+  if (input.makeCurrent !== false) await db.update(userSettings).set({ currentTermId: t.id }).where(eq(userSettings.userId, user.id));
+  return termDTO(t);
+}
+
+export async function deleteTerm(db: DB, userId: string, id: string) {
+  await db.update(userSettings).set({ currentTermId: null }).where(and(eq(userSettings.userId, userId), eq(userSettings.currentTermId, id)));
+  await db.delete(terms).where(and(eq(terms.id, id), eq(terms.userId, userId)));
+}
+
+export async function listCourses(db: DB, userId: string): Promise<CourseDTO[]> {
+  const rows = await db.select().from(courses).where(eq(courses.userId, userId)).orderBy(courses.code);
+  const counts = await db
+    .select({ courseId: tasks.courseId, n: sql<number>`count(*)::int` })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), isNull(tasks.deletedAt)))
+    .groupBy(tasks.courseId);
+  return rows.map((c) => ({
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    color: c.color,
+    termId: c.termId,
+    aliases: c.aliases,
+    muted: c.muted,
+    hidden: c.hidden,
+    canvasCourseId: c.canvasCourseId,
+    gradescopeCourseId: c.gradescopeCourseId,
+    taskCount: Number(counts.find((x) => x.courseId === c.id)?.n ?? 0),
+  }));
+}
+
+export const courseInputSchema = z.object({
+  code: z.string().trim().min(1).max(40).optional(),
+  name: z.string().trim().max(200).nullable().optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  muted: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  termId: z.string().uuid().nullable().optional(),
+  aliases: z.array(z.string().max(120)).max(30).optional(),
+});
+
+export async function createCourse(db: DB, user: User, input: z.infer<typeof courseInputSchema>) {
+  if (!input.code) throw new ApiError(400, "Course code is required.");
+  const code = normalizeCourseCode(input.code) ?? input.code;
+  const [c] = await db.insert(courses).values({ userId: user.id, code, name: input.name ?? null, color: input.color ?? "#2563eb", termId: input.termId ?? null, isDemo: user.isDemo }).returning();
+  return c.id;
+}
+
+export async function updateCourse(db: DB, userId: string, id: string, input: z.infer<typeof courseInputSchema>) {
+  const r = await db
+    .update(courses)
+    .set({ ...input, code: input.code ? normalizeCourseCode(input.code) ?? input.code : undefined, updatedAt: new Date() })
+    .where(and(eq(courses.id, id), eq(courses.userId, userId)))
+    .returning();
+  if (!r.length) throw new ApiError(404, "Course not found.");
+}
+
+/** Merge course `fromId` into `intoId` (e.g. "DSC190_FA26_A00" created separately from "DSC 190"). */
+export async function mergeCourses(db: DB, userId: string, fromId: string, intoId: string) {
+  if (fromId === intoId) return;
+  const [from] = await db.select().from(courses).where(and(eq(courses.id, fromId), eq(courses.userId, userId)));
+  const [into] = await db.select().from(courses).where(and(eq(courses.id, intoId), eq(courses.userId, userId)));
+  if (!from || !into) throw new ApiError(404, "Course not found.");
+  await db.update(tasks).set({ courseId: intoId }).where(and(eq(tasks.userId, userId), eq(tasks.courseId, fromId)));
+  await db.update(courses).set({ aliases: [...new Set([...into.aliases, from.code, ...(from.name ? [from.name] : []), ...from.aliases])], canvasCourseId: into.canvasCourseId ?? from.canvasCourseId, gradescopeCourseId: into.gradescopeCourseId ?? from.gradescopeCourseId }).where(eq(courses.id, intoId));
+  await db.delete(courses).where(eq(courses.id, fromId));
+}
+
+export async function deleteCourse(db: DB, userId: string, id: string) {
+  await db.delete(courses).where(and(eq(courses.id, id), eq(courses.userId, userId)));
+}
