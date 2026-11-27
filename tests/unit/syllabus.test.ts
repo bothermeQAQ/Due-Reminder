@@ -1,0 +1,100 @@
+import { readFileSync } from "node:fs";
+import { DateTime } from "luxon";
+import { describe, expect, it } from "vitest";
+import { extractSyllabus, findTesseract, readPdf } from "../../src/server/adapters/syllabus";
+import { blocksFromPlainText } from "../../src/server/core/extract";
+import { demoTerm } from "../../src/server/demo/samples";
+import { TERM_PRESETS } from "../../src/server/core/terms";
+
+const REF = new Date("2026-11-26T20:00:00Z");
+const term = demoTerm(REF);
+const ctx = { reference: DateTime.fromISO(term.startDate, { zone: term.timezone }), timezone: term.timezone, term, sourceType: "syllabus_pdf" as const, fileLabel: "SAMPLE.pdf" };
+
+function byTitle(cands: ReturnType<typeof extractSyllabus>["candidates"]) {
+  return Object.fromEntries(cands.map((c) => [c.title, c]));
+}
+
+describe("syllabus PDF (text layer)", async () => {
+  const pdf = await readPdf(readFileSync("tests/fixtures/samples/syllabus.pdf"));
+  const r = extractSyllabus(pdf.blocks, ctx);
+  const t = byTitle(r.candidates);
+
+  it("reads text pages without OCR and keeps page numbers", () => {
+    expect(pdf.textPages).toBe(1);
+    expect(pdf.ocrPages).toEqual([]);
+    expect(r.candidates.every((c) => (c.evidenceLocation as { page?: number }).page === 1)).toBe(true);
+  });
+  it("detects course code and name", () => {
+    expect(r.meta.courseCode).toBe("DEMO 101");
+    expect(r.meta.courseName).toBe("Introduction to Data Tools");
+  });
+  it("parses schedule table rows with explicit dates", () => {
+    expect(t["Homework 1"]).toMatchObject({ dateStatus: "confirmed", dueAt: "2026-10-21T06:59:00Z" });
+    expect(t["Homework 4"].dueAt).toBe("2026-12-02T07:59:00Z");
+    expect(t["Lab 1"].dueAt).toBe("2026-11-07T01:00:00Z"); // Fri 5 PM PST
+  });
+  it("keeps 'Week 5' items as week-only (no invented date)", () => {
+    expect(t["Project Proposal"]).toMatchObject({ dateStatus: "week_only", dueAt: null, dateText: "Week 5" });
+    expect(t["Project Proposal"].startAt).toBe("2026-11-09T08:00:00Z");
+  });
+  it("leaves unconfirmed exam dates as TBD and finals-week exams as a window", () => {
+    expect(t["Exam 2"]).toMatchObject({ dateStatus: "tbd", dueAt: null });
+    expect(t["Final Exam"]).toMatchObject({ dateStatus: "week_only", dueAt: null });
+  });
+  it("captures exam times and late deadlines", () => {
+    expect(t["Midterm Exam"]).toMatchObject({ startAt: "2026-11-13T01:00:00Z", endAt: "2026-11-13T02:20:00Z", type: "midterm" });
+    expect(t["Final Project"]).toMatchObject({ dueAt: "2026-12-19T07:59:00Z", lateDueAt: "2026-12-22T07:59:00Z" });
+  });
+  it("expands 'every Sunday' into a low-confidence series across the term", () => {
+    const series = r.candidates.filter((c) => c.seriesKey);
+    expect(series.length).toBe(10);
+    expect(series.every((c) => c.confidence < 0.5)).toBe(true);
+  });
+  it("re-reading the same PDF yields identical external ids (idempotent imports)", async () => {
+    const again = extractSyllabus((await readPdf(readFileSync("tests/fixtures/samples/syllabus.pdf"))).blocks, ctx);
+    expect(again.candidates.map((c) => c.externalId)).toEqual(r.candidates.map((c) => c.externalId));
+  });
+});
+
+describe("scanned syllabus PDF (OCR)", async () => {
+  const hasOcr = !!(await findTesseract());
+  it.skipIf(!hasOcr)("OCRs image-only pages and extracts the same deadlines", async () => {
+    const pdf = await readPdf(readFileSync("tests/fixtures/samples/syllabus-scanned.pdf"));
+    expect(pdf.ocrPages).toEqual([1]);
+    const t = byTitle(extractSyllabus(pdf.blocks, ctx).candidates);
+    expect(t["Homework 1"].dueAt).toBe("2026-10-21T06:59:00Z");
+    expect(t["Final Project"].lateDueAt).toBe("2026-12-22T07:59:00Z");
+    expect(t["Exam 2"].dateStatus).toBe("tbd");
+  });
+  it("rejects files that are not PDFs", async () => {
+    await expect(readPdf(new TextEncoder().encode("not a pdf"))).rejects.toThrow(/Could not open PDF/);
+  });
+});
+
+describe("pasted syllabus text (UCSD Fall 2026 term)", () => {
+  const fa26 = TERM_PRESETS[0];
+  const text = `DSC 190: Tools of the Trade (Fall 2026)
+Assignment 07 due Tuesday, November 17 at 11:59 PM
+Final Project due Wednesday, December 9 (Late Deadline: Thursday, December 10)
+Quiz 5 in Week 6 discussion
+Presentation: Week 10 Thursday`;
+  const r = extractSyllabus(blocksFromPlainText(text, undefined, { mergeWrapped: true }), {
+    reference: DateTime.fromISO("2026-09-24", { zone: fa26.timezone }),
+    timezone: fa26.timezone,
+    term: fa26,
+    sourceType: "syllabus_text",
+    fileLabel: "pasted",
+  });
+  const t = byTitle(r.candidates);
+  it("resolves dates without years to the term's year", () => {
+    expect(t["Assignment 07"].dueAt).toBe("2026-11-18T07:59:00Z");
+    expect(t["Final Project"]).toMatchObject({ dueAt: "2026-12-10T07:59:00Z", lateDueAt: "2026-12-11T07:59:00Z", dateStatus: "time_assumed" });
+  });
+  it("maps 'Week 10 Thursday' using the UCSD week-1 Monday", () => {
+    expect(t["Presentation"]).toMatchObject({ dateStatus: "derived", dueAt: "2026-12-04T07:59:00Z" });
+    expect(t["Quiz 5"]).toMatchObject({ dateStatus: "week_only" });
+  });
+  it("detects the term from the text", () => {
+    expect(r.meta.termName).toBe("Fall 2026");
+  });
+});

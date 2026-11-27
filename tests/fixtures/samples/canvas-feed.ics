@@ -1,0 +1,54 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Due Reminder//SAMPLE Canvas feed//EN
+METHOD:PUBLISH
+X-WR-CALNAME:SAMPLE Student Calendar (Canvas)
+BEGIN:VEVENT
+DTSTART:20261125T075900Z
+DTEND:20261125T075900Z
+DTSTAMP:20261123T200000Z
+UID:event-assignment-90001
+SUMMARY:Homework 3 [DEMO101_SAMPLE]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_9101&month=11&year=2026#assignment_90001
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261202T075900Z
+DTEND:20261202T075900Z
+DTSTAMP:20261123T200000Z
+UID:event-assignment-90002
+SUMMARY:Homework 4 [DEMO101_SAMPLE]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_9101&month=12&year=2026#assignment_90002
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261127T075900Z
+DTEND:20261127T075900Z
+DTSTAMP:20261123T200000Z
+UID:event-assignment-90003
+SUMMARY:Lab 2: Pipelines [DEMO202_SAMPLE]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_9202&month=11&year=2026#assignment_90003
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261129T010000Z
+DTEND:20261129T010000Z
+DTSTAMP:20261123T200000Z
+UID:event-assignment-90004
+SUMMARY:Problem Set 5 [DEMO202_SAMPLE]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_9202&month=11&year=2026#assignment_90004
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261205T180000Z
+DTEND:20261205T192000Z
+DTSTAMP:20261123T200000Z
+UID:event-calendar-event-91001
+SUMMARY:Midterm Exam [DEMO202_SAMPLE]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_9202&month=12&year=2026#calendar_event_91001
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261127T180000Z
+DTEND:20261127T180000Z
+DTSTAMP:20261123T200000Z
+UID:event-calendar-event-91002
+SUMMARY:Lecture 14: Review [DEMO202_SAMPLE]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_9202&month=11&year=2026#calendar_event_91002
+END:VEVENT
+END:VCALENDAR

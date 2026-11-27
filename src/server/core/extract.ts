@@ -150,7 +150,12 @@ interface Resolved {
   inheritTime?: boolean;
 }
 
-function resolveDates(segment: string, type: TaskType, ctx: ExtractContext, inherited: { week: number | null; rowDate: FoundDate | null }): Resolved | null {
+function resolveDates(
+  segment: string,
+  type: TaskType,
+  ctx: ExtractContext,
+  inherited: { week: number | null; rowDate: FoundDate | null; dueColumn?: boolean; titleIndex?: number },
+): Resolved | null {
   const isExam = EXAM_TYPES.includes(type) && type !== "quiz" ? true : type === "quiz" && /\bexam|in-class|in class\b/i.test(segment);
   const warnings: string[] = [];
   const dates = findDates(segment, ctx);
@@ -199,7 +204,12 @@ function resolveDates(segment: string, type: TaskType, ctx: ExtractContext, inhe
       else if (l === "due" && !due) due = d;
       else unlabeled.push(d);
     }
-    if (!due) due = unlabeled.shift();
+    if (!due) {
+      // Prefer the first unlabeled date that comes after the item's title ("Oct 20 - Shell - HW1 (Oct 20, 11:59 PM)").
+      const ti = inherited.titleIndex ?? 0;
+      const afterTitle = unlabeled.findIndex((d) => d.index >= ti);
+      due = afterTitle >= 0 ? unlabeled.splice(afterTitle, 1)[0] : unlabeled.shift();
+    }
     if (!due && release && !late) {
       // Only a release date was found — that's not a deadline.
       return null;
@@ -288,7 +298,7 @@ function resolveDates(segment: string, type: TaskType, ctx: ExtractContext, inhe
     r.warnings.push("Date taken from the schedule row.");
     return r;
   }
-  if (inherited.week !== null && DEADLINE_WORDS.test(segment)) {
+  if (inherited.week !== null && (DEADLINE_WORDS.test(segment) || inherited.dueColumn)) {
     const w = weekWindow(inherited.week, ctx);
     return {
       dueAt: null,
@@ -394,14 +404,14 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   const docCourseCodes = ctx.course?.code ? [] : findCourseCodes(blocks.slice(0, 30).map((b) => b.text).join(" "));
   const course = ctx.course ?? (docCourseCodes[0] ? { code: docCourseCodes[0] } : null);
 
-  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, forcedTitle?: string) => {
-    const titles = forcedTitle ? [{ title: forcedTitle, index: 0, raw: forcedTitle }] : findTitles(segment);
-    const parts: Array<{ title: string | null; text: string }> = [];
+  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false) => {
+    const titles = findTitles(segment);
+    const parts: Array<{ title: string | null; text: string; titleIndex: number }> = [];
     if (titles.length > 1) {
       for (let i = 0; i < titles.length; i++) {
         const start = titles[i].index;
         const end = i + 1 < titles.length ? titles[i + 1].index : segment.length;
-        parts.push({ title: titles[i].title, text: segment.slice(start, end) });
+        parts.push({ title: titles[i].title, text: segment.slice(start, end), titleIndex: 0 });
       }
       // dates before the first title apply to all parts (e.g. "Oct 6: HW1, Quiz 1")
       const prefix = segment.slice(0, titles[0].index);
@@ -409,23 +419,23 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         inheritedRow = findDates(prefix, ctx)[0];
       }
     } else if (titles.length === 1) {
-      parts.push({ title: titles[0].title, text: segment });
+      parts.push({ title: titles[0].title, text: segment, titleIndex: titles[0].index });
     } else if (ctx.defaultTitle && /\b(due|deadline|submit)\b/i.test(segment)) {
-      parts.push({ title: ctx.defaultTitle, text: segment });
+      parts.push({ title: ctx.defaultTitle, text: segment, titleIndex: 0 });
     } else {
       return;
     }
     for (const part of parts) {
       if (!part.title) continue;
       const changeMsgCtx = ctx.mode === "message" && ctx.intent !== undefined && ["extension", "change", "cancellation"].includes(ctx.intent);
-      if (NON_DEADLINE.test(part.text) && !DEADLINE_WORDS.test(part.text) && !(changeMsgCtx && CHANGE_WORDS.test(part.text))) continue;
+      if (NON_DEADLINE.test(part.text) && !DEADLINE_WORDS.test(part.text) && !(changeMsgCtx && CHANGE_WORDS.test(part.text)) && !dueColumn) continue;
       if (/\blecture\b/i.test(part.title)) continue;
       const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
       const intentful = ctx.mode === "message" && ctx.intent === "cancellation";
       // In tables the row date applies; otherwise a date must appear in this part (or the whole segment when single).
       const resolved =
-        resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: inheritedRow }) ??
-        (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: inheritedRow }));
+        resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn, titleIndex: part.titleIndex }) ??
+        (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn }));
       if (!resolved && !intentful) {
         // Recurrence: "Reading responses due every Sunday at 11:59pm".
         const rec = findRecurrence(part.text);
@@ -445,7 +455,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       if (!extractNumber(part.title) && !/final|midterm|project/i.test(part.title)) confidence -= 0.05;
       if (part.title === ctx.defaultTitle) confidence -= 0.05;
       const changeMsg = ctx.mode === "message" && (ctx.intent === "extension" || ctx.intent === "change" || ctx.intent === "cancellation");
-      if (!DEADLINE_WORDS.test(part.text) && !EXAM_TYPES.includes(type) && !changeMsg) confidence -= 0.1;
+      if (!DEADLINE_WORDS.test(part.text) && !EXAM_TYPES.includes(type) && !changeMsg && !dueColumn) confidence -= 0.1;
       if (count > 1) confidence -= 0.1;
       const evidence = part.text.trim().slice(0, 400);
       candidates.push({
@@ -559,8 +569,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       for (const ci of dueCells) {
         const cell = (block.cells[ci] ?? "").trim();
         if (!cell || /^[-–—]+$/.test(cell)) continue;
+        const isDueCol = cols.due.includes(ci) && /\b(due|deadline|deliverable|what'?s due|assignment|homework|hw)\b/i.test(block.header[ci] ?? "");
         for (const item of cell.split(/\s*(?:<br>|\n|;|•)\s*/)) {
-          if (item.trim()) emit(item.trim(), block, rowDate);
+          if (item.trim()) emit(item.trim(), block, rowDate, isDueCol);
         }
       }
       continue;
@@ -584,17 +595,32 @@ function dedupeWithinDocument(cands: Candidate[]): Candidate[] {
   return out.filter((c) => c.dueAt || c.startAt || !dated.has(normalizeTitle(c.title)) || c.seriesKey);
 }
 
-/** Plain text → blocks (one per non-empty line; Markdown-ish headings detected). */
-export function blocksFromPlainText(text: string, page?: number): TextBlock[] {
-  return text
+/**
+ * Plain text → blocks (one per non-empty line; Markdown-ish headings detected).
+ * `mergeWrapped` joins hard-wrapped lines (OCR output, pasted PDFs) back into sentences.
+ */
+export function blocksFromPlainText(text: string, page?: number, opts: { mergeWrapped?: boolean } = {}): TextBlock[] {
+  const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const h = l.match(/^(#{1,6})\s+(.*)$/);
-      if (h) return { text: h[2], kind: "heading" as const, level: h[1].length, page };
-      return { text: l, kind: "line" as const, page };
-    });
+    .filter(Boolean);
+  const merged: string[] = [];
+  for (const l of lines) {
+    const prev = merged[merged.length - 1];
+    const wrapped =
+      opts.mergeWrapped &&
+      prev !== undefined &&
+      !/^#{1,6}\s/.test(l) &&
+      !/^([•●▪◦*-]|\d{1,2}[.)])\s/.test(l) &&
+      (/([,(:–-]|\b(at|on|by|the|and|to|of|due|from|until|before|is|are|will|be|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?))$/i.test(prev) || (/^[a-z(]/.test(l) && !/[.!?:]$/.test(prev)) || (/^\d{1,2}(:\d{2})?\s*(am|pm)\b/i.test(l) && /\bat$/i.test(prev)));
+    if (wrapped) merged[merged.length - 1] = `${prev} ${l}`;
+    else merged.push(l);
+  }
+  return merged.map((l) => {
+    const h = l.match(/^(#{1,6})\s+(.*)$/);
+    if (h) return { text: h[2], kind: "heading" as const, level: h[1].length, page };
+    return { text: l, kind: "line" as const, page };
+  });
 }
 
 export function documentHash(input: string | Buffer): string {
