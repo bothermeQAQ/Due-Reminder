@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js / build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# environment & secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials*.json
+client_secret*.json
+token*.json
+
+# local data (uploads, personal course data, mail sink, db dumps)
+.data/
+uploads/
+tmp/
+*.sqlite
+*.db
+*.dump
+personal-data/
+
+# testing
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.vitest/
+
+# logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+.vscode/
+.idea/
+
+# Claude local settings
+.claude/settings.local.json
