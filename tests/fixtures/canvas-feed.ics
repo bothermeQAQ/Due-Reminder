@@ -1,0 +1,56 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:icalendar-ruby
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Test Student Calendar (Canvas)
+X-WR-CALDESC:Calendar events for the user\, Test Student
+BEGIN:VEVENT
+DTEND:20261202T075900Z
+DTSTART:20261202T075900Z
+DTSTAMP:20261120T180000Z
+UID:event-assignment-501
+CLASS:PUBLIC
+DESCRIPTION:Write a shell script that parses logs.\nSubmit on Gradescope.
+SEQUENCE:0
+SUMMARY:Homework 3: Shell Scripting [DSC190_FA26_A00]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_77&month=12&year=2026#assignment_501
+X-ALT-DESC;FMTTYPE=text/html:<p>Write a shell script that parses logs.</p>
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261211
+DTSTAMP:20261120T180000Z
+UID:event-assignment-502
+CLASS:PUBLIC
+SEQUENCE:0
+SUMMARY:Final Reflection [DSC190_FA26_A00]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_77&month=12&year=2026#assignment_502
+END:VEVENT
+BEGIN:VEVENT
+DTEND:20261030T012000Z
+DTSTART:20261030T000000Z
+DTSTAMP:20261001T000000Z
+UID:event-calendar-event-9001
+CLASS:PUBLIC
+LOCATION:Center Hall 101
+SEQUENCE:0
+SUMMARY:Midterm Exam [MATH18_FA26]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_88&month=10&year=2026#calendar_event_9001
+END:VEVENT
+BEGIN:VEVENT
+DTEND:20261006T012000Z
+DTSTART:20261006T000000Z
+DTSTAMP:20261001T000000Z
+UID:event-calendar-event-9002
+SUMMARY:Lecture 4: Git internals [DSC190_FA26_A00]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_77&month=10&year=2026#calendar_event_9002
+END:VEVENT
+BEGIN:VEVENT
+DTEND:20261204T075900Z
+DTSTART:20261204T075900Z
+DTSTAMP:20261120T180000Z
+UID:event-assignment-override-4242
+SUMMARY:Lab 6 (Section B01) [MATH18_FA26]
+URL;VALUE=URI:https://canvas.example.edu/calendar?include_contexts=course_88&month=12&year=2026#assignment_603
+END:VEVENT
+END:VCALENDAR
