@@ -1,0 +1,630 @@
+/**
+ * The unified deadline engine. Every adapter's output flows through `ingestCandidates`:
+ *
+ *   candidate ─┬─ known (source, external id)? → update that task
+ *              ├─ cross-key / course+title+number+date match? → link source to existing task
+ *              └─ otherwise → create task
+ *
+ * Updates go through `decideDueChange` (apply / conflict / ignore) and every applied change is
+ * recorded in task_changes with its evidence. All writes for one call happen in one transaction.
+ */
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { DateTime } from "luxon";
+import type { DB } from "../db/client";
+import { courses, taskChanges, taskConflicts, taskSources, tasks, users, type Course, type Task, type TaskSource } from "../db/schema";
+import { bestMatch, decideDueChange, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
+import { extractNumber, normalizeTitle, stripCourseSuffix } from "../core/normalize";
+import { candidateSchema, SOURCE_LABELS, type Candidate, type SourceType } from "../core/types";
+import { queueNotification } from "../notifications/queue";
+import { resolveCourse } from "./courses";
+
+export type IngestAction =
+  | "created"
+  | "updated"
+  | "unchanged"
+  | "linked"
+  | "conflict"
+  | "cancelled"
+  | "skipped_deleted"
+  | "skipped_no_match"
+  | "invalid";
+
+export interface IngestItemResult {
+  action: IngestAction;
+  taskId?: string;
+  title: string;
+  note?: string;
+  changes?: string[];
+  possibleTaskId?: string;
+  possibleTaskTitle?: string;
+  matchReasons?: string[];
+}
+
+export interface IngestOptions {
+  integrationId?: string | null;
+  importBatchId?: string | null;
+  now?: Date;
+  /** Send new-task / change notifications (false for previews, true for syncs & commits). */
+  notify?: boolean;
+  /** First sync of a source: summarise instead of one "new task" notification per item. */
+  bulk?: boolean;
+  /** Import review: user chose to merge candidate i into this task. */
+  forceTaskIds?: Record<number, string | "new">;
+}
+
+export interface IngestStats {
+  created: number;
+  updated: number;
+  unchanged: number;
+  linked: number;
+  conflicts: number;
+  cancelled: number;
+  skipped: number;
+}
+
+interface State {
+  courses: Course[];
+  tasks: Task[];
+  sourcesByTask: Map<string, TaskSource[]>;
+  sourceByIdentity: Map<string, TaskSource>;
+  isDemo: boolean;
+}
+
+const idKey = (t: string, e: string) => `${t}|${e}`;
+
+async function loadState(db: DB, userId: string): Promise<State> {
+  const [u] = await db.select({ isDemo: users.isDemo }).from(users).where(eq(users.id, userId));
+  const courseRows = await db.select().from(courses).where(eq(courses.userId, userId));
+  const taskRows = await db.select().from(tasks).where(eq(tasks.userId, userId));
+  const sourceRows = await db.select().from(taskSources).where(eq(taskSources.userId, userId));
+  const sourcesByTask = new Map<string, TaskSource[]>();
+  const sourceByIdentity = new Map<string, TaskSource>();
+  for (const s of sourceRows) {
+    if (!sourcesByTask.has(s.taskId)) sourcesByTask.set(s.taskId, []);
+    sourcesByTask.get(s.taskId)!.push(s);
+    sourceByIdentity.set(idKey(s.sourceType, s.externalId), s);
+  }
+  return { courses: courseRows, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo };
+}
+
+function toMatchable(t: Task, sources: TaskSource[]): MatchableTask {
+  return {
+    id: t.id,
+    courseId: t.courseId,
+    title: t.title,
+    normalizedTitle: t.normalizedTitle,
+    taskNumber: t.taskNumber,
+    type: t.type as MatchableTask["type"],
+    dueAt: t.dueAt,
+    deletedAt: t.deletedAt,
+    crossKeys: sources.flatMap((s) => s.crossKeys),
+  };
+}
+
+const d = (s: string | null | undefined) => (s ? new Date(s) : null);
+const sameInstant = (a: Date | null | undefined, b: Date | null | undefined) =>
+  (!a && !b) || (!!a && !!b && Math.abs(a.getTime() - b.getTime()) < 60_000);
+
+export function fmtDue(dt: Date | null, tz: string, allDay = false): string {
+  if (!dt) return "no date";
+  const x = DateTime.fromJSDate(dt, { zone: tz });
+  return allDay ? x.toFormat("ccc LLL d") : x.toFormat("ccc LLL d, h:mm a ZZZZ");
+}
+
+/** "extended to Sunday" (no time) → keep the task's existing time of day. */
+function applyInheritedTime(newDue: Date, oldDue: Date | null, tz: string): Date {
+  if (!oldDue) return newDue;
+  const o = DateTime.fromJSDate(oldDue, { zone: tz });
+  const n = DateTime.fromJSDate(newDue, { zone: tz });
+  return n.set({ hour: o.hour, minute: o.minute, second: 0, millisecond: 0 }).toJSDate();
+}
+
+export async function ingestCandidates(db: DB, userId: string, input: Candidate[], opts: IngestOptions = {}): Promise<{ results: IngestItemResult[]; stats: IngestStats }> {
+  return db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    return ingestWithin(tx, userId, input, opts);
+  });
+}
+
+class PreviewRollback extends Error {
+  constructor(public payload: IngestItemResult[]) {
+    super("preview-rollback");
+  }
+}
+
+/** Dry run: executes the real engine inside a transaction and rolls it back. */
+export async function previewCandidates(db: DB, userId: string, input: Candidate[], opts: Omit<IngestOptions, "notify"> = {}): Promise<IngestItemResult[]> {
+  try {
+    await db.transaction(async (txRaw) => {
+      const { results } = await ingestWithin(txRaw as unknown as DB, userId, input, { ...opts, notify: false });
+      throw new PreviewRollback(results);
+    });
+  } catch (e) {
+    if (e instanceof PreviewRollback) return e.payload;
+    throw e;
+  }
+  return [];
+}
+
+async function ingestWithin(tx: DB, userId: string, input: Candidate[], opts: IngestOptions) {
+  const now = opts.now ?? new Date();
+  const state = await loadState(tx, userId);
+  const results: IngestItemResult[] = [];
+  const stats: IngestStats = { created: 0, updated: 0, unchanged: 0, linked: 0, conflicts: 0, cancelled: 0, skipped: 0 };
+  const createdTitles: string[] = [];
+
+  for (let i = 0; i < input.length; i++) {
+    const parsed = candidateSchema.safeParse(input[i]);
+    if (!parsed.success) {
+      results.push({ action: "invalid", title: String((input[i] as Candidate)?.title ?? "?"), note: parsed.error.issues[0]?.message });
+      stats.skipped++;
+      continue;
+    }
+    const c = parsed.data;
+    const res = await ingestOne(tx, userId, c, state, opts, now, opts.forceTaskIds?.[i]);
+    results.push(res);
+    switch (res.action) {
+      case "created":
+        stats.created++;
+        createdTitles.push(res.title);
+        break;
+      case "updated":
+        stats.updated++;
+        break;
+      case "unchanged":
+        stats.unchanged++;
+        break;
+      case "linked":
+        stats.linked++;
+        break;
+      case "conflict":
+        stats.conflicts++;
+        break;
+      case "cancelled":
+        stats.cancelled++;
+        break;
+      default:
+        stats.skipped++;
+    }
+  }
+  if (opts.notify && opts.bulk && createdTitles.length > 0) {
+    const src = input[0] ? SOURCE_LABELS[input[0].sourceType] : "import";
+    await queueNotification(tx, userId, {
+      kind: "new_task",
+      title: `${createdTitles.length} new task${createdTitles.length > 1 ? "s" : ""} from ${src}`,
+      body: createdTitles.slice(0, 8).join(", ") + (createdTitles.length > 8 ? `, and ${createdTitles.length - 8} more` : ""),
+      url: "/tasks",
+      dedupeKey: `bulk:${opts.integrationId ?? opts.importBatchId ?? "x"}:${now.toISOString().slice(0, 16)}`,
+    });
+  }
+  return { results, stats };
+}
+
+async function ingestOne(
+  tx: DB,
+  userId: string,
+  c: Candidate,
+  state: State,
+  opts: IngestOptions,
+  now: Date,
+  forced: string | "new" | undefined,
+): Promise<IngestItemResult> {
+  const cleanTitle = stripCourseSuffix(c.title).title || c.title;
+  const existingSource = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId));
+  let task: Task | undefined;
+  let source: TaskSource | undefined = existingSource;
+  let matchNote: string | undefined;
+
+  const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo });
+  const courseId = course?.id ?? null;
+
+  if (existingSource) {
+    task = state.tasks.find((t) => t.id === existingSource.taskId);
+  } else if (forced && forced !== "new") {
+    task = state.tasks.find((t) => t.id === forced);
+    matchNote = "merged by you";
+  } else if (forced !== "new") {
+    const pool = state.tasks.map((t) => toMatchable(t, state.sourcesByTask.get(t.id) ?? []));
+    const { match, possible, ambiguous } = bestMatch({ ...c, title: cleanTitle }, courseId, pool);
+    if (match) {
+      task = state.tasks.find((t) => t.id === match.task.id);
+      matchNote = `matched existing task (${match.reasons.join(", ")})`;
+    } else if (possible && (c.intent === "cancellation" || c.intent === "submission")) {
+      return {
+        action: "skipped_no_match",
+        title: cleanTitle,
+        note: ambiguous ? "ambiguous: several courses have a task with this name" : "no confident match",
+        possibleTaskId: possible.task.id,
+        possibleTaskTitle: possible.task.title,
+        matchReasons: possible.reasons,
+      };
+    } else if (possible) {
+      matchNote = undefined;
+      // fall through to creation, but report the possible duplicate for review UIs
+      const created = await createTask(tx, userId, c, cleanTitle, courseId, state, opts, now);
+      return { ...created, possibleTaskId: possible.task.id, possibleTaskTitle: possible.task.title, matchReasons: possible.reasons, note: ambiguous ? "ambiguous course — created separately" : "possible duplicate — created separately" };
+    }
+  }
+
+  if (!task) {
+    if (c.intent === "cancellation" || c.intent === "submission") {
+      return { action: "skipped_no_match", title: cleanTitle, note: "no existing task to update" };
+    }
+    return createTask(tx, userId, c, cleanTitle, courseId, state, opts, now);
+  }
+
+  // ── Existing task ──
+  if (!source) source = await insertSource(tx, userId, task.id, c, opts, now, state);
+  if (task.deletedAt) {
+    await touchSource(tx, source, c, now);
+    return { action: "skipped_deleted", taskId: task.id, title: task.title, note: "you deleted this task earlier" };
+  }
+  const changes = await updateTask(tx, userId, task, source, c, state, opts, now, !!existingSource);
+  await touchSource(tx, source, c, now);
+  if (changes.conflict) return { action: "conflict", taskId: task.id, title: task.title, note: changes.conflict, changes: changes.applied };
+  if (changes.cancelled) return { action: "cancelled", taskId: task.id, title: task.title, changes: changes.applied };
+  if (changes.applied.length) return { action: "updated", taskId: task.id, title: task.title, changes: changes.applied, note: matchNote };
+  return { action: existingSource ? "unchanged" : "linked", taskId: task.id, title: task.title, note: matchNote };
+}
+
+async function insertSource(tx: DB, userId: string, taskId: string, c: Candidate, opts: IngestOptions, now: Date, state: State): Promise<TaskSource> {
+  const [row] = await tx
+    .insert(taskSources)
+    .values({
+      userId,
+      taskId,
+      integrationId: opts.integrationId ?? null,
+      importBatchId: opts.importBatchId ?? null,
+      sourceType: c.sourceType,
+      externalId: c.externalId,
+      crossKeys: c.crossKeys ?? [],
+      sourceUrl: c.sourceUrl ?? c.url ?? null,
+      sourceLabel: c.sourceLabel ?? SOURCE_LABELS[c.sourceType],
+      evidence: c.evidence,
+      evidenceLocation: c.evidenceLocation ?? null,
+      evidenceAt: d(c.evidenceAt),
+      observedTitle: c.title,
+      // observed* are written by touchSource after the decision, so the first observation is "new".
+      observedDueAt: null,
+      observedLateDueAt: null,
+      observedReleaseAt: null,
+      observedDateStatus: null,
+      confidence: c.confidence,
+      firstSeenAt: now,
+      lastSeenAt: now,
+    })
+    .returning();
+  state.sourceByIdentity.set(idKey(row.sourceType, row.externalId), row);
+  if (!state.sourcesByTask.has(taskId)) state.sourcesByTask.set(taskId, []);
+  state.sourcesByTask.get(taskId)!.push(row);
+  return row;
+}
+
+async function touchSource(tx: DB, source: TaskSource, c: Candidate, now: Date) {
+  const patch = {
+    lastSeenAt: now,
+    removedAt: null,
+    observedTitle: c.title,
+    observedDueAt: d(c.dueAt),
+    observedLateDueAt: d(c.lateDueAt),
+    observedReleaseAt: d(c.releaseAt),
+    observedDateStatus: c.dateStatus,
+    evidence: c.evidence,
+    evidenceLocation: c.evidenceLocation ?? source.evidenceLocation,
+    evidenceAt: d(c.evidenceAt) ?? source.evidenceAt,
+    confidence: c.confidence,
+    crossKeys: [...new Set([...source.crossKeys, ...(c.crossKeys ?? [])])],
+    sourceUrl: c.sourceUrl ?? c.url ?? source.sourceUrl,
+  };
+  await tx.update(taskSources).set(patch).where(eq(taskSources.id, source.id));
+  Object.assign(source, patch);
+}
+
+async function createTask(tx: DB, userId: string, c: Candidate, title: string, courseId: string | null, state: State, opts: IngestOptions, now: Date): Promise<IngestItemResult> {
+  const needsReview = c.confidence < 0.6 || c.dateStatus === "tbd" || c.dateStatus === "week_only";
+  const [row] = await tx
+    .insert(tasks)
+    .values({
+      userId,
+      courseId,
+      title,
+      normalizedTitle: normalizeTitle(title),
+      taskNumber: c.number ?? extractNumber(title),
+      type: c.type,
+      description: c.description ?? null,
+      releaseAt: d(c.releaseAt),
+      startAt: d(c.startAt),
+      dueAt: d(c.dueAt),
+      endAt: d(c.endAt),
+      lateDueAt: d(c.lateDueAt),
+      allDay: c.allDay ?? false,
+      timezone: c.timezone ?? "America/Los_Angeles",
+      dateStatus: c.dateStatus,
+      dateText: c.dateText ?? null,
+      submissionStatus: c.submissionStatus ?? "unknown",
+      url: c.url ?? null,
+      confidence: c.confidence,
+      needsReview,
+      seriesKey: c.seriesKey ?? null,
+      isDemo: state.isDemo,
+      lastSyncedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+  state.tasks.push(row);
+  const source = await insertSource(tx, userId, row.id, c, opts, now, state);
+  await touchSource(tx, source, c, now);
+  await tx.update(tasks).set({ dueSourceId: source.id }).where(eq(tasks.id, row.id));
+  row.dueSourceId = source.id;
+  if (opts.notify && !opts.bulk) {
+    await queueNotification(tx, userId, {
+      kind: "new_task",
+      taskId: row.id,
+      title: `New: ${title}`,
+      body: `${row.dueAt ? `Due ${fmtDue(row.dueAt, row.timezone, row.allDay)}` : row.dateText ?? "Date to be confirmed"} · from ${SOURCE_LABELS[c.sourceType]}`,
+      url: `/tasks?task=${row.id}`,
+      dedupeKey: `new:${row.id}`,
+    });
+  }
+  return { action: "created", taskId: row.id, title };
+}
+
+interface UpdateOutcome {
+  applied: string[];
+  conflict?: string;
+  cancelled?: boolean;
+}
+
+async function recordChange(tx: DB, userId: string, task: Task, field: string, oldV: string | null, newV: string | null, source: TaskSource, c: Candidate, now: Date) {
+  await tx.insert(taskChanges).values({
+    userId,
+    taskId: task.id,
+    field,
+    oldValue: oldV,
+    newValue: newV,
+    kind: "auto",
+    sourceType: c.sourceType,
+    sourceId: source.id,
+    evidence: c.evidence.slice(0, 1000),
+    changedAt: now,
+  });
+}
+
+async function addConflict(tx: DB, userId: string, task: Task, field: string, current: string | null, proposed: string | null, source: TaskSource, c: Candidate, reason: string, notify: boolean) {
+  const existing = await tx
+    .select({ id: taskConflicts.id })
+    .from(taskConflicts)
+    .where(and(eq(taskConflicts.taskId, task.id), eq(taskConflicts.field, field), eq(taskConflicts.status, "pending"), eq(taskConflicts.sourceId, source.id)));
+  if (existing.length) {
+    await tx.update(taskConflicts).set({ proposedValue: proposed, currentValue: current, evidence: c.evidence.slice(0, 1000), reason }).where(eq(taskConflicts.id, existing[0].id));
+    return;
+  }
+  await tx.insert(taskConflicts).values({
+    userId,
+    taskId: task.id,
+    field,
+    currentValue: current,
+    proposedValue: proposed,
+    sourceId: source.id,
+    sourceType: c.sourceType,
+    evidence: c.evidence.slice(0, 1000),
+    reason,
+  });
+  if (notify) {
+    await queueNotification(tx, userId, {
+      kind: "conflict",
+      taskId: task.id,
+      title: `Check deadline: ${task.title}`,
+      body: `${SOURCE_LABELS[c.sourceType]} says ${proposed ? fmtDue(new Date(proposed), task.timezone) : "something different"}, current is ${current ? fmtDue(new Date(current), task.timezone, task.allDay) : "unset"}. ${reason}.`,
+      url: `/tasks?task=${task.id}`,
+      dedupeKey: `conflict:${task.id}:${field}:${proposed}`,
+    });
+  }
+}
+
+async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource, c: Candidate, state: State, opts: IngestOptions, now: Date, knownSource: boolean): Promise<UpdateOutcome> {
+  const out: UpdateOutcome = { applied: [] };
+  const patch: Partial<Task> = {};
+  const sources = state.sourcesByTask.get(task.id) ?? [];
+  const owner = sources.find((s) => s.id === task.dueSourceId) ?? null;
+  const tz = task.timezone;
+
+  // ── Cancellation ──
+  if (c.intent === "cancellation") {
+    if (task.lifecycle !== "cancelled") {
+      if (c.confidence >= 0.6) {
+        patch.lifecycle = "cancelled";
+        await recordChange(tx, userId, task, "lifecycle", task.lifecycle, "cancelled", source, c, now);
+        out.applied.push("cancelled");
+        out.cancelled = true;
+        if (opts.notify) {
+          await queueNotification(tx, userId, {
+            kind: "change",
+            taskId: task.id,
+            title: `Cancelled: ${task.title}`,
+            body: `According to ${SOURCE_LABELS[c.sourceType]}: “${c.evidence.slice(0, 160)}”`,
+            url: `/tasks?task=${task.id}`,
+            dedupeKey: `cancel:${task.id}`,
+          });
+        }
+      } else {
+        await addConflict(tx, userId, task, "lifecycle", task.lifecycle, "cancelled", source, c, "possible cancellation, low confidence", !!opts.notify);
+        out.conflict = "possible cancellation needs your confirmation";
+      }
+    }
+    await saveTask(tx, task, patch, now);
+    return out;
+  }
+
+  // ── Due date ──
+  let incomingDue = d(c.dueAt);
+  if (incomingDue && c.inheritTime && task.dueAt && !task.allDay) incomingDue = applyInheritedTime(incomingDue, task.dueAt, tz);
+  const observationChanged = !knownSource || !sameInstant(source.observedDueAt, d(c.dueAt)) || source.removedAt !== null;
+  const decision = decideDueChange({
+    currentDueAt: task.dueAt,
+    incomingDueAt: incomingDue,
+    incomingSource: c.sourceType as SourceType,
+    incomingIntent: c.intent,
+    incomingEvidenceAt: d(c.evidenceAt),
+    incomingConfidence: c.confidence,
+    sameSourceAsOwner: owner?.id === source.id,
+    observationChanged,
+    owner: owner ? { sourceType: owner.sourceType as SourceType, evidenceAt: owner.evidenceAt, isManual: owner.sourceType === "manual" } : null,
+    lockedByUser: task.dueLockedByUser,
+  });
+  if (decision.action === "apply" && incomingDue) {
+    const old = task.dueAt;
+    patch.dueAt = incomingDue;
+    patch.dueSourceId = source.id;
+    patch.dateStatus = c.dateStatus === "week_only" || c.dateStatus === "tbd" ? "confirmed" : c.dateStatus;
+    patch.allDay = c.inheritTime && old ? task.allDay : c.allDay ?? false;
+    patch.dateText = c.dateText ?? null;
+    if (c.startAt !== undefined) patch.startAt = d(c.startAt);
+    if (c.endAt !== undefined) patch.endAt = d(c.endAt);
+    patch.needsReview = c.confidence < 0.6;
+    await recordChange(tx, userId, task, "due_at", old?.toISOString() ?? null, incomingDue.toISOString(), source, c, now);
+    out.applied.push(old ? `due date ${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, tz, patch.allDay)}` : `due date set to ${fmtDue(incomingDue, tz, patch.allDay)}`);
+    if (old && opts.notify && task.status !== "done") {
+      const later = incomingDue > old;
+      await queueNotification(tx, userId, {
+        kind: "change",
+        taskId: task.id,
+        title: `${later ? "Deadline extended" : "Deadline moved"}: ${task.title}`,
+        body: `${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, tz, patch.allDay)} (${SOURCE_LABELS[c.sourceType]})`,
+        url: `/tasks?task=${task.id}`,
+        dedupeKey: `change:${task.id}:${incomingDue.toISOString()}`,
+      });
+    }
+  } else if (decision.action === "conflict" && incomingDue) {
+    await addConflict(tx, userId, task, "due_at", task.dueAt?.toISOString() ?? null, incomingDue.toISOString(), source, c, decision.reason, !!opts.notify);
+    out.conflict = decision.reason;
+  } else if (!task.dueAt && !incomingDue && (c.startAt || c.endAt) && !task.startAt && !task.endAt) {
+    // Only a window is known on both sides — keep the window info.
+    patch.startAt = d(c.startAt);
+    patch.endAt = d(c.endAt);
+    patch.dateText = c.dateText ?? task.dateText;
+  }
+
+  // ── Late due date ──
+  const incomingLate = d(c.lateDueAt);
+  if (incomingLate && !sameInstant(task.lateDueAt, incomingLate)) {
+    const lateObsChanged = !knownSource || !sameInstant(source.observedLateDueAt, incomingLate);
+    const inAuth = SOURCE_AUTHORITY[c.sourceType];
+    const ownerAuth = owner ? SOURCE_AUTHORITY[owner.sourceType as SourceType] : 0;
+    if (lateObsChanged && (!task.lateDueAt || inAuth >= ownerAuth || STRUCTURED_SOURCES.includes(c.sourceType))) {
+      await recordChange(tx, userId, task, "late_due_at", task.lateDueAt?.toISOString() ?? null, incomingLate.toISOString(), source, c, now);
+      out.applied.push(`late deadline → ${fmtDue(incomingLate, tz)}`);
+      patch.lateDueAt = incomingLate;
+    }
+  }
+
+  // ── Release date / misc fields ──
+  const incomingRelease = d(c.releaseAt);
+  if (incomingRelease && !sameInstant(task.releaseAt, incomingRelease) && (!task.releaseAt || STRUCTURED_SOURCES.includes(c.sourceType))) patch.releaseAt = incomingRelease;
+  if (c.submissionStatus && c.submissionStatus !== "unknown" && c.submissionStatus !== task.submissionStatus) {
+    const rank = (s: string) => ["unknown", "not_submitted", "missing", "late", "submitted", "graded", "excused"].indexOf(s);
+    // Structured sources state the truth; emails can only move status forward (e.g. submitted).
+    if (STRUCTURED_SOURCES.includes(c.sourceType) || rank(c.submissionStatus) > rank(task.submissionStatus)) {
+      await recordChange(tx, userId, task, "submission_status", task.submissionStatus, c.submissionStatus, source, c, now);
+      out.applied.push(`submission: ${c.submissionStatus}`);
+      patch.submissionStatus = c.submissionStatus;
+    }
+  }
+  const myAuth = SOURCE_AUTHORITY[c.sourceType];
+  const otherMax = Math.max(0, ...sources.filter((s) => s.id !== source.id).map((s) => SOURCE_AUTHORITY[s.sourceType as SourceType]));
+  const cleanTitle = stripCourseSuffix(c.title).title;
+  if (myAuth > otherMax && cleanTitle && cleanTitle !== task.title && !sources.some((s) => s.sourceType === "manual")) {
+    patch.title = cleanTitle;
+    patch.normalizedTitle = normalizeTitle(cleanTitle);
+    patch.taskNumber = c.number ?? extractNumber(cleanTitle) ?? task.taskNumber;
+  }
+  if (c.url && (!task.url || myAuth > otherMax)) patch.url = c.url;
+  if (c.description && !task.description) patch.description = c.description;
+  if (!task.courseId && c.course) {
+    const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo });
+    if (course) patch.courseId = course.id;
+  }
+  if (task.lifecycle === "removed_at_source" && source.removedAt) {
+    patch.lifecycle = "active";
+    await recordChange(tx, userId, task, "lifecycle", "removed_at_source", "active", source, c, now);
+    out.applied.push("reappeared at source");
+  }
+  patch.lastSyncedAt = now;
+  await saveTask(tx, task, patch, now);
+  return out;
+}
+
+async function saveTask(tx: DB, task: Task, patch: Partial<Task>, now: Date) {
+  if (Object.keys(patch).length === 0) return;
+  const material = Object.keys(patch).some((k) => k !== "lastSyncedAt");
+  const full = material ? { ...patch, updatedAt: now } : patch;
+  await tx.update(tasks).set(full).where(eq(tasks.id, task.id));
+  Object.assign(task, full);
+}
+
+/**
+ * Snapshot sources (Canvas ICS/API, Gradescope page, web pages) report everything they currently
+ * contain. Items previously seen from this integration but now missing are marked removed — but
+ * only inside the window the snapshot actually covers (Canvas ICS drops items older than 30 days).
+ */
+export async function markMissingAsRemoved(
+  db: DB,
+  userId: string,
+  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date }; notify: boolean; now?: Date },
+): Promise<number> {
+  const now = args.now ?? new Date();
+  const rows = await db
+    .select()
+    .from(taskSources)
+    .where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, args.integrationId), eq(taskSources.sourceType, args.sourceType), isNull(taskSources.removedAt)));
+  const seen = new Set(args.seenExternalIds);
+  const missing = rows.filter((r) => {
+    if (seen.has(r.externalId)) return false;
+    if (args.window) {
+      const at = r.observedDueAt;
+      if (!at) return false;
+      // Allow a 1-day margin at the edges of the feed window.
+      if (at.getTime() < args.window.start.getTime() + 86_400_000 || at.getTime() > args.window.end.getTime() - 86_400_000) return false;
+    }
+    return true;
+  });
+  if (missing.length === 0) return 0;
+  await db.update(taskSources).set({ removedAt: now }).where(inArray(taskSources.id, missing.map((m) => m.id)));
+  let removed = 0;
+  const taskIds = [...new Set(missing.map((m) => m.taskId))];
+  for (const taskId of taskIds) {
+    const all = await db.select().from(taskSources).where(eq(taskSources.taskId, taskId));
+    const active = all.filter((s) => !s.removedAt);
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
+    if (!task || task.deletedAt || task.lifecycle !== "active") continue;
+    if (active.length === 0) {
+      await db.update(tasks).set({ lifecycle: "removed_at_source", updatedAt: now }).where(eq(tasks.id, taskId));
+      const src = missing.find((m) => m.taskId === taskId)!;
+      await db.insert(taskChanges).values({
+        userId,
+        taskId,
+        field: "lifecycle",
+        oldValue: "active",
+        newValue: "removed_at_source",
+        kind: "auto",
+        sourceType: args.sourceType,
+        sourceId: src.id,
+        evidence: `No longer present in ${SOURCE_LABELS[args.sourceType]}.`,
+        changedAt: now,
+      });
+      if (args.notify && task.status !== "done") {
+        await queueNotification(db, userId, {
+          kind: "change",
+          taskId,
+          title: `Removed at source: ${task.title}`,
+          body: `This item disappeared from ${SOURCE_LABELS[args.sourceType]} — it may have been deleted or unpublished. Reminders are paused; restore it from the task page if needed.`,
+          url: `/tasks?task=${taskId}`,
+          dedupeKey: `removed:${taskId}:${now.toISOString().slice(0, 10)}`,
+        });
+      }
+      removed++;
+    }
+  }
+  return removed;
+}
