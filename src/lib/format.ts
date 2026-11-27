@@ -1,0 +1,98 @@
+import { DateTime } from "luxon";
+import type { DateStatus, TaskDTO, TaskType } from "./types";
+
+export const TYPE_LABELS: Record<TaskType, string> = {
+  assignment: "Assignment",
+  homework: "Homework",
+  quiz: "Quiz",
+  exam: "Exam",
+  midterm: "Midterm",
+  final: "Final exam",
+  project: "Project",
+  presentation: "Presentation",
+  paper: "Paper",
+  reading: "Reading",
+  lab: "Lab",
+  discussion: "Discussion",
+  other: "Other",
+};
+
+export const SOURCE_NAMES: Record<string, string> = {
+  canvas_ics: "Canvas feed",
+  canvas_api: "Canvas API",
+  gradescope_import: "Gradescope page",
+  gradescope_email: "Gradescope email",
+  gmail: "Gmail",
+  email_file: "Email file",
+  email_text: "Pasted email",
+  syllabus_pdf: "Syllabus PDF",
+  syllabus_text: "Syllabus text",
+  web: "Website",
+  github: "GitHub",
+  manual: "Manual",
+  demo: "Demo sample",
+};
+
+export const DATE_STATUS_LABEL: Record<DateStatus, string> = {
+  confirmed: "Confirmed",
+  time_assumed: "Time not stated",
+  derived: "Derived — check",
+  week_only: "Week only",
+  tbd: "TBD",
+};
+
+export function isExam(t: Pick<TaskDTO, "type" | "startAt">) {
+  return ["exam", "midterm", "final"].includes(t.type) || (t.type === "quiz" && !!t.startAt);
+}
+
+export function dt(iso: string | null | undefined, tz: string) {
+  return iso ? DateTime.fromISO(iso, { zone: tz }) : null;
+}
+
+export function fmtDate(iso: string | null | undefined, tz: string, opts: { allDay?: boolean; withYear?: boolean } = {}) {
+  const d = dt(iso, tz);
+  if (!d) return "—";
+  const year = opts.withYear || d.year !== DateTime.now().setZone(tz).year ? ", yyyy" : "";
+  return opts.allDay ? d.toFormat(`ccc LLL d${year}`) : d.toFormat(`ccc LLL d${year}, h:mm a`);
+}
+
+export function fmtTime(iso: string | null | undefined, tz: string) {
+  const d = dt(iso, tz);
+  return d ? d.toFormat("h:mm a") : "";
+}
+
+export function relative(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const ms = new Date(iso).getTime() - Date.now();
+  const abs = Math.abs(ms);
+  const m = Math.round(abs / 60000);
+  const h = Math.round(abs / 3600000);
+  const d = Math.round(abs / 86400000);
+  const s = m < 60 ? `${m} min` : h < 36 ? `${h} h` : `${d} days`;
+  return ms >= 0 ? `in ${s}` : `${s} ago`;
+}
+
+export function taskWhen(t: TaskDTO, tz: string): string {
+  if (isExam(t) && t.startAt) return `${fmtDate(t.startAt, tz, { allDay: t.allDay })}${t.endAt ? `–${fmtTime(t.endAt, tz)}` : ""}`;
+  if (t.dueAt) return fmtDate(t.dueAt, tz, { allDay: t.allDay });
+  if (t.startAt && t.endAt) return `${t.dateText ?? "Window"}: ${fmtDate(t.startAt, tz, { allDay: true })} – ${fmtDate(t.endAt, tz, { allDay: true })}`;
+  return t.dateText ?? "Date TBD";
+}
+
+/** datetime-local value (in tz) → ISO UTC */
+export function localInputToIso(v: string, tz: string): string | null {
+  if (!v) return null;
+  const d = DateTime.fromISO(v, { zone: tz });
+  return d.isValid ? d.toUTC().toISO() : null;
+}
+
+export function isoToLocalInput(iso: string | null | undefined, tz: string): string {
+  const d = dt(iso, tz);
+  return d ? d.toFormat("yyyy-LL-dd'T'HH:mm") : "";
+}
+
+export function fmtChangeValue(field: string, v: string | null, tz: string) {
+  if (v === null) return "none";
+  if (field.endsWith("_at") || /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDate(v, tz);
+  return v.replace(/_/g, " ");
+}
