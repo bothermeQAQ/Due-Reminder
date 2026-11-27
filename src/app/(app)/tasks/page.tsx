@@ -15,7 +15,7 @@ export default function TasksPage() {
   const [q, setQ] = useState("");
   const [course, setCourse] = useState("");
   const [type, setType] = useState("");
-  const [status, setStatus] = useState("open");
+  const [status, setStatus] = useState(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("status") : null) ?? "open");
   const [sort, setSort] = useState("due_asc");
   const [adding, setAdding] = useState(false);
   const qs = useMemo(() => {
@@ -39,9 +39,9 @@ export default function TasksPage() {
         }
       />
       <Card>
-        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-          <Input placeholder="Search title or course…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" className="lg:col-span-2" />
-          <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label="Course">
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Input placeholder="Search title or course…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" className="min-w-[12rem] flex-1" />
+          <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label="Course" className="w-auto">
             <option value="">All courses</option>
             {(courses ?? []).map((c) => (
               <option key={c.id} value={c.id}>
@@ -49,7 +49,7 @@ export default function TasksPage() {
               </option>
             ))}
           </Select>
-          <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type">
+          <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type" className="w-auto">
             <option value="">All types</option>
             {Object.entries(TYPE_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
@@ -57,21 +57,19 @@ export default function TasksPage() {
               </option>
             ))}
           </Select>
-          <div className="flex gap-2">
-            <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
-              <option value="open">Open</option>
-              <option value="overdue">Overdue</option>
-              <option value="needs_date">Needs date</option>
-              <option value="done">Done / submitted</option>
-              <option value="cancelled">Cancelled / removed</option>
-              <option value="all">All</option>
-            </Select>
-            <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-              <option value="due_asc">Due ↑</option>
-              <option value="due_desc">Due ↓</option>
-              <option value="updated">Recently updated</option>
-            </Select>
-          </div>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status" className="w-auto">
+            <option value="open">To do</option>
+            <option value="overdue">Overdue</option>
+            <option value="needs_date">Needs date</option>
+            <option value="done">Done / submitted</option>
+            <option value="cancelled">Cancelled / removed</option>
+            <option value="all">All</option>
+          </Select>
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort" className="w-auto">
+            <option value="due_asc">Due date ↑</option>
+            <option value="due_desc">Due date ↓</option>
+            <option value="updated">Recently updated</option>
+          </Select>
         </div>
         {error && <p className="text-sm text-red-600">{(error as Error).message}</p>}
         {!tasks && !error && <Spinner />}

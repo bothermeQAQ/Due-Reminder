@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, CircleSlash, RefreshCw } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
@@ -45,7 +45,7 @@ function GmailFilters({ conn, onClose }: { conn: IntegrationDTO; onClose: () => 
   };
   return (
     <div className="space-y-3 text-sm">
-      <p className="text-slate-600">Only messages matching these filters are fetched (Gmail search runs on Google's side). Nothing else in your mailbox is read.</p>
+      <p className="text-slate-600">Only messages matching these filters are fetched (Gmail search runs on Google’s side). Nothing else in your mailbox is read.</p>
       <div>
         <Label htmlFor="gf-senders" hint="(one per line; domains or addresses)">Senders</Label>
         <Textarea id="gf-senders" rows={4} value={senders} onChange={(e) => setSenders(e.target.value)} />
@@ -233,7 +233,7 @@ function CanvasConnect() {
             Connect
           </Button>
         </div>
-        <p className="text-xs text-slate-500">This link is private — it's stored encrypted and never shown again. Resetting the feed in Canvas invalidates it.</p>
+        <p className="text-xs text-slate-500">This link is private — it’s stored encrypted and never shown again. Resetting the feed in Canvas invalidates it.</p>
       </form>
       <details className="rounded-md border border-slate-200 p-3">
         <summary className="cursor-pointer text-sm font-medium">REST API access token (if your school allows it)</summary>
@@ -254,7 +254,7 @@ function CanvasConnect() {
               <Input id="cv-token" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
             </div>
           </div>
-          <p className="text-xs text-slate-500">Canvas → Account → Settings → “+ New Access Token”. Many schools disable this for students; if so, use the Calendar Feed. Don't create a token if your school's policy forbids it.</p>
+          <p className="text-xs text-slate-500">Canvas → Account → Settings → “+ New Access Token”. Many schools disable this for students; if so, use the Calendar Feed. Don’t create a token if your school’s policy forbids it.</p>
           <Button type="submit" loading={busy === "token"} disabled={token.length < 10}>
             Connect with token
           </Button>
@@ -267,6 +267,7 @@ function CanvasConnect() {
 
 function WebConnect() {
   const toast = useToast();
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -282,7 +283,7 @@ function WebConnect() {
           const r = await api<{ batchId: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null } });
           await refreshAll();
           toast("ok", r.batchId ? "Fetched — review the extracted items." : "Added. No deadlines found yet.");
-          if (r.batchId) window.location.href = `/review/${r.batchId}`;
+          if (r.batchId) router.push(`/review/${r.batchId}`);
         } catch (e2) {
           setErr(e2);
         } finally {
@@ -354,7 +355,7 @@ export default function IntegrationsPage() {
               key={c.kind}
               title={
                 <span className="flex items-center gap-2">
-                  {c.name} {c.kind === "syllabus" ? <Badge>Import only</Badge> : <StatusBadge status={c.status} />}
+                  {c.name} {c.kind === "syllabus" ? <Badge>Import only</Badge> : c.kind === "gradescope" ? (<><StatusBadge status="unsupported" /><Badge color="blue">Import available</Badge></>) : <StatusBadge status={c.status} />}
                 </span>
               }
               subtitle={c.summary}

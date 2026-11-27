@@ -47,7 +47,7 @@ const STATUS: Record<IntegrationStatus, { label: string; color: string }> = {
   error: { label: "Error", color: "red" },
   authorization_required: { label: "Authorization required", color: "red" },
   configuration_required: { label: "Configuration required", color: "yellow" },
-  unsupported: { label: "Unsupported", color: "gray" },
+  unsupported: { label: "Direct API unsupported", color: "gray" },
 };
 export function StatusBadge({ status }: { status: IntegrationStatus }) {
   const s = STATUS[status] ?? STATUS.not_connected;

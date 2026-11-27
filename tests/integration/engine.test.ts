@@ -199,3 +199,15 @@ describe("deadline change detection", () => {
     expect(cs).toHaveLength(0);
   });
 });
+
+describe("documents of unknown date vs. change announcements", () => {
+  it("an extension email updates a deadline that came from a static web page", async () => {
+    const userId = (await createUser(db)).id;
+    await ingestCandidates(db, userId, [base({ sourceType: "github", externalId: "gh:a8", title: "Assignment 08: Logging Into a Remote Server with SSH", type: "assignment", course: { code: "DSC 190" }, dueAt: "2026-11-25T07:59:00.000Z", evidenceAt: null, confidence: 0.85 })]);
+    const r = await ingestCandidates(db, userId, [base({ sourceType: "email_text", externalId: "e:a8", title: "Assignment 08", type: "assignment", course: { code: "DSC 190" }, dueAt: "2026-11-30T07:59:00.000Z", intent: "extension", evidenceAt: "2026-11-23T17:30:00.000Z", confidence: 0.85 })]);
+    expect(r.results[0].action).toBe("updated");
+    const [t] = await db.select().from(s.tasks).where(eq(s.tasks.userId, userId));
+    expect(t.title).toBe("Assignment 08: Logging Into a Remote Server with SSH");
+    expect(t.dueAt?.toISOString()).toBe("2026-11-30T07:59:00.000Z");
+  });
+});

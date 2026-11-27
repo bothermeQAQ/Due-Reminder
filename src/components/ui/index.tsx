@@ -69,16 +69,18 @@ export function Label({ children, htmlFor, hint }: { children: ReactNode; htmlFo
   );
 }
 
-const field = "block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50";
+const fieldBase = "block rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50";
+/** Full width unless the caller sets its own width/flex sizing. */
+const field = (className?: string) => cn(fieldBase, /(^|\s)(w-|flex-1|min-w-)/.test(className ?? "") ? "" : "w-full", className);
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cn(field, props.className)} />;
+  return <input {...props} className={field(props.className)} />;
 }
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={cn(field, "min-h-24", props.className)} />;
+  return <textarea {...props} className={cn(field(props.className), "min-h-24")} />;
 }
 export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...props} className={cn(field, "pr-8", props.className)}>
+    <select {...props} className={cn(field(props.className), "pr-8")}>
       {children}
     </select>
   );

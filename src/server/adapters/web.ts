@@ -21,6 +21,15 @@ export interface WebDocument {
   title: string | null;
   blocks: TextBlock[];
   contentHash: string;
+  /** When the document was last modified (HTTP Last-Modified), if the server says. Never the fetch time. */
+  lastModified: string | null;
+}
+
+function lastModifiedOf(h: Record<string, string>): string | null {
+  const v = h["last-modified"];
+  if (!v) return null;
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 const COURSE_FILE = /(^|\/)(readme|syllabus|schedule|calendar|assignments?|homeworks?|hw\d*|projects?|labs?|exams?|final_project|final-project|deadlines?|due)[^/]*\.(md|markdown)$/i;
@@ -68,7 +77,7 @@ async function fetchMarkdown(owner: string, repo: string, branch: string, path: 
   const res = await safeFetch(url, { maxBytes: 1024 * 1024, allowedContentTypes: /^text\/(plain|markdown)|application\/octet-stream$/ });
   const md = res.text();
   const { blocks, title } = markdownToBlocks(md);
-  return { url, viewUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${path}`, path, title, blocks, contentHash: sha(md) };
+  return { url, viewUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${path}`, path, title, blocks, contentHash: sha(md), lastModified: lastModifiedOf(res.headers) };
 }
 
 export async function fetchGithub(t: GithubTarget, maxFiles = 40): Promise<{ docs: WebDocument[]; warnings: string[]; repoName: string }> {
@@ -125,7 +134,7 @@ export async function fetchWebPage(url: string, opts: { allowPrivateForTests?: b
   const isMd = /markdown/.test(res.contentType) || /\.(md|markdown)$/i.test(new URL(res.url).pathname);
   const isHtml = /html/.test(res.contentType) || /^\s*</.test(body);
   const parsed = isMd ? markdownToBlocks(body) : isHtml ? htmlToBlocks(body) : markdownToBlocks(body);
-  return { url: res.url, viewUrl: res.url, title: parsed.title, blocks: parsed.blocks, contentHash: sha(body) };
+  return { url: res.url, viewUrl: res.url, title: parsed.title, blocks: parsed.blocks, contentHash: sha(body), lastModified: lastModifiedOf(res.headers) };
 }
 
 const ASSIGNMENT_TITLE = /^(?:assignment|homework|hw|project|lab|problem set|pset|quiz|exam|midterm|final(?: project| exam)?|paper|essay|presentation)\b/i;
@@ -160,7 +169,8 @@ export function extractFromDocuments(docs: WebDocument[], opts: WebExtractOption
       defaultTitle,
       sourceUrl: doc.viewUrl,
       sourceLabel: doc.path ? `GitHub: ${doc.path}` : `Web: ${doc.title ?? new URL(doc.viewUrl).host}`,
-      evidenceAt: now.toUTC().toISO(),
+      // A page's statement dates from when it was last edited, not from when we fetched it; unknown → null.
+      evidenceAt: doc.lastModified,
       mode: "document",
       evidenceLocationBase: { url: doc.viewUrl, ...(doc.path ? { path: doc.path } : {}) },
     });

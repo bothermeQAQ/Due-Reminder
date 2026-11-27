@@ -2,7 +2,7 @@
  * Cross-source matching and conflict policy. Pure functions so they can be unit tested without a
  * database; the ingest engine feeds them the user's current tasks.
  */
-import { extractNumber, normalizeTitle, stripCourseSuffix, tokenSimilarity, typeFamily, typesCompatible } from "./normalize";
+import { extractNumber, normalizeTitle, stripCourseSuffix, tokenContainment, tokenSimilarity, typeFamily, typesCompatible } from "./normalize";
 import type { Candidate, Intent, SourceType, TaskType } from "./types";
 
 /** How much we trust each source's statement about a deadline. */
@@ -36,6 +36,7 @@ export interface MatchableTask {
   dueAt: Date | null;
   deletedAt: Date | null;
   crossKeys: string[];
+  seriesKey?: string | null;
 }
 
 export interface MatchResult {
@@ -52,11 +53,15 @@ const DAY = 24 * HOUR;
  * (different course, different number, incompatible type).
  */
 export function scoreMatch(
-  cand: { title: string; type: TaskType; number?: string | null; dueAt?: string | null; crossKeys?: string[]; intent?: Intent },
+  cand: { title: string; type: TaskType; number?: string | null; dueAt?: string | null; crossKeys?: string[]; intent?: Intent; seriesKey?: string | null },
   candCourseId: string | null,
   task: MatchableTask,
 ): MatchResult | null {
   const reasons: string[] = [];
+  // Instances of the same recurring series are distinct items unless they fall on the same day.
+  if (cand.seriesKey && task.seriesKey && cand.seriesKey === task.seriesKey) {
+    if (!cand.dueAt || !task.dueAt || Math.abs(new Date(cand.dueAt).getTime() - task.dueAt.getTime()) > 86_400_000) return null;
+  }
   if (cand.crossKeys?.length && task.crossKeys.length) {
     const shared = cand.crossKeys.find((k) => task.crossKeys.includes(k));
     if (shared) return { task, score: 1, reasons: [`same id (${shared})`] };
@@ -75,8 +80,10 @@ export function scoreMatch(
     score = 0.85;
     reasons.push("identical title");
   } else if (cn && tn) {
-    score = 0.45 + 0.3 * sim + (typeFamily(cand.type) === typeFamily(task.type) ? 0.15 : 0);
-    reasons.push(`same number ${cn}`, `title similarity ${sim.toFixed(2)}`);
+    // Same number: a title that only adds/omits a subtitle ("Assignment 08" vs "Assignment 08: SSH") is the same item.
+    const s2 = Math.max(sim, tokenContainment(nc, task.normalizedTitle));
+    score = 0.45 + 0.3 * s2 + (typeFamily(cand.type) === typeFamily(task.type) ? 0.15 : 0);
+    reasons.push(`same number ${cn}`, `title similarity ${s2.toFixed(2)}`);
   } else if (cn || tn) {
     // One side numbered, the other not ("Project" vs "Project 2"): weak.
     score = 0.35 * sim;

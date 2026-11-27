@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
 import { api, refreshAll } from "@/lib/api";
 import { relative, taskWhen } from "@/lib/format";
 import type { TaskDTO } from "@/lib/types";
@@ -17,8 +18,9 @@ export function TaskRow({ t, tz, showSources }: { t: TaskDTO; tz: string; showSo
     p.set("task", t.id);
     return `${path}?${p}`;
   })();
+  const [now] = useState(() => Date.now());
   const done = t.status === "done";
-  const overdue = !done && t.lifecycle === "active" && t.dueAt && new Date(t.dueAt).getTime() < Date.now() && !["submitted", "graded", "excused"].includes(t.submissionStatus);
+  const overdue = !done && t.lifecycle === "active" && t.dueAt && new Date(t.dueAt).getTime() < now && !["submitted", "graded", "excused"].includes(t.submissionStatus);
   const toggle = async () => {
     try {
       await api(`/api/tasks/${t.id}`, { method: "PATCH", json: { status: done ? "open" : "done" } });

@@ -89,7 +89,8 @@ export async function listTasks(db: DB, userId: string, f: z.infer<typeof taskFi
   if (f.course) list = list.filter((t) => t.course?.id === f.course);
   if (f.type) list = list.filter((t) => t.type === f.type);
   const status = f.status ?? "open";
-  if (status === "open") list = list.filter((t) => t.status === "open" && t.lifecycle === "active");
+  const submitted = (t: TaskDTO) => ["submitted", "graded", "excused"].includes(t.submissionStatus);
+  if (status === "open") list = list.filter((t) => t.status === "open" && t.lifecycle === "active" && !submitted(t));
   else if (status === "done") list = list.filter((t) => t.status === "done" || ["submitted", "graded"].includes(t.submissionStatus));
   else if (status === "overdue") list = list.filter((t) => isOverdue(t, now));
   else if (status === "needs_date") list = list.filter((t) => !t.dueAt && t.lifecycle === "active");

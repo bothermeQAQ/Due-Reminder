@@ -147,7 +147,7 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
     const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.dueAt!, { zone: u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
     const created = await queueNotification(db, u.userId, {
       kind: "digest",
-      title: `Daily digest: ${upcoming.length} due in the next 3 days${Number(overdueCount) ? `, ${overdueCount} overdue` : ""}`,
+      title: `Daily digest: ${[upcoming.length ? `${upcoming.length} due in the next 3 days` : "", Number(overdueCount) ? `${overdueCount} overdue` : ""].filter(Boolean).join(", ")}`,
       body: lines.join("\n") || "Nothing due in the next 3 days.",
       url: "/dashboard",
       dedupeKey: `digest:${local.toISODate()}`,

@@ -197,7 +197,7 @@ export function sampleExtensionEml(term: TermInfo, now: Date = new Date()): stri
     "",
     "Hi all (this is a SAMPLE email for the Due Reminder demo),",
     "",
-    `Homework 3 has been extended to ${w(term, 7, 3).toFormat("cccc, LLLL d")} at 11:59 PM because of the server outage.`,
+    `Homework 3 has been extended to ${w(term, 7, 2).toFormat("cccc, LLLL d")} at 11:59 PM because of the server outage.`,
     "",
     "Best,",
     "Dr. Sample",

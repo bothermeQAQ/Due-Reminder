@@ -98,6 +98,7 @@ function toMatchable(t: Task, sources: TaskSource[]): MatchableTask {
     dueAt: t.dueAt,
     deletedAt: t.deletedAt,
     crossKeys: sources.flatMap((s) => s.crossKeys),
+    seriesKey: t.seriesKey,
   };
 }
 

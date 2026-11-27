@@ -66,8 +66,9 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
       kind: "gradescope",
       name: "Gradescope",
       summary: "Gradescope has no official student API, so Due Reminder uses compliant indirect paths.",
-      status: n("gradescope_import") + n("gradescope_email") > 0 ? "connected" : "not_connected",
-      statusDetail: `Direct API: unsupported. ${n("gradescope_import")} task(s) from saved pages, ${n("gradescope_email")} from Gradescope emails.`,
+      // There is no Gradescope connection to report: the direct API is unsupported; data arrives via imports.
+      status: "unsupported",
+      statusDetail: `Direct API unsupported · import your saved course page instead · ${n("gradescope_import")} task(s) from saved pages, ${n("gradescope_email")} from Gradescope emails.`,
       methods: [
         { id: "gs_direct", name: "Direct API / login", description: "Not offered by Gradescope for students; scraping with your password would violate the no-credentials rule and Gradescope's robots.txt.", available: false, unavailableReason: "Unsupported", verification: "Unsupported" },
         { id: "gs_page", name: "Import saved course page", description: "On your Gradescope course page press ⌘S / Ctrl+S (Webpage, HTML only) and upload it. Gives release, due, late due dates and submission status.", available: true, verification: "Implemented · Unit tested (structure from open-source parser; not yet checked against a live page)" },

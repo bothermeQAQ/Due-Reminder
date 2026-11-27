@@ -97,7 +97,7 @@ export async function connectCanvasIcs(db: DB, user: User, rawUrl: string, label
     .values({
       userId: user.id,
       kind: "canvas_ics",
-      label: label?.slice(0, 100) || `Canvas calendar (${host})`,
+      label: label?.slice(0, 100) || (/canvas|instructure/i.test(host) ? `Canvas calendar (${host})` : `Calendar feed (${host})`),
       status: "connected",
       config: { host, feedUrlMasked: maskUrl(url) },
       secretEnc: encryptJson({ url }),

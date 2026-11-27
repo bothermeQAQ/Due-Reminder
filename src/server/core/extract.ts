@@ -52,7 +52,7 @@ export interface ExtractContext extends DateContext {
 
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
-  "(?:final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset)(?=\\s*#?\\d)|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final)";
+  "(?:final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset)(?=\\s*#?\\d)|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
 const TITLE_RE = new RegExp(
   `\\b(?:(?:weekly|in-class|take-home|online|written|group|individual)\\s+)?${TITLE_CORE}(?:\\s*#?\\s*0*\\d{1,3}[a-z]?\\b)?(?:\\s*[:\\-–]\\s*(?!\\s*(?:due|deadline|tbd|tba|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|week|wk|in-class|in class|on|at|by)[a-z]*\\b)[A-Za-z][^,;.()\\n|]{1,60})?`,
   "gi",
@@ -441,9 +441,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
       const intentful = ctx.mode === "message" && ctx.intent === "cancellation";
       // In tables the row date applies; otherwise a date must appear in this part (or the whole segment when single).
-      const resolved =
-        resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn, titleIndex: part.titleIndex }) ??
-        (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn }));
+      const fromPart = resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn, titleIndex: part.titleIndex });
+      const resolved = fromPart ?? (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn }));
+      const evidenceText = fromPart || parts.length === 1 ? part.text : segment;
       if (part.weak && !dueColumn && !intentful) {
         // Prose mentions ("now you're working on a Python project…") are not deadlines unless the
         // sentence explicitly states one.
@@ -472,7 +472,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const changeMsg = ctx.mode === "message" && (ctx.intent === "extension" || ctx.intent === "change" || ctx.intent === "cancellation");
       if (!DEADLINE_WORDS.test(part.text) && !EXAM_TYPES.includes(type) && !changeMsg && !dueColumn) confidence -= 0.1;
       if (count > 1) confidence -= 0.1;
-      const evidence = part.text.trim().slice(0, 400);
+      const evidence = evidenceText.trim().slice(0, 400);
       candidates.push({
         sourceType: ctx.sourceType,
         externalId: `${ctx.externalIdPrefix}:${norm}${count > 1 ? `#${count}` : ""}`,

@@ -185,6 +185,16 @@ export function tokenSimilarity(a: string, b: string): number {
   return (2 * inter) / (ta.size + tb.size);
 }
 
+/** Share of the smaller token set contained in the larger ("Assignment 8" ⊂ "Assignment 8: SSH" → 1). */
+export function tokenContainment(a: string, b: string): number {
+  const ta = new Set(identityTokens(a));
+  const tb = new Set(identityTokens(b));
+  if (ta.size === 0 || tb.size === 0) return 0;
+  let inter = 0;
+  for (const t of ta) if (tb.has(t)) inter++;
+  return inter / Math.min(ta.size, tb.size);
+}
+
 /** Clean up whitespace / markdown noise for display titles. */
 export function cleanTitle(title: string): string {
   return title

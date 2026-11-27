@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { AlertTriangle, Inbox } from "lucide-react";
-import { useApi } from "@/lib/api";
+import { api, refreshAll, useApi } from "@/lib/api";
 import { fmtChangeValue, fmtDate, relative, SOURCE_NAMES } from "@/lib/format";
 import type { DashboardDTO, TaskDTO } from "@/lib/types";
-import { Card, Empty, Spinner } from "@/components/ui";
+import { Button, Card, Empty, Spinner } from "@/components/ui";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaskRow } from "@/components/tasks/TaskRow";
 import { CourseBadge, StatusBadge } from "@/components/tasks/badges";
@@ -56,12 +56,30 @@ export default function DashboardPage() {
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           <Card title={`Due today (${d.today.length})`}>
             <List items={d.today} tz={tz} empty="Nothing due today." />
           </Card>
           {d.overdue.length > 0 && (
-            <Card title={<span className="text-red-700">Overdue ({d.overdue.length})</span>}>
+            <Card
+              title={<span className="text-red-700">Overdue ({d.overdue.length})</span>}
+              subtitle="Past deadlines not marked done or submitted."
+              actions={
+                d.overdue.length > 1 ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={async () => {
+                      if (!confirm(`Mark all ${d.overdue.length} overdue items as done?`)) return;
+                      for (const t of d.overdue) await api(`/api/tasks/${t.id}`, { method: "PATCH", json: { status: "done" } });
+                      await refreshAll();
+                    }}
+                  >
+                    Mark all done
+                  </Button>
+                ) : undefined
+              }
+            >
               <List items={d.overdue} tz={tz} empty="" />
             </Card>
           )}
@@ -77,7 +95,7 @@ export default function DashboardPage() {
             </Card>
           )}
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card title="Recent deadline changes">
             {d.recentChanges.length === 0 ? (
               <Empty>No changes in the last 2 weeks.</Empty>
@@ -90,7 +108,8 @@ export default function DashboardPage() {
                     </Link>{" "}
                     <CourseBadge course={c.course} />
                     <p className="text-xs text-slate-600">
-                      {c.field === "lifecycle" ? `Now ${fmtChangeValue(c.field, c.newValue, tz)}` : `${fmtChangeValue(c.field, c.oldValue, tz)} → ${fmtChangeValue(c.field, c.newValue, tz)}`}
+                      <span className="font-medium">{c.field === "due_at" ? "Due" : c.field === "late_due_at" ? "Late deadline" : "Status"}:</span>{" "}
+                      {c.field === "lifecycle" ? `now ${fmtChangeValue(c.field, c.newValue, tz)}` : c.oldValue ? `${fmtChangeValue(c.field, c.oldValue, tz)} → ${fmtChangeValue(c.field, c.newValue, tz)}` : `set to ${fmtChangeValue(c.field, c.newValue, tz)}`}
                     </p>
                     <p className="text-xs text-slate-400">
                       {relative(c.changedAt)} · {c.kind === "user" ? "edited by you" : SOURCE_NAMES[c.sourceType ?? ""] ?? c.sourceType}
@@ -106,14 +125,14 @@ export default function DashboardPage() {
                 <li key={s.kind} className="text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{s.name}</span>
-                    {s.kind === "syllabus" ? <span className="text-xs text-slate-500">Import only</span> : <StatusBadge status={s.status} />}
+                    {s.kind === "syllabus" ? <span className="text-xs text-slate-500">Import only</span> : s.kind === "gradescope" ? <span className="text-xs text-slate-500">Import only (no API)</span> : <StatusBadge status={s.status} />}
                   </div>
                   <p className="text-xs text-slate-500">{s.lastSyncedAt ? `Last synced ${relative(s.lastSyncedAt)}` : s.detail}</p>
                 </li>
               ))}
             </ul>
           </Card>
-          <Card title="Recently completed">
+          <Card title="Recently completed or submitted">
             <List items={d.completed} tz={tz} empty="Nothing completed yet." limit={5} />
           </Card>
         </div>

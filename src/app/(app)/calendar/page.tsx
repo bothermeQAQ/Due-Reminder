@@ -33,7 +33,7 @@ function Chip({ t, tz, hrefFor }: { t: TaskDTO; tz: string; hrefFor: (id: string
 
 export default function CalendarPage() {
   const tz = useTz();
-  const [view, setView] = useState<View>("month");
+  const [view, setView] = useState<View>(() => (typeof window !== "undefined" && window.innerWidth < 640 ? "list" : "month"));
   const [cursor, setCursor] = useState(() => DateTime.now().setZone(tz));
   const path = usePathname();
   const sp = useSearchParams();

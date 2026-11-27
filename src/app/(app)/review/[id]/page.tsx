@@ -205,7 +205,12 @@ export default function BatchPage() {
                       {c.intent && c.intent !== "info" && <Badge color="yellow">{c.intent}</Badge>}
                     </div>
                     <p className="mt-1 text-sm text-slate-700">
-                      {c.dueAt ? (
+                      {c.startAt && c.dueAt && ["exam", "midterm", "final", "quiz"].includes(c.type) ? (
+                        <>
+                          When <strong>{fmtDate(c.startAt, tz)}</strong>
+                          {c.endAt && <>–{fmtDate(c.endAt, tz).split(", ").pop()}</>}
+                        </>
+                      ) : c.dueAt ? (
                         <>
                           Due <strong>{fmtDate(c.dueAt, tz, { allDay: c.allDay })}</strong>
                           {c.allDay && " (time not stated)"}
@@ -218,7 +223,6 @@ export default function BatchPage() {
                         <Badge color="yellow">{c.dateText ?? DATE_STATUS_LABEL[c.dateStatus]}</Badge>
                       )}
                       {c.lateDueAt && <> · late deadline {fmtDate(c.lateDueAt, tz)}</>}
-                      {c.startAt && c.dueAt && c.endAt && <> · {fmtDate(c.startAt, tz)}–{fmtDate(c.endAt, tz).split(", ").pop()}</>}
                       {c.dueAt && c.dateStatus !== "confirmed" && c.dateStatus !== "time_assumed" && <> <Badge color="yellow">{DATE_STATUS_LABEL[c.dateStatus]}</Badge></>}
                     </p>
                     <blockquote className="mt-1 border-l-2 border-slate-200 pl-2 text-xs text-slate-600">

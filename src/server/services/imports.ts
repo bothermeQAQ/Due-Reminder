@@ -47,6 +47,9 @@ export async function createBatch(
   userId: string,
   args: { sourceType: SourceType; label: string; fileName?: string | null; contentHash?: string | null; integrationId?: string | null; referenceDate?: Date | null; termId?: string | null; meta?: Record<string, unknown>; candidates: Candidate[] },
 ): Promise<string> {
+  // Concrete items first (by date), undated next, generated recurring series last.
+  const rank = (c: Candidate) => (c.seriesKey ? 2 : c.dueAt || c.startAt ? 0 : 1);
+  args = { ...args, candidates: [...args.candidates].sort((a, b) => rank(a) - rank(b) || (a.dueAt ?? a.startAt ?? "").localeCompare(b.dueAt ?? b.startAt ?? "")) };
   const preview = args.candidates.length ? await previewCandidates(db, userId, args.candidates, { integrationId: args.integrationId }) : [];
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;

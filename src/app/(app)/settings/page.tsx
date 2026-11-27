@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
 import { Badge, Button, Card, ErrorText, Input, Label, Select, Spinner, Toggle, useToast } from "@/components/ui";
@@ -309,38 +309,42 @@ function Privacy({ s }: { s: SettingsDTO }) {
   );
 }
 
+function TimezoneCard({ s }: { s: SettingsDTO }) {
+  const save = useSave();
+  const [tz, setTz] = useState(s.user.timezone);
+  const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [s.user.timezone];
+  return (
+    <Card title="Profile & timezone">
+      <div className="flex max-w-md flex-wrap items-end gap-2">
+        <div className="flex-1">
+          <Label htmlFor="tz">Timezone</Label>
+          <Select id="tz" value={tz} onChange={(e) => setTz(e.target.value)}>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <Button onClick={() => save({ timezone: tz }, "Timezone updated")} disabled={tz === s.user.timezone}>
+          Save
+        </Button>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">All deadlines are stored as exact instants and displayed in this timezone (DST handled).</p>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { data: s, error } = useApi<SettingsDTO>("/api/settings");
   const save = useSave();
-  const [tz, setTz] = useState("");
-  useEffect(() => {
-    if (s) setTz(s.user.timezone);
-  }, [s]);
   if (error) return <p className="text-red-600">{(error as Error).message}</p>;
   if (!s) return <Spinner />;
-  const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [s.user.timezone];
   return (
     <>
       <PageHeader title="Settings" description={s.user.isDemo ? "Demo account — changes are saved in your sandbox only." : s.user.email} />
       <div className="space-y-4">
-        <Card title="Profile & timezone">
-          <div className="flex max-w-md flex-wrap items-end gap-2">
-            <div className="flex-1">
-              <Label htmlFor="tz">Timezone</Label>
-              <Select id="tz" value={tz} onChange={(e) => setTz(e.target.value)}>
-                {zones.map((z) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button onClick={() => save({ timezone: tz }, "Timezone updated")} disabled={tz === s.user.timezone}>
-              Save
-            </Button>
-          </div>
-          <p className="mt-2 text-xs text-slate-500">All deadlines are stored as exact instants and displayed in this timezone (DST handled).</p>
-        </Card>
+        <TimezoneCard key={s.user.timezone} s={s} />
         <Terms s={s} />
         <Reminders s={s} />
         <Channels s={s} />
