@@ -58,6 +58,7 @@ const TITLE_RE = new RegExp(
   "gi",
 );
 const DEADLINE_WORDS = /\b(due|deadline|submit|submission|turn(?:ed)?\s+in|hand\s+in|exam|midterm|final|quiz|test|presentation|deliverable|by\s+\d|closes|until)\b/i;
+const CHANGE_WORDS = /\b(extended|extension|postponed|pushed|moved|rescheduled|delayed|cancel(?:l)?ed|changed)\b/i;
 const NON_DEADLINE = /\b(office\s+hours?|lecture\s+\d|no\s+class|holiday|class\s+(?:meets|cancelled)|section\s+meets|lecture:|textbook|recommended reading|grade\s+breakdown|weight(?:ed)?|worth\s+\d+%|% of (?:your|the) grade|percent)\b/i;
 const LATE_LABEL = /(late\s+(?:due|deadline|submission|turn-?in)|hard\s+(?:due|deadline)|until|no\s+later\s+than|lock(?:s|ed)?|accepted\s+(?:until|through)|slip)\W*$/i;
 const RELEASE_LABEL = /(releas(?:e|ed|es)|available|assigned|opens?|posted|out(?:\s+on)?|start(?:s)?)\W*$/i;
@@ -416,7 +417,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     }
     for (const part of parts) {
       if (!part.title) continue;
-      if (NON_DEADLINE.test(part.text) && !DEADLINE_WORDS.test(part.text)) continue;
+      const changeMsgCtx = ctx.mode === "message" && ctx.intent !== undefined && ["extension", "change", "cancellation"].includes(ctx.intent);
+      if (NON_DEADLINE.test(part.text) && !DEADLINE_WORDS.test(part.text) && !(changeMsgCtx && CHANGE_WORDS.test(part.text))) continue;
       if (/\blecture\b/i.test(part.title)) continue;
       const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
       const intentful = ctx.mode === "message" && ctx.intent === "cancellation";
