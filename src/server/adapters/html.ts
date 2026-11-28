@@ -8,7 +8,13 @@ import type { AnyNode, Element } from "domhandler";
 import { marked } from "marked";
 import type { TextBlock } from "../core/extract";
 
-const BLOCK_TAGS = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "dt", "dd", "blockquote", "pre", "div", "section", "article", "td", "caption"]);
+/**
+ * Inline (phrasing) elements. Anything else is a block: a container with any non-inline child is
+ * walked, not flattened. (An allow-list of block tags missed <main>, so a real course site whose
+ * content sat in <main> became a single line — V2 validation on dsc-courses.github.io.)
+ */
+const INLINE_TAGS = new Set(["a", "abbr", "b", "bdi", "bdo", "br", "cite", "code", "data", "del", "dfn", "em", "font", "i", "img", "ins", "kbd", "label", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr", "input", "button", "select", "textarea", "picture", "source", "math"]);
+const isBlockChild = (c: AnyNode) => c.type === "tag" && !INLINE_TAGS.has((c as Element).tagName.toLowerCase()) && (c as Element).tagName.toLowerCase() !== "td";
 
 function clean(t: string): string {
   return t.replace(/ /g, " ").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, " ").trim();
@@ -55,10 +61,7 @@ export function htmlToBlocks(html: string, opts: { keepLinks?: boolean } = {}): 
       emitTable(el);
       return;
     }
-    const hasBlockChild = $(el)
-      .children()
-      .toArray()
-      .some((c) => c.type === "tag" && BLOCK_TAGS.has((c as Element).tagName.toLowerCase()) && (c as Element).tagName.toLowerCase() !== "td");
+    const hasBlockChild = $(el).children().toArray().some(isBlockChild);
     if (/^h[1-6]$/.test(tag)) {
       const t = clean($(el).text());
       if (t) blocks.push({ text: t, kind: "heading", level: Number(tag[1]) });
@@ -69,7 +72,7 @@ export function htmlToBlocks(html: string, opts: { keepLinks?: boolean } = {}): 
       if (t) blocks.push({ text: t, kind: tag === "li" ? "list_item" : "paragraph" });
       return;
     }
-    if ((tag === "div" || tag === "section" || tag === "article" || tag === "span" || tag === "td" || tag === "body" || tag === "main") && !hasBlockChild) {
+    if (!hasBlockChild && !INLINE_TAGS.has(tag)) {
       // Leaf container: split on <br>.
       const htmlInner = $(el).html() ?? "";
       for (const part of htmlInner.split(/<br\s*\/?>/i)) {

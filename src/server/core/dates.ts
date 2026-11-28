@@ -55,6 +55,7 @@ export function normalizeDateText(text: string): string {
     .replace(/ /g, " ")
     .replace(/(\d)(st|nd|rd|th)\b/gi, "$1")
     .replace(/\b(\d{1,2})\.(\d{2})\s*(am|pm)\b/gi, "$1:$2 $3") // 11.59pm
+    .replace(/\b(1[3-9]|2[0-3]):([0-5]\d)\s*(?:am|pm)\b/gi, "$1:$2") // "23:59 PM" (24-hour time with a stray PM)
     .replace(/\b(a\.m\.|p\.m\.)/gi, (m) => m.replace(/\./g, ""))
     .replace(/\s{2,}/g, " ");
 }
@@ -118,8 +119,15 @@ function componentsToDateTime(
 }
 
 /** Find all date expressions in `text`. */
+/** "Exam 02", "Lab 3", "HW #4": the number names the item. Masked (same length) before date parsing. */
+const ITEM_NUMBER = /\b(exam|midterm|quiz|hw|homework|lab|project|assignment|worksheet|checkpoint|lecture|chapter|ch|part|pa|ps|pset|problem\s+set|discussion|milestone|module|unit|section|lesson|reading|paper|essay|test|review)\s*#?\s*(\d{1,2})(?!\s*(?::\d|am\b|pm\b|a\.m|p\.m|\/|-\d|–\d|th\b|st\b|nd\b|rd\b))/gi;
+
+export function maskItemNumbers(text: string): string {
+  return text.replace(ITEM_NUMBER, (m) => m.replace(/\d/g, "#"));
+}
+
 export function findDates(rawText: string, ctx: DateContext): FoundDate[] {
-  const text = normalizeDateText(rawText);
+  const text = maskItemNumbers(normalizeDateText(rawText));
   const refDate = ctx.reference.toJSDate();
   const results = chrono.parse(text, { instant: refDate, timezone: ctx.reference.offset }, { forwardDate: false });
   const out: FoundDate[] = [];

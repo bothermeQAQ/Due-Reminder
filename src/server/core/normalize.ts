@@ -121,9 +121,10 @@ export function identityTokens(normalized: string): string[] {
 export function extractNumber(title: string): string | null {
   const t = stripCourseSuffix(title).title.toLowerCase();
   const m = t.match(
-    /\b(?:homework|hw|assignment|assn|asgn|pa|ps|problem\s*set|pset|project|proj|lab|quiz|midterm|exam|test|discussion|disc|reading|paper|essay|milestone|checkpoint|worksheet|week|module|unit|part|chapter|ch|presentation|report|reflection)\s*#?\s*0*(\d{1,3}[a-z]?)\b/,
+    /\b(?:homework|hw|assignment|assn|asgn|pa|ps|problem\s*set|pset|project|proj|lab|quiz|midterm|exam|test|discussion|disc|reading|paper|essay|milestone|checkpoint|worksheet|week|module|unit|part|chapter|ch|presentation|report|reflection)\s*#?\s*0*(\d{1,3}[a-z]?(?:\s*[-–]\s*\d{1,3}\b)?)\b/,
   );
-  if (m) return m[1];
+  // A range ("assignments 2-4") is its own identity, never the first number of it.
+  if (m) return m[1].replace(/\s+/g, "").replace("–", "-");
   const w = t.match(/\b(?:homework|assignment|project|lab|quiz|midterm|exam|paper)\s+(one|two|three|four|five|six|seven|eight|nine|ten|first|second|third)\b/);
   if (w) return numberWordToDigit(w[1]);
   const lone = t.match(/(?:^|\s)#?0*(\d{1,2}[a-z]?)(?:\s|$|:)/);
@@ -135,11 +136,30 @@ export function extractNumber(title: string): string | null {
   return null;
 }
 
+/**
+ * Sessions *about* an exam are not the exam: "Midterm tutoring hours", "Final Exam Review Session",
+ * "Practice midterm", "Quiz 3 solutions" (seen in a real UCSD Canvas feed, V2 validation). A graded
+ * "Review Quiz" is still a quiz.
+ */
+export const EXAM_SUPPORT = /\b(tutoring|tutor|office\s+hours?|study\s+(session|group|hall)|q\s*&\s*a|help\s+(session|hours)|prep|preparation|recap|walk-?through|solutions?|practice|(midterm|exam|final|quiz)\s+review|review\s+(session|for))\b/i;
+
 /** Infer a task type from free text (title or context). */
 export function inferType(text: string): TaskType {
+  const type = inferTypeRaw(text);
+  if (["exam", "midterm", "final", "quiz"].includes(type) && EXAM_SUPPORT.test(text)) return "other";
+  return type;
+}
+
+function inferTypeRaw(text: string): TaskType {
   const t = text.toLowerCase();
-  if (/\bfinal\s+(exam|examination|test)\b|\bfinals?\b(?!\s+project)/.test(t) && !/final\s+(project|paper|report|presentation)/.test(t)) return "final";
-  if (/\bmid-?\s?terms?\b/.test(t)) return "midterm";
+  // "final" alone is the exam only when it stands alone ("Final: Dec 10", "Finals week"); "final submission",
+  // "final draft" and "final project" are not.
+  if (
+    (/\bfinal\s+(exam|examination|test|assessment)\b|\bfinals\b|^\W*final\W*$|\bfinal\s*[:(–—-]/.test(t) || (/\bfinal\b/.test(t) && !/\bfinal\s+[a-z]/.test(t))) &&
+    !/final\s+(project|paper|report|presentation|submission|draft|version|deliverable|write-?up|grades?)/.test(t)
+  )
+    return "final";
+  if (/\bmid-?\s?terms?\b(?!\s+(project|paper|report|presentation|essay))/.test(t)) return "midterm";
   if (/\b(exam|examination|test)\b/.test(t)) return "exam";
   if (/\bquiz(zes)?\b/.test(t)) return "quiz";
   if (/\bpresentation|\bpresent\b|\bdemo day\b|\bposter\b/.test(t)) return "presentation";

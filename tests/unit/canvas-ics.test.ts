@@ -88,3 +88,56 @@ describe("generic ICS: recurrence, exceptions, Windows TZID, DST", () => {
     expect(() => parseIcs("<html>login</html>", { timezone: tz })).toThrow(/iCalendar/);
   });
 });
+
+describe("real UCSD Canvas feed format (public course calendar, Summer 2025)", () => {
+  // Shape copied from canvas.ucsd.edu's public course feed: date-only assignments with a duplicated
+  // VALUE=DATE parameter, and calendar events that mention exams but are sessions.
+  const feed = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Instructure//Canvas//EN",
+    "X-WR-CALNAME:CSE 20 - Discrete Mathematics [S225] Calendar (Canvas)",
+    "BEGIN:VEVENT",
+    "UID:event-assignment-997589",
+    "DTSTAMP:20250801T000000Z",
+    "DTSTART;VALUE=DATE;VALUE=DATE:20250810",
+    "SUMMARY:Review Quiz Week 1 [CSE20_S225_A00]",
+    "URL;VALUE=URI:https://canvas.ucsd.edu/calendar?include_contexts=course_67051&month=08&year=2025#assignment_997589",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:event-calendar-event-1286033",
+    "DTSTAMP:20250801T000000Z",
+    "DTSTART:20250820T170000Z",
+    "DTEND:20250820T190000Z",
+    "SUMMARY:Midterm tutoring hours [CSE20_S225_A00]",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:event-calendar-event-1289200",
+    "DTSTAMP:20250801T000000Z",
+    "DTSTART:20250904T230000Z",
+    "DTEND:20250905T010000Z",
+    "SUMMARY:CSE 20 Final Exam Review Session [CSE20_S225_A00]",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:event-calendar-event-1289300",
+    "DTSTAMP:20250801T000000Z",
+    "DTSTART:20250906T220000Z",
+    "DTEND:20250907T005900Z",
+    "SUMMARY:CSE 20 Final Exam [CSE20_S225_A00]",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const r = parseIcs(feed, { timezone: "America/Los_Angeles", courseTimezone: "America/Los_Angeles", now: new Date("2025-08-15T00:00:00Z") });
+
+  it("reads VALUE=DATE;VALUE=DATE assignments as due 11:59 PM Pacific", () => {
+    const q = r.candidates.find((c) => c.externalId === "event-assignment-997589")!;
+    expect(q.dueAt).toBe("2025-08-11T06:59:00Z");
+    expect(q.allDay).toBe(false);
+    expect(q.type).toBe("quiz"); // a graded "Review Quiz" is still a quiz
+  });
+
+  it("does not turn tutoring hours or review sessions into exams, but keeps the real exam", () => {
+    expect(r.candidates.map((c) => c.title)).toEqual(["Review Quiz Week 1", "CSE 20 Final Exam"]);
+    expect(r.candidates[1].type).toBe("final");
+  });
+});

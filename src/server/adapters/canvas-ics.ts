@@ -15,7 +15,7 @@
  */
 import ICAL from "ical.js";
 import { DateTime } from "luxon";
-import { inferType, stripCourseSuffix } from "../core/normalize";
+import { EXAM_SUPPORT, inferType, stripCourseSuffix } from "../core/normalize";
 import type { AdapterResult, Candidate, SourceType, TaskType } from "../core/types";
 import { FetchError, safeFetch } from "../security/safe-fetch";
 
@@ -120,7 +120,10 @@ export function parseIcs(text: string, opts: IcsParseOptions): AdapterResult {
     const { title, code } = stripCourseSuffix(String(ev.summary ?? "").trim());
     if (!title) continue;
     const isAssignment = kind === "assignment" || kind === "sub-assignment" || kind === "assignment-override";
-    if (!isAssignment && !opts.includeAllEvents && !ACADEMIC_EVENT.test(title)) {
+    // Calendar events that merely mention an exam ("Final Exam Review Session", "Midterm tutoring hours")
+    // are sessions, not deadlines — unless they say something is due.
+    const supportOnly = EXAM_SUPPORT.test(title) && !/\b(due|deadline|submit|submission)\b/i.test(title);
+    if (!isAssignment && !opts.includeAllEvents && (!ACADEMIC_EVENT.test(title) || supportOnly)) {
       skippedNonAcademic++;
       continue;
     }

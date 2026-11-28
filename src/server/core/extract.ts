@@ -15,12 +15,13 @@ import {
   finalsWindow,
   mentionsFinalsWeek,
   mentionsTbd,
+  normalizeDateText,
   expandWeekly,
   toIso,
   weekWindow,
   weekdayInWeek,
 } from "./dates";
-import { cleanTitle, extractNumber, findCourseCodes, inferType, normalizeTitle } from "./normalize";
+import { cleanTitle, extractNumber, findCourseCodes, inferType, normalizeTitle, typeFamily } from "./normalize";
 import type { Candidate, DateStatus, Intent, SourceType, TaskType } from "./types";
 import { EXAM_TYPES } from "./types";
 
@@ -52,11 +53,13 @@ export interface ExtractContext extends DateContext {
 
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
-  "(?:final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset)(?=\\s*#?\\d)|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
+  "(?:(?:mid-?\\s?term|final)\\s+assessment|final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term\\s+(?:project|paper|report|presentation|essay)|mid-?\\s?term(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset)(?=\\s*#?\\d)|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
 const TITLE_RE = new RegExp(
-  `\\b(?:(?:weekly|in-class|take-home|online|written|group|individual)\\s+)?${TITLE_CORE}(?:\\s*#?\\s*0*\\d{1,3}[a-z]?\\b)?(?:\\s*[:\\-–]\\s*(?!\\s*(?:due|deadline|tbd|tba|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|week|wk|in-class|in class|on|at|by)[a-z]*\\b)[A-Za-z][^,;.()\\n|]{1,60})?`,
+  `\\b(?:(?:weekly|in-class|take-home|online|written|group|individual)\\s+)?${TITLE_CORE}s?(?![a-z])(?:\\s*#?\\s*0*\\d{1,3}[a-z]?\\b)?(?:\\s*[:\\-–]\\s*(?!\\s*(?:due|deadline|tbd|tba|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|week|wk|in-class|in class|on|at|by)[a-z]*\\b)[A-Za-z][^,;.()\\n|]{1,60})?`,
   "gi",
 );
+/** A table cell that is only a time or a time range: "7:00pm- 10:00pm", "3PM-4:50PM", "11:59 pm". */
+const TIME_CELL = /^\W*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:[-–—]|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|^\W*\d{1,2}(?::\d{2})?\s*(?:am|pm)\W*$/i;
 const DEADLINE_WORDS = /\b(due|deadline|submit|submission|turn(?:ed)?\s+in|hand\s+in|exam|midterm|final|quiz|test|presentation|deliverable|by\s+\d|closes|until)\b/i;
 const CHANGE_WORDS = /\b(extended|extension|postponed|pushed|moved|rescheduled|delayed|cancel(?:l)?ed|changed)\b/i;
 const NON_DEADLINE = /\b(office\s+hours?|lecture\s+\d|no\s+class|holiday|class\s+(?:meets|cancelled)|section\s+meets|lecture:|textbook|recommended reading|grade\s+breakdown|weight(?:ed)?|worth\s+\d+%|% of (?:your|the) grade|percent)\b/i;
@@ -82,11 +85,29 @@ function hash(s: string): string {
 
 /** Split long text into extraction segments (sentences / clauses), keeping offsets small. */
 function segmentsOf(text: string): string[] {
-  return text
-    .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+(?=[A-Z0-9*])|;\s+|\s+\|\s+|\s+•\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 3);
+  // Split into sentences/clauses, but never inside parentheses: "Midterm assessment (45 minutes; Nov 3-8)".
+  const t = text.replace(/\s+/g, " ");
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (ch === "(" || ch === "[") depth++;
+    else if ((ch === ")" || ch === "]") && depth > 0) depth--;
+    if (depth > 0) continue;
+    const rest = t.slice(i);
+    const m = /^(?:(?<=[.!?])\s+(?=[A-Z0-9*])|;\s+|\s+\|\s+|\s+•\s+)/.exec(rest);
+    const sentenceEnd = /[.!?]/.test(t[i - 1] ?? "") && /^\s+[A-Z0-9*]/.test(rest);
+    const sep = /^(;\s+|\s+\|\s+|\s+•\s+)/.exec(rest)?.[0] ?? (sentenceEnd ? /^\s+/.exec(rest)![0] : null);
+    void m;
+    if (sep) {
+      out.push(t.slice(start, i));
+      start = i + sep.length;
+      i = start - 1;
+    }
+  }
+  out.push(t.slice(start));
+  return out.map((s) => s.trim()).filter((s) => s.length >= 3);
 }
 
 interface TitleHit {
@@ -107,18 +128,55 @@ function findTitles(text: string): TitleHit[] {
     let raw = m[0];
     // Trim trailing words that belong to the sentence, not the title.
     raw = raw.replace(/\s+(?:is|are|will|was|has|have|due|on|by|at|from|for|in|the)\b.*$/i, "");
+    const afterHit = text.slice(m.index + m[0].length, m.index + m[0].length + 20);
+    if (/^\s+(review|tutoring|prep|practice|solutions?|study\s+guide|office\s+hours?)\b/i.test(afterHit) || /\b(practice|sample|mock|past)\s+$/i.test(text.slice(Math.max(0, m.index - 12), m.index))) continue;
+    // "Project 2 Checkpoint", "Paper 1 Proposal": the sub-item word after the number is part of the title.
+    // …and so are ranges with what they're for: "Assignment 2-4 resubmissions" is not Assignment 2.
+    const tail = text.slice(m.index + m[0].length).match(/^(\s*[-–]\s*\d{1,3})?\s+(checkpoint|milestone|proposal|report|draft|write-?up|presentation|resubmissions?|revisions?|regrades?|corrections?)\b/i);
+    if (tail && /\d\s*$/.test(raw)) raw = `${raw}${(tail[1] ?? "").replace(/\s+/g, "")} ${tail[2]}`;
     let title = cleanTitle(raw);
-    if (/^final$/i.test(title)) title = "Final Exam";
+    if (/^final$/i.test(title)) {
+      // "Final Submission", "final draft", "final version" are not the final exam.
+      const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
+      if (/^\s*(submission|draft|version|deliverable|write-?up|code|notebook|grades?|review|projects?|papers?|reports?)\b/i.test(after)) continue;
+      title = "Final Exam";
+    }
     if (/^(test|report|reading|paper|proposal|worksheet|reflection)$/i.test(title) && !/\bdue\b/i.test(text)) continue;
     if (title.length < 2) continue;
     const before = text.slice(Math.max(0, m.index - 30), m.index);
     const generic = !/\d/.test(raw) && !MAJOR_TITLE.test(raw);
     const capitalized = /^[A-Z]/.test(raw.trim());
     const determiner = /\b(a|an|this|that|the|your|each|every|our|my|their|its|any|first|next|last|previous|same|python|new)\s+$/i.test(before);
-    hits.push({ title: titleCase(title), index: m.index, raw: m[0], weak: generic && (!capitalized || determiner) });
+    // A lower-case mention inside a sentence ("…, p-value, midterm exam scores") is prose, not an item label.
+    const midSentenceLower = !capitalized && m.index > 0;
+    hits.push({ title: titleCase(title), index: m.index, raw: m[0], weak: (generic && (!capitalized || determiner)) || midSentenceLower });
   }
   // Remove hits fully contained in a previous one.
   return hits.filter((h, i) => !hits.some((o, j) => j !== i && o.index <= h.index && o.index + o.raw.length >= h.index + h.raw.length && o.raw.length > h.raw.length));
+}
+
+/**
+ * One line that names the same item twice — a calendar tag plus the full name ("QUIZ 1 Quiz 1 covers…",
+ * "HW 7 due Homework 7 - NO SLIP DAY", "EXAM Midterm Exam") — is one item. Keep the more descriptive
+ * name for bare tags, the first one otherwise.
+ */
+function dropRepeatedTitles(hits: TitleHit[]): TitleHit[] {
+  const out: TitleHit[] = [];
+  for (const h of hits) {
+    const prev = out[out.length - 1];
+    if (prev) {
+      const sameFamily = typeFamily(inferType(prev.title)) === typeFamily(inferType(h.title)) || (/^exam$/i.test(prev.title) && EXAM_TYPES.includes(inferType(h.title)));
+      const pn = extractNumber(prev.title);
+      const hn = extractNumber(h.title);
+      if (sameFamily && (pn === hn || !pn)) {
+        // A bare upper-case tag ("EXAM", "QUIZ") gives way to the real name that follows it.
+        if (!pn && /^[A-Z]{2,6}$/.test(prev.raw.trim())) out[out.length - 1] = { ...h, index: prev.index };
+        continue;
+      }
+    }
+    out.push(h);
+  }
+  return out;
 }
 
 function titleCase(s: string): string {
@@ -211,6 +269,15 @@ function resolveDates(
       else if (l === "release" && !release) release = d;
       else if (l === "due" && !due) due = d;
       else unlabeled.push(d);
+    }
+    if (due && !due.dayCertain) {
+      // "Tuesday, December 2nd at 11:59PM (Note: Due on a Tuesday because of …)": a bare weekday in a
+      // remark doesn't outrank an explicit calendar date in the same sentence.
+      const explicit = unlabeled.find((d) => d.dayCertain);
+      if (explicit) {
+        unlabeled.splice(unlabeled.indexOf(explicit), 1, due);
+        due = explicit;
+      }
     }
     if (!due) {
       // Prefer the first unlabeled date that comes after the item's title ("Oct 20 - Shell - HW1 (Oct 20, 11:59 PM)").
@@ -412,9 +479,24 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   const docCourseCodes = ctx.course?.code ? [] : findCourseCodes(blocks.slice(0, 30).map((b) => b.text).join(" "));
   const course = ctx.course ?? (docCourseCodes[0] ? { code: docCourseCodes[0] } : null);
 
-  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false) => {
-    const titles = findTitles(segment);
+  // The item a section heading names ("### Lab 8", "Final Project Released!"): following lines that say
+  // "Was due Monday, Nov 24 at 11:59 PM" or "Checkpoint 1: Thursday…" belong to it.
+  let section: { title: string; level: number } | null = null;
+  let dayCtx: FoundDate | null = null;
+  const SUB_ITEM = /^(checkpoint|milestone|part|phase|proposal|report|draft|write-?up|presentation|submission|final submission|demo)\b/i;
+
+  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false) => {
+    let titles = dropRepeatedTitles(findTitles(segment));
     const parts: Array<{ title: string | null; text: string; titleIndex: number; weak?: boolean }> = [];
+    if (section && block.kind !== "heading" && block.kind !== "table_row") {
+      // Qualify sub-items with their section: "Checkpoint 1" under "Final Project" → "Final Project: Checkpoint 1".
+      const sec = section;
+      titles = titles.map((t) => (SUB_ITEM.test(t.title) && !normalizeTitle(t.title).includes(normalizeTitle(sec.title)) ? { ...t, title: `${sec.title}: ${t.title}`, weak: false } : t));
+      if (titles.length === 0 && /\b(due|deadline|submit|submission)\b|^[A-Z][\w ]{2,30}:/.test(segment) && findDates(segment, ctx).length) {
+        const label = segment.match(/^([A-Z][A-Za-z0-9 ]{2,30}):/)?.[1];
+        titles = [{ title: label && !/^(due|deadline|date|when)$/i.test(label) ? `${sec.title}: ${label}` : sec.title, index: 0, raw: "", weak: false }];
+      }
+    }
     if (titles.length > 1) {
       for (let i = 0; i < titles.length; i++) {
         const start = titles[i].index;
@@ -441,8 +523,11 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
       const intentful = ctx.mode === "message" && ctx.intent === "cancellation";
       // In tables the row date applies; otherwise a date must appear in this part (or the whole segment when single).
-      const fromPart = resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn, titleIndex: part.titleIndex });
-      const resolved = fromPart ?? (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: inheritedRow, dueColumn }));
+      // Under a day line ("Fri Oct 10"), only an item that *starts* the line takes that day ("HW 1 due …",
+      // "QUIZ 1 Quiz 1 covers…"); a topic list that merely mentions "midterm exam scores" does not.
+      const row = dayHeader ? (part.titleIndex <= 12 || /\b(due|deadline)\b/i.test(part.text) ? inheritedRow : null) : inheritedRow;
+      const fromPart = resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: row, dueColumn, titleIndex: part.titleIndex });
+      const resolved = fromPart ?? (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: row, dueColumn }));
       const evidenceText = fromPart || parts.length === 1 ? part.text : segment;
       if (part.weak && !dueColumn && !intentful) {
         // Prose mentions ("now you're working on a Python project…") are not deadlines unless the
@@ -567,6 +652,23 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     const wk = text.match(/^\W*(?:week|wk)\.?\s*(\d{1,2})\b/i);
     if (wk && (block.kind === "heading" || block.kind === "table_row" || text.length < 80)) weekCtx = Number(wk[1]);
     else if (block.kind === "heading" && block.level && block.level <= 2) weekCtx = null;
+    // Course-calendar layout: a line that is only a date ("Fri Oct 10") heads the items under it.
+    if (block.kind !== "heading" && block.kind !== "table_row" && text.length <= 28) {
+      const only = findDates(text, ctx);
+      // Nothing but the date may be on the line ("Fri Oct 10", "Monday, Nov 3") — "Exam 02 on Saturday, Dec 06" is an item.
+      const rest = only.length === 1 ? normalizeDateText(text).replace(only[0].text, "").replace(/[^A-Za-z]/g, "") : "x";
+      if (only.length === 1 && only[0].dayCertain && rest.length <= 2) {
+        dayCtx = only[0];
+        continue;
+      }
+    }
+    if (block.kind === "heading") {
+      dayCtx = null;
+      const level = block.level ?? 6;
+      const named = findTitles(text).find((t) => !t.weak);
+      if (named && !/\blecture\b/i.test(text)) section = { title: named.title, level };
+      else if (!section || level <= section.level) section = null;
+    }
 
     if (block.kind === "table_row" && block.cells && block.header) {
       if (block.header !== lastHeader) {
@@ -580,6 +682,14 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       }
       let rowDate: FoundDate | null = null;
       if (cols.date !== undefined && block.cells[cols.date]) rowDate = findDates(block.cells[cols.date], ctx)[0] ?? null;
+      // Header-less tables ("Final Exam | Friday 9/5/2025 | 7:00pm- 10:00pm | room" in a real Canvas
+      // syllabus): the date lives in whichever cell has one, and the time may be its own cell.
+      const dateIdx = cols.date ?? block.cells.findIndex((c) => !findTitles(c).some((t) => !t.weak) && findDates(c, ctx).some((d) => d.dayCertain));
+      if (!rowDate && dateIdx >= 0) rowDate = findDates(block.cells[dateIdx], ctx)[0] ?? null;
+      if (rowDate && !rowDate.hasTime && dateIdx >= 0) {
+        const timeCell = block.cells.find((c, i) => i !== dateIdx && TIME_CELL.test(c.trim()));
+        if (timeCell) rowDate = findDates(`${block.cells[dateIdx]} ${timeCell.replace(/[^\w:\-– ]+$/g, "").trim()}`, ctx)[0] ?? rowDate;
+      }
       const dueCells = cols.due.length ? cols.due : block.cells.map((_, i) => i).filter((i) => i !== cols.week && i !== cols.date);
       for (const ci of dueCells) {
         const cell = (block.cells[ci] ?? "").trim();
@@ -591,7 +701,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       }
       continue;
     }
-    for (const seg of segmentsOf(text)) emit(seg, block, null);
+    for (const seg of segmentsOf(text)) emit(seg, block, dayCtx, false, dayCtx !== null);
   }
   return { candidates: pruneRedundantSeries(dedupeWithinDocument(candidates)), warnings };
 }
@@ -625,7 +735,13 @@ function dedupeWithinDocument(cands: Candidate[]): Candidate[] {
     if (!prev || c.confidence > prev.confidence) byKey.set(k, c);
   }
   // Collapse "#2" duplicates that resolved to the same task with no date into the dated one.
-  const out = [...byKey.values()];
+  let out = [...byKey.values()];
+  // "Week 5 – Midterm Exam" (heading) and "Wed Oct 29: Midterm Exam" are the same exam: keep the dated one.
+  out = out.filter(
+    (c) =>
+      !(c.dateStatus === "week_only" && !c.dueAt && c.startAt && c.endAt) ||
+      !out.some((d) => d !== c && d.dueAt && normalizeTitle(d.title) === normalizeTitle(c.title) && d.dueAt >= c.startAt! && d.dueAt <= c.endAt!),
+  );
   const dated = new Set(out.filter((c) => c.dueAt).map((c) => normalizeTitle(c.title)));
   return out.filter((c) => c.dueAt || c.startAt || !dated.has(normalizeTitle(c.title)) || c.seriesKey);
 }
