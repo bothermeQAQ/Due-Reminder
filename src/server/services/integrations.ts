@@ -365,7 +365,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     const secret = decryptJson<{ url: string }>(integ.secretEnc);
     if (!secret?.url) throw new ConfigError("Feed URL missing — reconnect the calendar feed.");
     const body = await fetchIcsFeed(secret.url);
-    const r = parseIcs(body, { timezone: ctx.tz, includeAllEvents: !!integ.config.includeAllEvents });
+    const r = parseIcs(body, { timezone: ctx.tz, courseTimezone: ctx.term?.timezone, includeAllEvents: !!integ.config.includeAllEvents });
     return applyResult(db, user, integ, r, integ.label, { bulk: firstSync });
   }
   if (integ.kind === "canvas_api") {

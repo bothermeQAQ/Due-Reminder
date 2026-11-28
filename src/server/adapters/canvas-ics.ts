@@ -6,6 +6,12 @@
  *   SUMMARY "<title> [<course_code>]"
  *   URL  https://<host>/calendar?include_contexts=course_<cid>&…#assignment_<aid>
  *   feed window: 30 days back … 366 days ahead
+ *
+ * All-day assignments (app/models/abstract_assignment.rb `all_day_interpretation`): Canvas marks an
+ * assignment `all_day` when its due time is exactly 23:59 in the time zone of whoever set the date, and
+ * the feed then exports it as `DTSTART;VALUE=DATE`. So in a real feed most "11:59 PM" assignments arrive
+ * date-only. We turn them back into 11:59 PM in the *course's* time zone (term time zone), not the
+ * viewer's — a student travelling abroad still sees the deadline at the right instant.
  */
 import ICAL from "ical.js";
 import { DateTime } from "luxon";
@@ -17,7 +23,10 @@ const CANVAS_UID = /^event-(assignment-override|sub-assignment|assignment|calend
 const ACADEMIC_EVENT = /\b(exam|midterm|final|quiz|test|due|deadline|presentation|project|paper|essay|lab|homework|hw\s*\d|assignment|submission|report|proposal|milestone)\b/i;
 
 export interface IcsParseOptions {
+  /** The user's time zone: floating times and display. */
   timezone: string;
+  /** Where the course runs (term time zone). Used for Canvas date-only assignments. Defaults to `timezone`. */
+  courseTimezone?: string;
   now?: Date;
   sourceType?: SourceType;
   /** Include non-assignment calendar events that don't look like deadlines/exams (lectures etc.). */
@@ -125,8 +134,14 @@ export function parseIcs(text: string, opts: IcsParseOptions): AdapterResult {
     const course = code || courseId ? { code: code ?? undefined, canvasCourseId: courseId ?? undefined, aliases: code ? [code] : [] } : undefined;
 
     const build = (start: ICAL.Time, end: ICAL.Time | null, externalId: string): Candidate | null => {
-      const s = timeToDateTime(start, opts.timezone);
+      let s = timeToDateTime(start, opts.timezone);
       const e = end ? timeToDateTime(end, opts.timezone) : null;
+      // Canvas "all-day" assignment ⇔ due 11:59 PM where the course is (see header comment).
+      const canvasAllDayAssignment = isAssignment && !!cm && s.allDay;
+      if (canvasAllDayAssignment) {
+        const zone = opts.courseTimezone && DateTime.now().setZone(opts.courseTimezone).isValid ? opts.courseTimezone : opts.timezone;
+        s = { dt: DateTime.fromObject({ year: start.year, month: start.month, day: start.day, hour: 23, minute: 59 }, { zone }), allDay: false };
+      }
       const isExam = ["exam", "midterm", "final"].includes(type) || (!isAssignment && type === "quiz");
       const startsAt = s.allDay ? s.dt.startOf("day") : s.dt;
       const dueAt = isAssignment ? s.dt : isExam ? startsAt : e && !e.allDay ? e.dt : s.dt;
@@ -142,10 +157,14 @@ export function parseIcs(text: string, opts: IcsParseOptions): AdapterResult {
         startAt: !isAssignment ? iso(startsAt) : null,
         endAt: !isAssignment && e && !e.allDay ? iso(e.dt) : null,
         allDay: s.allDay,
-        timezone: opts.timezone,
+        timezone: canvasAllDayAssignment ? s.dt.zoneName ?? opts.timezone : opts.timezone,
         dateStatus: "confirmed",
         url: assignmentUrl,
-        evidence: `${String(ev.summary ?? "").trim()} — ${s.allDay ? s.dt.toFormat("ccc LLL d, yyyy") + " (all day)" : s.dt.toFormat("ccc LLL d, yyyy h:mm a ZZZZ")}`,
+        evidence: `${String(ev.summary ?? "").trim()} — ${
+          s.allDay
+            ? s.dt.toFormat("ccc LLL d, yyyy") + " (all day)"
+            : s.dt.toFormat("ccc LLL d, yyyy h:mm a ZZZZ") + (canvasAllDayAssignment ? " (Canvas sends 11:59 PM deadlines as date-only)" : "")
+        }`,
         evidenceLocation: { uid, calendar: calName || undefined },
         evidenceAt,
         sourceUrl: assignmentUrl,

@@ -20,10 +20,29 @@ describe("Canvas ICS parsing", () => {
     expect(hw.evidenceAt).toBe("2026-11-20T18:00:00Z");
   });
 
-  it("treats VALUE=DATE assignments as all-day, due 11:59 PM local", () => {
+  it("reads Canvas VALUE=DATE assignments as due 11:59 PM (Canvas' all_day convention), not 'time unknown'", () => {
     const r = res.candidates.find((c) => c.externalId === "event-assignment-502")!;
-    expect(r.allDay).toBe(true);
-    expect(r.dueAt).toBe("2026-12-12T07:59:00Z");
+    expect(r.allDay).toBe(false);
+    expect(r.dueAt).toBe("2026-12-12T07:59:00Z"); // Fri Dec 11, 11:59 PM PST
+    expect(r.evidence).toMatch(/11:59 PM PST/);
+  });
+
+  it("anchors Canvas date-only assignments in the course time zone, not the traveller's", () => {
+    const away = parseIcs(readFileSync("tests/fixtures/canvas-feed.ics", "utf8"), { timezone: "Asia/Shanghai", courseTimezone: tz, now });
+    const r = away.candidates.find((c) => c.externalId === "event-assignment-502")!;
+    expect(r.dueAt).toBe("2026-12-12T07:59:00Z"); // same instant as for a student in San Diego
+    expect(r.timezone).toBe(tz);
+    // Without a course time zone the user's zone is the only information we have.
+    const noCourse = parseIcs(readFileSync("tests/fixtures/canvas-feed.ics", "utf8"), { timezone: "Asia/Shanghai", now });
+    expect(noCourse.candidates.find((c) => c.externalId === "event-assignment-502")!.dueAt).toBe("2026-12-11T15:59:00Z");
+  });
+
+  it("keeps all-day semantics for generic (non-Canvas) all-day events", () => {
+    const generic = parseIcs(
+      ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//x//y//EN", "BEGIN:VEVENT", "UID:abc-1", "DTSTAMP:20261101T000000Z", "DTSTART;VALUE=DATE:20261204", "SUMMARY:Project proposal due", "END:VEVENT", "END:VCALENDAR"].join("\r\n"),
+      { timezone: tz, now, sourceType: "canvas_ics" },
+    );
+    expect(generic.candidates[0].allDay).toBe(true);
   });
 
   it("keeps exam calendar events with start/end and skips lectures", () => {

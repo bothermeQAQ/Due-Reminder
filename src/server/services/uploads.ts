@@ -96,7 +96,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     candidates = await maybeAi(user, ctx, blocks.map((b) => b.text).join("\n"), r.candidates, { sourceType, prefix: `syllabus:${(r.meta.courseCode ?? input.fileName).toLowerCase()}`, course: r.candidates[0]?.course, label: `Syllabus: ${input.fileName}` }, warnings);
     label = `Syllabus: ${input.fileName}`;
   } else if (kind === "ics") {
-    const r = parseIcs(input.bytes.toString("utf8"), { timezone: ctx.tz, sourceType: "canvas_ics", windowDays: { back: 400, ahead: 400 } });
+    const r = parseIcs(input.bytes.toString("utf8"), { timezone: ctx.tz, courseTimezone: ctx.term?.timezone, sourceType: "canvas_ics", windowDays: { back: 400, ahead: 400 } });
     warnings.push(...r.warnings);
     candidates = r.candidates;
     sourceType = "canvas_ics";
