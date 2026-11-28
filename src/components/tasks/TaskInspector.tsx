@@ -327,11 +327,11 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                   type="button"
                   aria-selected={tab === k}
                   onClick={() => setTab(k)}
-                  className={cn("-mb-px border-b-2 pb-2 font-medium capitalize", tab === k ? "border-accent text-ink" : "border-transparent text-ink-3 hover:text-ink")}
+                  className={cn("-mb-px border-b-2 pb-2 font-medium", tab === k ? "border-accent text-ink" : "border-transparent text-ink-3 hover:text-ink")}
                 >
-                  {k}
-                  {k === "sources" && <span className="ml-1 text-ink-3 tnum">{t.sources.length}</span>}
-                  {k === "history" && t.changes.length > 0 && <span className="ml-1 text-ink-3 tnum">{t.changes.length}</span>}
+                  {{ details: "Details", sources: "Sources", history: "History" }[k]}
+                  {k === "sources" && <span className="ml-1 text-ink-3 tnum"> {t.sources.length}</span>}
+                  {k === "history" && t.changes.length > 0 && <span className="ml-1 text-ink-3 tnum"> {t.changes.length}</span>}
                 </button>
               ))}
             </div>
