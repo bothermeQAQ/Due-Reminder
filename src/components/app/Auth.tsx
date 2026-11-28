@@ -1,0 +1,268 @@
+"use client";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { api } from "@/lib/api";
+import { Button, ErrorText, Field, Input, Logo, buttonClass, cn } from "@/components/ui";
+
+export function AuthLayout({ title, sub, children, footer }: { title: string; sub?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="px-5 pt-6 sm:px-8">
+        <Link href="/" aria-label="Due Reminder home">
+          <Logo />
+        </Link>
+      </header>
+      <main className="flex flex-1 items-start justify-center px-5 pb-16 pt-[10vh]">
+        <div className="w-full max-w-[360px]">
+          <h1 className="font-serif text-[28px] font-semibold leading-tight text-ink">{title}</h1>
+          {sub && <p className="mt-2 text-body text-ink-2">{sub}</p>}
+          <div className="mt-7">{children}</div>
+          {footer && <div className="mt-6 border-t border-line pt-4 text-small text-ink-3">{footer}</div>}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export function DemoButton({ className, variant = "secondary" }: { className?: string; variant?: "primary" | "secondary" | "ghost" }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <div className={className}>
+      <Button
+        variant={variant}
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          try {
+            await api("/api/demo", { method: "POST" });
+            window.location.assign("/today");
+          } catch (e) {
+            setErr(e);
+            setBusy(false);
+          }
+        }}
+      >
+        Try the demo
+      </Button>
+      <ErrorText error={err} className="mt-2" />
+    </div>
+  );
+}
+
+export function SignInForm() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <AuthLayout
+      title="Sign in"
+      footer={
+        <>
+          New here?{" "}
+          <Link href="/signup" className="font-medium text-accent-text hover:underline">
+            Create an account
+          </Link>{" "}
+          or <DemoInline />.
+        </>
+      }
+    >
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr(null);
+          try {
+            await api("/api/auth/login", { method: "POST", json: { email, password } });
+            window.location.assign("/today");
+          } catch (e2) {
+            setErr(e2);
+            setBusy(false);
+          }
+        }}
+      >
+        <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+        <Field label="Password">{(id) => <Input id={id} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
+        <ErrorText error={err} />
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/forgot" className="text-small text-ink-3 hover:text-ink">
+            Forgot password?
+          </Link>
+          <Button type="submit" variant="primary" loading={busy}>
+            Sign in
+          </Button>
+        </div>
+      </form>
+    </AuthLayout>
+  );
+}
+
+function DemoInline() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="font-medium text-accent-text hover:underline disabled:opacity-60"
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await api("/api/demo", { method: "POST" });
+          window.location.assign("/today");
+        } catch {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? "preparing the demo…" : "try the demo"}
+    </button>
+  );
+}
+
+export function SignUpForm() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <AuthLayout
+      title="Create your account"
+      sub="Your deadlines, your data. Delete everything at any time."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link href="/login" className="font-medium text-accent-text hover:underline">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr(null);
+          try {
+            await api("/api/auth/signup", { method: "POST", json: { email, password, name: name || undefined, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+            window.location.assign("/welcome");
+          } catch (e2) {
+            setErr(e2);
+            setBusy(false);
+          }
+        }}
+      >
+        <Field label="Name" hint="Optional">
+          {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label="Email" hint="Used to sign in and, if you turn them on, for email reminders.">
+          {(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
+        </Field>
+        <Field label="Password" hint="At least 10 characters. Not your school password.">
+          {(id) => <Input id={id} type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />}
+        </Field>
+        <ErrorText error={err} />
+        <Button type="submit" variant="primary" loading={busy} className="w-full">
+          Create account
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+export function ForgotForm({ available }: { available: boolean }) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <AuthLayout
+      title="Reset your password"
+      sub={available ? "We’ll email you a link. It works once and expires in an hour." : undefined}
+      footer={
+        <Link href="/login" className="font-medium text-accent-text hover:underline">
+          Back to sign in
+        </Link>
+      }
+    >
+      {!available ? (
+        <p className="text-body text-ink-2">This Due Reminder server can’t send email yet, so passwords can’t be reset by email. Ask the person who runs it to set up SMTP (see docs/SETUP.md).</p>
+      ) : sent ? (
+        <p className="text-body text-ink-2">If an account exists for {email}, a reset link is on its way. Check your inbox (and spam folder).</p>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setErr(null);
+            try {
+              await api("/api/auth/forgot", { method: "POST", json: { email } });
+              setSent(true);
+            } catch (e2) {
+              setErr(e2);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+          <ErrorText error={err} />
+          <Button type="submit" variant="primary" loading={busy} className="w-full">
+            Email me a link
+          </Button>
+        </form>
+      )}
+    </AuthLayout>
+  );
+}
+
+export function ResetForm({ token }: { token: string | null }) {
+  const [password, setPassword] = useState("");
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <AuthLayout title="Choose a new password" footer={<Link href="/login" className="font-medium text-accent-text hover:underline">Back to sign in</Link>}>
+      {!token ? (
+        <p className="text-body text-ink-2">This link is incomplete. Open the link from the email again, or ask for a new one.</p>
+      ) : done ? (
+        <div className="space-y-4">
+          <p className="text-body text-ink-2">Your password was changed and every device was signed out.</p>
+          <Link href="/login" className={cn(buttonClass("primary"), "w-full")}>
+            Sign in
+          </Link>
+        </div>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setErr(null);
+            try {
+              await api("/api/auth/reset", { method: "POST", json: { token, password } });
+              setDone(true);
+            } catch (e2) {
+              setErr(e2);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label="New password" hint="At least 10 characters.">
+            {(id) => <Input id={id} type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />}
+          </Field>
+          <ErrorText error={err} />
+          <Button type="submit" variant="primary" loading={busy} className="w-full">
+            Save new password
+          </Button>
+        </form>
+      )}
+    </AuthLayout>
+  );
+}

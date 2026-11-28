@@ -1,46 +1,142 @@
 "use client";
 import Link from "next/link";
-import { useApi } from "@/lib/api";
-import { fmtDate, SOURCE_NAMES } from "@/lib/format";
-import type { ImportBatchDTO } from "@/lib/types";
-import { Badge, Card, Empty, Spinner } from "@/components/ui";
-import { PageHeader } from "@/components/shell/PageHeader";
-import { useTz } from "@/components/shell/useTz";
-import { ImportPanel } from "@/components/review/ImportPanel";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { api, refreshAll, useApi } from "@/lib/api";
+import { fmtChangeValue, fmtDate, relative, SOURCE_NAMES } from "@/lib/format";
+import type { ConflictDTO, ImportBatchDTO } from "@/lib/types";
+import { Button, Empty, PageTitle, SectionHeading, Skeleton, useToast } from "@/components/ui";
+import { useAppData } from "@/components/app/AppData";
+import { useInspector } from "@/components/app/Inspector";
+import { ImportPanel, type ImportKind } from "@/components/sources/ImportPanel";
 
-export default function ReviewPage() {
-  const tz = useTz();
-  const { data: batches } = useApi<ImportBatchDTO[]>("/api/imports");
+function ReviewInner() {
+  const sp = useSearchParams();
+  const { tz } = useAppData();
+  const inspector = useInspector();
+  const toast = useToast();
+  const kind = (sp.get("import") ?? "") as ImportKind | "1" | "";
+  const [showImport, setShowImport] = useState(!!kind);
+  const { data: batches, error } = useApi<ImportBatchDTO[]>("/api/imports");
+  const { data: conflicts } = useApi<ConflictDTO[]>("/api/conflicts");
   const pending = (batches ?? []).filter((b) => b.status === "pending_review");
   const done = (batches ?? []).filter((b) => b.status !== "pending_review");
-  const row = (b: ImportBatchDTO) => (
-    <li key={b.id}>
-      <Link href={`/review/${b.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 hover:bg-slate-50">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{b.label}</p>
-          <p className="text-xs text-slate-500">
-            {SOURCE_NAMES[b.sourceType] ?? b.sourceType} · {fmtDate(b.createdAt, tz)} · {b.counts.total} item(s)
-          </p>
-        </div>
-        <span className="flex gap-1">
-          {b.status === "pending_review" && <Badge color="blue">{b.counts.accepted} selected</Badge>}
-          {b.status === "committed" && <Badge color="green">Imported</Badge>}
-          {b.status === "discarded" && <Badge>Discarded</Badge>}
-          {Boolean(b.meta?.duplicateOf) && <Badge color="yellow">Same file imported before</Badge>}
-        </span>
-      </Link>
-    </li>
-  );
+  const openConflicts = (conflicts ?? []).filter((c) => c.status === "pending");
+
+  const resolve = async (c: ConflictDTO, accept: boolean) => {
+    try {
+      await api(`/api/conflicts/${c.id}`, { method: "POST", json: { accept } });
+      await refreshAll();
+      toast(accept ? "Updated to the new value" : "Kept the current value");
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+
   return (
-    <>
-      <PageHeader title="Import & review" description="Upload syllabi, calendar files, emails or Gradescope pages. Check each extracted item — course, title, dates, source and confidence — before it's imported." />
-      <div className="space-y-4">
-        <ImportPanel />
-        <Card title={`Waiting for review (${pending.length})`} subtitle="Includes low-confidence items found by background syncs (Gmail, Canvas announcements, websites).">
-          {!batches ? <Spinner /> : pending.length === 0 ? <Empty>Nothing to review.</Empty> : <ul className="divide-y divide-slate-100">{pending.map(row)}</ul>}
-        </Card>
-        <Card title="History">{!batches ? <Spinner /> : done.length === 0 ? <Empty>No past imports.</Empty> : <ul className="divide-y divide-slate-100">{done.slice(0, 20).map(row)}</ul>}</Card>
-      </div>
-    </>
+    <div className="mx-auto max-w-[760px]">
+      <PageTitle
+        title="Review"
+        sub="Imports wait here until you confirm them. Disagreements between sources wait for your decision."
+        actions={
+          !showImport && (
+            <Button variant="primary" onClick={() => setShowImport(true)}>
+              Import a file
+            </Button>
+          )
+        }
+      />
+      {showImport && (
+        <section className="mb-10 border-b border-line pb-8">
+          <h2 className="mb-3 text-body font-semibold text-ink">Import</h2>
+          <ImportPanel defaultKind={kind && kind !== "1" ? kind : "auto"} />
+        </section>
+      )}
+      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {!batches && !error && <Skeleton rows={4} />}
+
+      {openConflicts.length > 0 && (
+        <section className="mb-8">
+          <SectionHeading count={openConflicts.length} tone="warn">
+            Sources disagree
+          </SectionHeading>
+          <ul>
+            {openConflicts.map((c) => (
+              <li key={c.id} className="border-b border-line py-3">
+                <button type="button" className="text-left text-body font-medium text-ink hover:underline" onClick={() => inspector.open(c.taskId)}>
+                  {c.taskTitle ?? "Task"}
+                </button>
+                <p className="mt-0.5 text-small text-ink-2 tnum">
+                  Now {fmtChangeValue(c.field, c.currentValue, tz)} · {SOURCE_NAMES[c.sourceType ?? ""] ?? "another source"} says {fmtChangeValue(c.field, c.proposedValue, tz)}
+                </p>
+                {c.evidence && <p className="mt-0.5 text-small text-ink-3">“{c.evidence}”</p>}
+                <p className="mt-0.5 text-meta text-ink-3">{c.reason}</p>
+                <div className="mt-2 flex gap-2">
+                  <Button size="sm" variant="primary" onClick={() => resolve(c, true)}>
+                    Use the new value
+                  </Button>
+                  <Button size="sm" onClick={() => resolve(c, false)}>
+                    Keep current
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {batches && (
+        <>
+          <section className="mb-8">
+            <SectionHeading count={pending.length}>Waiting for you</SectionHeading>
+            {pending.length === 0 ? (
+              <p className="py-4 text-small text-ink-3">Nothing to review.</p>
+            ) : (
+              <ul>
+                {pending.map((b) => (
+                  <li key={b.id} className="border-b border-line">
+                    <Link href={`/review/${b.id}`} className="flex items-baseline gap-4 py-3 hover:bg-subtle/70">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-body text-ink">{b.label}</span>
+                        <span className="block text-meta text-ink-3">
+                          {SOURCE_NAMES[b.sourceType] ?? b.sourceType} · {relative(b.createdAt)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-small text-ink-2 tnum">
+                        {b.counts.total} item{b.counts.total === 1 ? "" : "s"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {done.length > 0 && (
+            <section>
+              <SectionHeading count={done.length}>Earlier imports</SectionHeading>
+              <ul>
+                {done.slice(0, 20).map((b) => (
+                  <li key={b.id} className="border-b border-line">
+                    <Link href={`/review/${b.id}`} className="flex items-baseline gap-4 py-2.5 hover:bg-subtle/70">
+                      <span className="min-w-0 flex-1 truncate text-body text-ink-2">{b.label}</span>
+                      <span className="shrink-0 text-meta text-ink-3 tnum">
+                        {b.status === "committed" ? `imported ${fmtDate(b.committedAt, tz, { allDay: true })} · ${b.counts.accepted} added` : "discarded"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {batches.length === 0 && !showImport && <Empty action={<Button onClick={() => setShowImport(true)}>Import a syllabus</Button>}>Imports you make — syllabi, emails, saved Gradescope pages — appear here for review.</Empty>}
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function ReviewPage() {
+  return (
+    <ReviewInner />
   );
 }

@@ -286,3 +286,21 @@ export interface DashboardDTO {
   sources: Array<{ kind: string; name: string; status: IntegrationStatus; lastSyncedAt: string | null; detail: string }>;
   setup: Array<{ id: string; label: string; description: string; done: boolean; href: string }>;
 }
+
+export interface SummaryDTO {
+  today: number;
+  overdue: number;
+  review: number;
+  conflicts: number;
+  unread: number;
+  /** Connections that need the user (failing or signed out). */
+  sourceProblems: Array<{ id: string; label: string; status: string }>;
+}
+
+export interface AppUserDTO {
+  email: string;
+  name: string | null;
+  isDemo: boolean;
+  demoExpiresAt: string | null;
+  timezone: string;
+}

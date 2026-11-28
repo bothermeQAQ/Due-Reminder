@@ -1,50 +1,31 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { DateTime } from "luxon";
 import { useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
-import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, localInputToIso, TYPE_LABELS } from "@/lib/format";
+import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, localInputToIso, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
 import type { ImportBatchDTO, ImportItemDTO, TaskType } from "@/lib/types";
-import { Badge, Button, Card, cn, Empty, ErrorText, Input, Label, ListSkeleton, Modal, Select, useToast } from "@/components/ui";
-import { PageHeader } from "@/components/shell/PageHeader";
-import { useTz } from "@/components/shell/useTz";
+import { Button, Checkbox, Dialog, Empty, ErrorText, Field, Input, Note, PageTitle, Select, Skeleton, cn, useToast } from "@/components/ui";
+import { useAppData } from "@/components/app/AppData";
 
-const ACTION: Record<string, { label: string; color: string }> = {
-  create: { label: "New task", color: "blue" },
-  update: { label: "Updates existing", color: "purple" },
-  merge: { label: "Merges with existing", color: "green" },
-  duplicate: { label: "Already imported", color: "gray" },
-  conflict: { label: "Conflicts", color: "yellow" },
-  cancel: { label: "Cancels task", color: "red" },
-  skip: { label: "Skipped", color: "gray" },
-  invalid: { label: "Invalid", color: "red" },
+const ACTION: Record<string, { label: string; tone: string }> = {
+  create: { label: "New task", tone: "text-accent-text" },
+  update: { label: "Updates a task you have", tone: "text-warn" },
+  merge: { label: "Same as a task you have", tone: "text-ink-3" },
+  duplicate: { label: "Already imported", tone: "text-ink-3" },
+  conflict: { label: "Disagrees with a task you have", tone: "text-warn" },
+  cancel: { label: "Cancels a task", tone: "text-danger" },
+  skip: { label: "Skipped", tone: "text-ink-3" },
+  invalid: { label: "Not usable", tone: "text-danger" },
 };
 
-function chipLabel(k: string, n: number) {
-  const one = n === 1;
-  switch (k) {
-    case "create":
-      return one ? "new task" : "new tasks";
-    case "update":
-      return one ? "update to an existing task" : "updates to existing tasks";
-    case "merge":
-      return one ? "matches an existing task" : "match existing tasks";
-    case "duplicate":
-      return "already imported";
-    case "conflict":
-      return one ? "conflict" : "conflicts";
-    case "cancel":
-      return one ? "cancellation" : "cancellations";
-    case "needsdate":
-      return one ? "needs a date" : "need a date";
-    default:
-      return k;
-  }
-}
-
-function confColor(c: number) {
-  return c >= 0.8 ? "green" : c >= 0.6 ? "yellow" : "red";
+function when(c: ImportItemDTO["candidate"], tz: string) {
+  const exam = ["exam", "midterm", "final", "quiz"].includes(c.type) && c.startAt;
+  if (exam) return `${fmtDate(c.startAt, tz)}${c.endAt ? `–${DateTime.fromISO(c.endAt, { zone: tz }).toFormat("h:mm a")}` : ""}`;
+  if (c.dueAt) return `Due ${fmtDate(c.dueAt, tz, { allDay: c.allDay })}${c.allDay ? " (no time given)" : ""}`;
+  if (c.startAt && c.endAt) return `${c.dateText ?? "Window"}: ${fmtDate(c.startAt, tz, { allDay: true })} – ${fmtDate(c.endAt, tz, { allDay: true })}`;
+  return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
 function EditItem({ batchId, item, tz, onClose }: { batchId: string; item: ImportItemDTO; tz: string; onClose: () => void }) {
@@ -54,83 +35,81 @@ function EditItem({ batchId, item, tz, onClose }: { batchId: string; item: Impor
   const [courseCode, setCourseCode] = useState(c.courseCode ?? "");
   const [due, setDue] = useState(isoToLocalInput(c.dueAt, tz));
   const [late, setLate] = useState(isoToLocalInput(c.lateDueAt, tz));
-  const [mergeNew, setMergeNew] = useState(false);
+  const [separate, setSeparate] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    try {
-      await api(`/api/imports/${batchId}/items/${item.id}`, {
-        method: "PATCH",
-        json: { title, type, courseCode: courseCode || null, dueAt: localInputToIso(due, tz), lateDueAt: localInputToIso(late, tz), allDay: false, ...(mergeNew ? { mergeInto: "new" } : {}), decision: "accepted" },
-      });
-      await refreshAll();
-      onClose();
-    } catch (e) {
-      setErr(e);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const canMerge = ["merge", "update", "conflict"].includes(item.previewAction ?? "") || item.previewNote?.includes("Possible duplicate");
   return (
-    <div className="space-y-3">
-      <blockquote className="rounded-md bg-slate-50 p-2 text-xs italic text-slate-700">“{c.evidence}”{c.page ? ` — page ${c.page}` : ""}</blockquote>
-      <div>
-        <Label htmlFor="ei-title">Title</Label>
-        <Input id="ei-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        try {
+          await api(`/api/imports/${batchId}/items/${item.id}`, {
+            method: "PATCH",
+            json: { title, type, courseCode: courseCode || null, dueAt: localInputToIso(due, tz), lateDueAt: localInputToIso(late, tz), allDay: false, ...(separate ? { mergeInto: "new" } : {}), decision: "accepted" },
+          });
+          await refreshAll();
+          onClose();
+        } catch (e2) {
+          setErr(e2);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <blockquote className="border-l-2 border-line-strong pl-3 text-small leading-relaxed text-ink-2">
+        {c.evidence}
+        {c.page ? <span className="text-ink-3"> — page {c.page}</span> : null}
+      </blockquote>
+      <Field label="Title">{(id) => <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <Label htmlFor="ei-type">Type</Label>
-          <Select id="ei-type" value={type} onChange={(e) => setType(e.target.value as TaskType)}>
-            {Object.entries(TYPE_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="ei-course">Course code</Label>
-          <Input id="ei-course" value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="ei-due">Due ({tz})</Label>
-          <Input id="ei-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="ei-late">Late deadline</Label>
-          <Input id="ei-late" type="datetime-local" value={late} onChange={(e) => setLate(e.target.value)} />
-        </div>
+        <Field label="Type">
+          {(id) => (
+            <Select id={id} value={type} onChange={(e) => setType(e.target.value as TaskType)}>
+              {Object.entries(TYPE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Course code">{(id) => <Input id={id} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}</Field>
+        <Field label="Due" hint={tz.replace(/_/g, " ")}>
+          {(id) => <Input id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />}
+        </Field>
+        <Field label="Late deadline" hint="Optional">
+          {(id) => <Input id={id} type="datetime-local" value={late} onChange={(e) => setLate(e.target.value)} />}
+        </Field>
       </div>
-      {(item.previewAction === "merge" || item.previewAction === "update" || item.previewAction === "conflict" || item.previewNote?.includes("Possible duplicate")) && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={mergeNew} onChange={(e) => setMergeNew(e.target.checked)} /> This is a different item — create a separate task instead of merging
-        </label>
-      )}
+      {canMerge && <Checkbox checked={separate} onChange={setSeparate} label="This is a different item — add it as its own task" />}
       <ErrorText error={err} />
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="primary" loading={busy} onClick={save}>
-          Save &amp; select
+        <Button type="submit" variant="primary" loading={busy}>
+          Save and include
         </Button>
       </div>
-    </div>
+    </form>
   );
 }
 
 export default function BatchPage() {
   const { id } = useParams<{ id: string }>();
-  const tz = useTz();
+  const { tz } = useAppData();
   const router = useRouter();
   const toast = useToast();
   const { data: b, error, mutate } = useApi<ImportBatchDTO>(`/api/imports/${id}`);
   const [editing, setEditing] = useState<ImportItemDTO | null>(null);
   const [busy, setBusy] = useState(false);
   const open = b?.status === "pending_review";
-  const setDecision = async (item: ImportItemDTO, decision: "accepted" | "rejected") => {
+
+  const decide = async (item: ImportItemDTO, decision: "accepted" | "rejected") => {
+    await mutate((cur) => (cur ? { ...cur, items: cur.items!.map((i) => (i.id === item.id ? { ...i, decision } : i)) } : cur), { revalidate: false });
     await api(`/api/imports/${id}/items/${item.id}`, { method: "PATCH", json: { decision } });
     mutate();
   };
@@ -143,158 +122,140 @@ export default function BatchPage() {
     try {
       const r = await api<{ stats: Record<string, number> | null }>(`/api/imports/${id}/commit`, { method: "POST" });
       const s = r.stats;
-      toast("ok", s ? `Imported: ${s.created} new, ${s.updated} updated, ${s.linked + s.unchanged} merged/unchanged${s.conflicts ? `, ${s.conflicts} conflict(s) to check` : ""}` : "Nothing selected");
+      toast(s ? `Added ${s.created} new, updated ${s.updated}${s.linked + s.unchanged ? `, ${s.linked + s.unchanged} already known` : ""}${s.conflicts ? ` · ${s.conflicts} disagreement${s.conflicts > 1 ? "s" : ""} to decide` : ""}` : "Nothing was selected");
       await refreshAll();
-      router.push("/tasks");
+      router.push("/upcoming");
     } catch (e) {
-      toast("error", (e as Error).message);
+      toast.error(e);
     } finally {
       setBusy(false);
     }
   };
-  const discard = async () => {
-    await api(`/api/imports/${id}/discard`, { method: "POST" });
-    await refreshAll();
-    router.push("/review");
-  };
-  if (error) return <p className="text-red-600">{(error as Error).message}</p>;
-  if (!b) return <ListSkeleton rows={6} />;
+
+  if (error) return <p className="text-danger">{(error as Error).message}</p>;
+  if (!b) return <Skeleton rows={6} />;
+  const items = b.items!;
   const warnings = (b.meta?.warnings as string[] | undefined) ?? [];
-  const accepted = b.items!.filter((i) => i.decision === "accepted").length;
+  const accepted = items.filter((i) => i.decision === "accepted").length;
+  const ocr = Array.isArray(b.meta?.ocrPages) ? (b.meta.ocrPages as number[]) : [];
+
   return (
-    <>
-      <Link href="/review" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-600 hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Import &amp; review
+    <div className="mx-auto max-w-[820px] pb-24">
+      <Link href="/review" className="mb-3 inline-block text-small text-ink-3 hover:text-ink">
+        ← Review
       </Link>
-      <PageHeader
-        title={b.label}
-        description={
-          <>
-            {b.items!.length} extracted item(s){b.referenceDate ? ` · relative dates resolved against ${fmtDate(b.referenceDate, tz, { allDay: true })}` : ""}
-            {typeof b.meta?.pages === "number" ? ` · ${b.meta.pages} page(s)` : ""}
-            {Array.isArray(b.meta?.ocrPages) && (b.meta.ocrPages as number[]).length ? ` · OCR used on page ${(b.meta.ocrPages as number[]).join(", ")}` : ""}
-          </>
-        }
+      <PageTitle
+        title={b.label.replace(/^Syllabus: /, "")}
+        sub={[
+          SOURCE_NAMES[b.sourceType] ?? b.sourceType,
+          `${items.length} item${items.length === 1 ? "" : "s"} found`,
+          typeof b.meta?.pages === "number" ? `${b.meta.pages} page${b.meta.pages === 1 ? "" : "s"}` : null,
+          ocr.length ? `read with OCR: page ${ocr.join(", ")}` : null,
+          b.referenceDate ? `relative dates from ${fmtDate(b.referenceDate, tz, { allDay: true })}` : null,
+          b.status === "committed" ? `imported ${fmtDate(b.committedAt, tz)}` : b.status === "discarded" ? "discarded" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
-          open ? (
+          open && (
             <>
-              <Button size="sm" onClick={() => all("accepted")}>Select all</Button>
-              <Button size="sm" onClick={() => all("rejected")}>Select none</Button>
-              <Button size="sm" variant="ghost" onClick={discard}>
+              <Button size="sm" variant="ghost" onClick={() => all("accepted")}>
+                Include all
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => all("rejected")}>
+                Include none
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={async () => {
+                  await api(`/api/imports/${id}/discard`, { method: "POST" });
+                  await refreshAll();
+                  toast("Discarded — these items won’t be suggested again unless they change");
+                  router.push("/review");
+                }}
+              >
                 Discard
               </Button>
             </>
-          ) : (
-            <Badge color={b.status === "committed" ? "green" : "gray"}>{b.status === "committed" ? `Imported ${fmtDate(b.committedAt, tz)}` : "Discarded"}</Badge>
           )
         }
       />
-      {b.items!.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {Object.entries(
-            b.items!.reduce<Record<string, number>>((m, i) => {
-              const k = i.candidate.dateStatus === "week_only" || i.candidate.dateStatus === "tbd" ? "needsdate" : i.previewAction ?? "create";
-              m[k] = (m[k] ?? 0) + 1;
-              return m;
-            }, {}),
-          ).map(([k, n]) => (
-            <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-medium text-slate-700 shadow-card ring-1 ring-slate-200/70">
-              <span className={cn("h-2 w-2 rounded-full", k === "create" ? "bg-brand-500" : k === "update" || k === "cancel" ? "bg-violet-500" : k === "conflict" ? "bg-amber-500" : k === "needsdate" ? "bg-amber-300" : k === "merge" ? "bg-emerald-500" : "bg-slate-300")} />
-              {n} {chipLabel(k, n)}
-            </span>
-          ))}
-        </div>
-      )}
       {warnings.length > 0 && (
-        <div className="mb-4 rounded-xl bg-amber-50 p-3.5 text-[13px] text-amber-900 ring-1 ring-amber-200">
-          <ul className="list-disc space-y-0.5 pl-5">
+        <Note tone="warn" className="mb-5">
+          <ul className="space-y-0.5">
             {warnings.map((w, i) => (
               <li key={i}>{w}</li>
             ))}
           </ul>
-        </div>
+        </Note>
       )}
-      <Card>
-        {b.items!.length === 0 ? (
-          <Empty>No deadlines were found. Try another file, paste the text, or add tasks manually.</Empty>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {b.items!.map((item) => {
-              const c = item.candidate;
-              const act = ACTION[item.previewAction ?? "create"] ?? ACTION.create;
-              const selected = item.decision === "accepted";
-              return (
-                <li key={item.id} className={cn("flex gap-3 py-3", !selected && "opacity-75")}>
-                  <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" disabled={!open} checked={selected} onChange={(e) => setDecision(item, e.target.checked ? "accepted" : "rejected")} aria-label={`Import ${c.title}`} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-medium">{c.title}</span>
-                      {c.courseCode && <Badge color="blue">{c.courseCode}</Badge>}
-                      <Badge>{TYPE_LABELS[c.type]}</Badge>
-                      <Badge color={act.color}>{act.label}</Badge>
-                      <Badge color={confColor(c.confidence)} title="Extraction confidence">
-                        {Math.round(c.confidence * 100)}%
-                      </Badge>
-                      {c.extractor === "ai" && <Badge color="purple">AI suggestion</Badge>}
-                      {c.edited && <Badge color="green">Edited</Badge>}
-                      {c.intent && c.intent !== "info" && <Badge color="yellow">{c.intent}</Badge>}
-                    </div>
-                    <p className="mt-1 text-sm text-slate-700">
-                      {c.startAt && c.dueAt && ["exam", "midterm", "final", "quiz"].includes(c.type) ? (
-                        <>
-                          When <strong>{fmtDate(c.startAt, tz)}</strong>
-                          {c.endAt && <>–{fmtDate(c.endAt, tz).split(", ").pop()}</>}
-                        </>
-                      ) : c.dueAt ? (
-                        <>
-                          Due <strong>{fmtDate(c.dueAt, tz, { allDay: c.allDay })}</strong>
-                          {c.allDay && " (time not stated)"}
-                        </>
-                      ) : c.startAt && c.endAt ? (
-                        <>
-                          {c.dateText ?? "Window"}: {fmtDate(c.startAt, tz, { allDay: true })} – {fmtDate(c.endAt, tz, { allDay: true })} <Badge color="yellow">{DATE_STATUS_LABEL[c.dateStatus]}</Badge>
-                        </>
-                      ) : (
-                        <Badge color="yellow">{c.dateText ?? DATE_STATUS_LABEL[c.dateStatus]}</Badge>
-                      )}
-                      {c.lateDueAt && <> · late deadline {fmtDate(c.lateDueAt, tz)}</>}
-                      {c.dueAt && c.dateStatus !== "confirmed" && c.dateStatus !== "time_assumed" && <> <Badge color="yellow">{DATE_STATUS_LABEL[c.dateStatus]}</Badge></>}
-                    </p>
-                    <blockquote className="mt-1 border-l-2 border-slate-200 pl-2 text-xs text-slate-600">
-                      “{c.evidence.slice(0, 260)}”{c.page ? ` — page ${c.page}` : ""}
-                    </blockquote>
-                    {item.previewNote && <p className="mt-1 text-xs text-slate-600">{item.previewNote}</p>}
-                    {c.warnings.length > 0 && <p className="mt-1 text-xs text-amber-700">{c.warnings.join(" ")}</p>}
-                    {item.resultTaskId && (
-                      <Link href={`/tasks?task=${item.resultTaskId}`} className="mt-1 inline-block text-xs text-blue-700 hover:underline">
-                        Open task
-                      </Link>
-                    )}
+      {items.length === 0 ? (
+        <Empty>No deadlines were found in this file. Try pasting the schedule section, or add tasks by hand.</Empty>
+      ) : (
+        <ul className="border-t border-line">
+          {items.map((item) => {
+            const c = item.candidate;
+            const act = ACTION[item.previewAction ?? "create"] ?? ACTION.create;
+            const on = item.decision === "accepted";
+            const vague = c.dateStatus === "week_only" || c.dateStatus === "tbd" || c.dateStatus === "derived";
+            return (
+              <li key={item.id} className={cn("flex gap-3 border-b border-line py-3.5", !on && open && "opacity-70")}>
+                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]" disabled={!open} checked={on} onChange={(e) => decide(item, e.target.checked ? "accepted" : "rejected")} aria-label={`Include ${c.title}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-body font-medium text-ink">{c.title}</span>
+                    <span className="text-meta text-ink-3">
+                      {c.courseCode ?? "no course"} · {TYPE_LABELS[c.type]}
+                    </span>
                   </div>
-                  {open && (
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(item)} aria-label="Edit item">
-                      <Pencil className="h-4 w-4" />
-                    </Button>
+                  <p className={cn("mt-0.5 text-small tnum", vague ? "text-warn" : "text-ink-2")}>
+                    {when(c, tz)}
+                    {c.lateDueAt && ` · late until ${fmtDate(c.lateDueAt, tz)}`}
+                  </p>
+                  <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-3">
+                    {c.evidence.length > 280 ? `${c.evidence.slice(0, 280)}…` : c.evidence}
+                    {c.page ? ` — page ${c.page}` : ""}
+                  </blockquote>
+                  <p className="mt-1 text-meta">
+                    <span className={act.tone}>{act.label}</span>
+                    <span className="text-ink-3">
+                      {" "}
+                      · {Math.round(c.confidence * 100)}% sure{c.extractor === "ai" ? " · suggested by AI" : ""}
+                      {c.edited ? " · edited by you" : ""}
+                    </span>
+                  </p>
+                  {item.previewNote && <p className="mt-0.5 text-meta text-ink-3">{item.previewNote}</p>}
+                  {c.warnings.length > 0 && <p className="mt-0.5 text-meta text-warn">{c.warnings.join(" ")}</p>}
+                  {item.resultTaskId && (
+                    <Link href={`/tasks?task=${item.resultTaskId}`} className="mt-1 inline-block text-meta text-accent-text hover:underline">
+                      Open the task
+                    </Link>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-      {open && b.items!.length > 0 && (
-        <div className="sticky bottom-20 z-20 mt-4 md:bottom-4">
-          <div className="mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-pop">
-            <span className="text-[13px]">
-              <strong>{accepted}</strong> of {b.items!.length} selected
+                </div>
+                {open && (
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(item)}>
+                    Edit
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {open && items.length > 0 && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+64px)] z-20 flex justify-center px-4 lg:bottom-5 lg:pl-[236px]">
+          <div className="pointer-events-auto flex items-center gap-4 rounded-panel border border-line bg-surface py-2 pl-4 pr-2 shadow-pop">
+            <span className="text-small text-ink-2 tnum">
+              {accepted} of {items.length} included
             </span>
             <Button variant="primary" loading={busy} onClick={commit} disabled={accepted === 0}>
-              Import {accepted} selected
+              Add {accepted} to my tasks
             </Button>
           </div>
         </div>
       )}
-      <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit before importing">
+      <Dialog open={!!editing} onClose={() => setEditing(null)} title="Edit before adding">
         {editing && (
           <EditItem
             batchId={id}
@@ -306,7 +267,7 @@ export default function BatchPage() {
             }}
           />
         )}
-      </Modal>
-    </>
+      </Dialog>
+    </div>
   );
 }

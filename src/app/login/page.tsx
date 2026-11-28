@@ -1,6 +1,6 @@
-import { AuthForm } from "@/components/shell/AuthForm";
+import { SignInForm } from "@/components/app/Auth";
 
-export const metadata = { title: "Sign in — Due Reminder" };
+export const metadata = { title: "Sign in" };
 export default function LoginPage() {
-  return <AuthForm mode="login" />;
+  return <SignInForm />;
 }

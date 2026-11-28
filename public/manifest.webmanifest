@@ -1,0 +1,9 @@
+{
+  "name": "Due Reminder",
+  "short_name": "Due",
+  "start_url": "/today",
+  "display": "standalone",
+  "background_color": "#FBFAF7",
+  "theme_color": "#FBFAF7",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

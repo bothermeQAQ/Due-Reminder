@@ -1,131 +1,130 @@
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bell, CalendarClock, ClipboardCheck, FileText, GitMerge, Globe, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
 import { getDb } from "@/server/db/client";
 import { currentUser } from "@/server/auth/session";
-import { DemoButton } from "@/components/shell/DemoButton";
-import { Logo } from "@/components/ui";
+import { DemoButton } from "@/components/app/Auth";
+import { Logo, buttonClass } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-const SOURCES = [
-  { icon: CalendarClock, tone: "bg-red-50 text-red-600", title: "Canvas", text: "Paste your Calendar Feed link once. Assignments, quizzes and exams sync automatically — no school approval needed." },
-  { icon: ClipboardCheck, tone: "bg-teal-50 text-teal-600", title: "Gradescope", text: "Import your saved course page for release, due and late-due dates. No password, ever." },
-  { icon: Mail, tone: "bg-amber-50 text-amber-600", title: "Gmail", text: "Read-only access finds extensions, cancellations and Canvas notifications. Or drop in .eml files." },
-  { icon: FileText, tone: "bg-indigo-50 text-indigo-600", title: "Syllabus PDFs", text: "Text or scanned PDFs. Schedules, “Week 5”, “finals week” and TBD are understood — never guessed." },
-  { icon: Globe, tone: "bg-slate-100 text-slate-600", title: "Course sites & GitHub", text: "Public course pages and repos are watched for changes. Tested on the DSC 190 repository." },
-  { icon: Bell, tone: "bg-emerald-50 text-emerald-600", title: "Real reminders", text: "7 days to 1 hour before, overdue alerts and a daily digest — in-app, email or browser push, even with the tab closed." },
+const SOURCES: Array<{ name: string; how: string; limits: string }> = [
+  { name: "Canvas", how: "Paste your Calendar Feed link once; assignments, quizzes and exam events sync in the background.", limits: "No school approval needed. Submission status needs the optional Canvas API token, if your school allows one." },
+  { name: "Gradescope", how: "Arrives through Canvas when your course links it, through Gmail receipts, or from your saved course page.", limits: "Gradescope has no student API, and Due Reminder never asks for your password." },
+  { name: "Gmail", how: "Read-only. Finds extensions, cancellations and platform notifications from your course codes and known senders.", limits: "Needs a Google OAuth client on the server. Email text is parsed locally, never sent to an AI service." },
+  { name: "Syllabi", how: "Text and scanned PDFs. “Week 5”, “finals week” and ranges become dates from your term calendar.", limits: "Every item is shown with the sentence it came from; nothing is added before you confirm. Unknown dates stay “to be announced”." },
+  { name: "Course sites", how: "Public course pages and GitHub repositories are checked for changes.", limits: "Only public pages. A page’s fetch time is never mistaken for when a deadline was announced." },
 ];
 
-const STEPS = [
-  { n: "1", title: "Connect your sources", text: "Canvas feed, Gmail, syllabi, course websites — whatever your classes use." },
-  { n: "2", title: "Review what was found", text: "Every deadline shows the exact sentence it came from. Confirm, edit or skip." },
-  { n: "3", title: "Stop checking five sites", text: "Duplicates are merged, changes are tracked, and you're reminded before things are due." },
-];
+function Shot({ light, dark, alt, width, height, className }: { light: string; dark: string; alt: string; width: number; height: number; className?: string }) {
+  return (
+    <div className={`overflow-hidden rounded-panel border border-line bg-surface ${className ?? ""}`}>
+      <Image src={light} alt={alt} width={width} height={height} className="block h-auto w-full dark:hidden" priority />
+      <Image src={dark} alt={alt} width={width} height={height} className="hidden h-auto w-full dark:block" />
+    </div>
+  );
+}
+
+function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <section className="border-t border-line py-14 md:py-20">
+      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div>
+          <h2 className="font-serif text-[26px] font-semibold leading-tight text-ink md:text-[30px]">{title}</h2>
+          <div className="mt-4 space-y-3 text-body-lg text-ink-2">{children}</div>
+        </div>
+        {aside && <div className="min-w-0">{aside}</div>}
+      </div>
+    </section>
+  );
+}
 
 export default async function Home() {
   const user = await currentUser(getDb()).catch(() => null);
-  if (user) redirect("/dashboard");
+  if (user) redirect("/today");
   return (
-    <main className="min-h-screen bg-white">
-      <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Logo />
-          <nav className="flex items-center gap-1.5 text-sm">
-            <Link href="/login" className="rounded-lg px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
-              Sign in
-            </Link>
-            <Link href="/signup" className="rounded-lg bg-slate-900 px-3.5 py-1.5 font-medium text-white hover:bg-slate-800">
-              Get started
-            </Link>
-          </nav>
-        </div>
+    <div className="min-h-dvh bg-canvas">
+      <header className="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 sm:px-8">
+        <Logo />
+        <nav className="flex items-center gap-1">
+          <Link href="/login" className={buttonClass("ghost")}>
+            Sign in
+          </Link>
+          <Link href="/signup" className={buttonClass("secondary")}>
+            Create account
+          </Link>
+        </nav>
       </header>
 
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-brand-50 via-white to-white" />
-        <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-14 text-center sm:px-6 sm:pt-20">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-medium text-brand-700 shadow-card ring-1 ring-brand-100">
-            <Sparkles className="h-3.5 w-3.5" /> Built for UCSD students · works with any Canvas school
-          </span>
-          <h1 className="mx-auto mt-5 max-w-3xl text-balance text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">Every deadline. One place. No surprises.</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-slate-600">
-            Due Reminder pulls assignments and exams from Canvas, Gradescope, Gmail, syllabus PDFs and course websites, merges the duplicates, notices when a professor moves a deadline, and reminds you before anything is due.
+      <main className="mx-auto max-w-[1120px] px-5 sm:px-8">
+        <section className="pb-14 pt-10 md:pb-20 md:pt-16">
+          <h1 className="max-w-[760px] font-serif text-[34px] font-semibold leading-[1.12] tracking-[-0.015em] text-ink md:text-[48px]">Every deadline from every course, in one calm list.</h1>
+          <p className="mt-5 max-w-[620px] text-[17px] leading-relaxed text-ink-2">
+            Due Reminder collects assignments and exams from Canvas, Gradescope, Gmail, syllabi and course websites, merges the duplicates, notices when a deadline moves, and reminds you before anything is due.
           </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <DemoButton className="inline-flex h-11 items-center rounded-xl bg-brand-600 px-5 text-[15px] font-medium text-white shadow-sm hover:bg-brand-700 disabled:opacity-60" />
-            <Link href="/signup" className="inline-flex h-11 items-center rounded-xl bg-white px-5 text-[15px] font-medium text-slate-800 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
-              Create a free account
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <DemoButton variant="primary" />
+            <Link href="/signup" className={buttonClass("secondary")}>
+              Create an account
             </Link>
           </div>
-          <p className="mt-3 text-[12px] text-slate-500">The demo is a private sandbox with fictional sample courses — no Canvas or Gmail account needed.</p>
+          <p className="mt-4 text-small text-ink-3">The demo uses fictional sample courses and is deleted after a few hours.</p>
+          <Shot className="mt-12" light="/screenshots/landing/today-light.png" dark="/screenshots/landing/today-dark.png" alt="The Today view: overdue items, today’s deadlines, the next seven days, and upcoming exams in the margin." width={1440} height={900} />
+        </section>
 
-          <div className="mx-auto mt-12 max-w-5xl overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(15,23,42,0.35)] ring-1 ring-slate-200">
-            <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-red-300" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
-              <span className="ml-3 rounded-md bg-white px-3 py-0.5 text-[11px] text-slate-400 ring-1 ring-slate-200">Due Reminder — Dashboard (demo data)</span>
+        <Section
+          title="Where the deadlines come from"
+          aside={
+            <dl className="divide-y divide-line border-y border-line">
+              {SOURCES.map((s) => (
+                <div key={s.name} className="grid gap-1 py-4 sm:grid-cols-[120px_1fr] sm:gap-6">
+                  <dt className="text-body font-semibold text-ink">{s.name}</dt>
+                  <dd>
+                    <p className="text-body text-ink-2">{s.how}</p>
+                    <p className="mt-1 text-small text-ink-3">{s.limits}</p>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          }
+        >
+          <p>Each source says in plain words whether it is working — “synced 4 minutes ago”, “needs you to sign in again”, “import only”. Nothing is shown as connected unless the last sync actually worked.</p>
+          <p>When two sources describe the same assignment, they become one task, with each source’s evidence kept underneath.</p>
+        </Section>
+
+        <Section
+          title="When a deadline moves, you see it"
+          aside={<Shot light="/screenshots/landing/inspector-light.png" dark="/screenshots/landing/inspector-dark.png" alt="A task’s details: due date, late deadline, reminders, and the evidence from each source." width={1440} height={900} />}
+        >
+          <p>An extension email, a changed Canvas date or an edited course page updates the task and leaves a note on it: “Moved from Fri Dec 4”. The history shows what changed, when, and which source said so.</p>
+          <p>If two sources disagree and neither is clearly newer, Due Reminder asks you instead of guessing.</p>
+        </Section>
+
+        <Section
+          title="Reminders that arrive with the app closed"
+          aside={
+            <div className="grid grid-cols-2 gap-4 sm:gap-6">
+              <Shot light="/screenshots/landing/mobile-today-light.png" dark="/screenshots/landing/mobile-today-dark.png" alt="Today on a phone." width={390} height={844} />
+              <Shot light="/screenshots/landing/mobile-calendar-light.png" dark="/screenshots/landing/mobile-calendar-dark.png" alt="The month calendar on a phone, with the selected day’s deadlines below." width={390} height={844} />
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/screenshots/dashboard.png" alt="Due Reminder dashboard showing today's deadlines, upcoming work, exams and recent deadline changes" className="block w-full" />
-          </div>
-        </div>
-      </section>
+          }
+        >
+          <p>The server sends reminders a week, three days, a day, twelve hours and an hour before — by email, browser push, or both — plus an optional morning digest. Courses and single tasks can have their own timing.</p>
+          <p>Only the most recent reminder is sent after downtime, so you never get a burst of stale ones. Completing a task cancels its remaining reminders.</p>
+          <p className="text-small text-ink-3">Reminders depend on the Due Reminder server running. On a laptop, nothing can be sent while it sleeps; missed reminders go out once it wakes.</p>
+        </Section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="grid gap-6 sm:grid-cols-3">
-          {STEPS.map((s) => (
-            <div key={s.n}>
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-600 text-[13px] font-semibold text-white">{s.n}</span>
-              <h3 className="mt-3 text-[15px] font-semibold text-slate-900">{s.title}</h3>
-              <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{s.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+        <Section title="Your data stays yours">
+          <p>Read-only access everywhere. Feed links and tokens are encrypted. Only course-related email is read, and its text never goes to an AI service. Export everything as JSON, or delete it all, at any time.</p>
+          <p>No school password, no Duo codes, no scraping behind a login.</p>
+        </Section>
+      </main>
 
-      <section className="border-y border-slate-100 bg-slate-50/70">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Everywhere your deadlines hide</h2>
-          <p className="mt-2 max-w-2xl text-[15px] text-slate-600">Each source keeps its evidence: the exact sentence, PDF page, email or Canvas link a deadline came from.</p>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SOURCES.map(({ icon: Icon, tone, title, text }) => (
-              <div key={title} className="rounded-2xl bg-white p-5 shadow-card ring-1 ring-slate-200/70">
-                <span className={`grid h-10 w-10 place-items-center rounded-xl ${tone}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-3 text-[15px] font-semibold text-slate-900">{title}</h3>
-                <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-2">
-        <div>
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-600">
-            <GitMerge className="h-5 w-5" />
-          </span>
-          <h3 className="mt-3 text-lg font-semibold text-slate-900">Smart about changes</h3>
-          <p className="mt-1 text-[15px] leading-relaxed text-slate-600">The same assignment from Canvas, Gradescope and an email becomes one task. When an instructor extends a deadline, you see old → new with the announcement quoted. When sources disagree, you decide.</p>
-        </div>
-        <div>
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
-          <h3 className="mt-3 text-lg font-semibold text-slate-900">Private by design</h3>
-          <p className="mt-1 text-[15px] leading-relaxed text-slate-600">Read-only access, tokens encrypted at rest, no school passwords, only filtered emails are read — and you can disconnect and delete everything at any time.</p>
-        </div>
-      </section>
-
-      <footer className="border-t border-slate-100">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-[13px] text-slate-500 sm:px-6">
-          <Logo size={22} />
-          <span>Made for DSC 190 · Fall 2026</span>
-        </div>
+      <footer className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-8 text-small text-ink-3 sm:px-8">
+        <span>Due Reminder — a student project, made at UC San Diego. Works with any Canvas school.</span>
+        <span>No tracking, no ads.</span>
       </footer>
-    </main>
+    </div>
   );
 }

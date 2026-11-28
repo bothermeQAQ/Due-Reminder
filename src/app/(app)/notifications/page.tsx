@@ -1,106 +1,108 @@
 "use client";
 import Link from "next/link";
-import { AlarmClock, Bell, GitCompare, History, Newspaper, PlugZap, Sparkles, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useMemo } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { fmtDate, relative } from "@/lib/format";
 import type { NotificationDTO } from "@/lib/types";
-import { Badge, Button, Card, cn, Empty, Spinner, useToast } from "@/components/ui";
-import { PageHeader } from "@/components/shell/PageHeader";
-import { useTz } from "@/components/shell/useTz";
+import { Button, Empty, PageTitle, Skeleton, cn } from "@/components/ui";
+import { useAppData } from "@/components/app/AppData";
+import { useInspector } from "@/components/app/Inspector";
 
-const KIND: Record<string, { label: string; color: string; icon: LucideIcon; tone: string }> = {
-  reminder: { label: "Reminder", color: "blue", icon: AlarmClock, tone: "bg-brand-50 text-brand-600" },
-  overdue: { label: "Overdue", color: "red", icon: TriangleAlert, tone: "bg-red-50 text-red-600" },
-  change: { label: "Deadline change", color: "purple", icon: History, tone: "bg-violet-50 text-violet-600" },
-  new_task: { label: "New task", color: "green", icon: Sparkles, tone: "bg-emerald-50 text-emerald-600" },
-  conflict: { label: "Needs review", color: "yellow", icon: GitCompare, tone: "bg-amber-50 text-amber-600" },
-  digest: { label: "Daily digest", color: "gray", icon: Newspaper, tone: "bg-slate-100 text-slate-600" },
-  sync_error: { label: "Sync problem", color: "red", icon: PlugZap, tone: "bg-red-50 text-red-600" },
-  test: { label: "Test", color: "gray", icon: Bell, tone: "bg-slate-100 text-slate-600" },
+const KIND: Record<string, string> = {
+  reminder: "Reminder",
+  digest: "Daily digest",
+  overdue: "Overdue",
+  change: "Changed",
+  new_task: "New",
+  conflict: "Sources disagree",
+  sync_error: "Sync problem",
+  test: "Test",
 };
 
+const CHANNEL: Record<string, string> = { in_app: "in the app", email: "email", push: "push" };
+
+function delivery(n: NotificationDTO) {
+  const ext = n.deliveries.filter((d) => d.channel !== "in_app");
+  if (!ext.length) return null;
+  return ext
+    .map((d) => {
+      if (d.status === "sent") return `${CHANNEL[d.channel]} sent`;
+      if (d.status === "pending" || d.status === "sending") return `${CHANNEL[d.channel]} sending`;
+      if (d.status === "skipped") return `${CHANNEL[d.channel]} not sent${d.lastError ? ` (${d.lastError.replace(/\.$/, "")})` : ""}`;
+      return `${CHANNEL[d.channel]} failed${d.lastError ? `: ${d.lastError}` : ""}`;
+    })
+    .join(" · ");
+}
+
 export default function NotificationsPage() {
-  const tz = useTz();
-  const toast = useToast();
-  const { data, mutate } = useApi<{ unread: number; items: NotificationDTO[] }>("/api/notifications");
-  const read = async (id: string) => {
+  const { tz, settings } = useAppData();
+  const inspector = useInspector();
+  const { data, error, mutate } = useApi<{ items: NotificationDTO[]; unread: number }>("/api/notifications", { refreshInterval: 30_000 });
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const read = async (id: string | "all") => {
     await api("/api/notifications/read", { method: "POST", json: { id } });
     mutate();
     refreshAll();
   };
-  const test = async (channel: "in_app" | "email" | "push") => {
-    try {
-      const r = await api<{ status: string; error: string | null } | null>("/api/notifications/test", { method: "POST", json: { channel } });
-      toast(r?.status === "sent" ? "ok" : "error", r?.status === "sent" ? `Test ${channel.replace("_", "-")} notification delivered.` : `Not delivered: ${r?.error ?? r?.status}`);
-      mutate();
-    } catch (e) {
-      toast("error", (e as Error).message);
-    }
-  };
+  const channels = settings ? [settings.channels.email && "email", settings.channels.push && "push"].filter(Boolean).join(" and ") : "";
+
   return (
-    <>
-      <PageHeader
+    <div className="mx-auto max-w-[720px]">
+      <PageTitle
         title="Notifications"
-        description="Reminders, overdue alerts, deadline changes and digests. Delivery runs on the server, so it works with this page closed."
+        sub={channels ? `Also sent by ${channels}.` : "Only shown here — turn on email or push in Settings to be reminded when the app is closed."}
         actions={
-          <>
-            <Button size="sm" onClick={() => test("in_app")}>Test in-app</Button>
-            <Button size="sm" onClick={() => test("email")}>Test email</Button>
-            <Button size="sm" onClick={() => test("push")}>Test push</Button>
-            <Button size="sm" variant="ghost" onClick={() => read("all")} disabled={!data?.unread}>Mark all read</Button>
-          </>
+          !!data?.unread && (
+            <Button size="sm" variant="ghost" onClick={() => read("all")}>
+              Mark all read
+            </Button>
+          )
         }
       />
-      <Card>
-        {!data ? (
-          <Spinner />
-        ) : data.items.length === 0 ? (
-          <Empty>No notifications yet. Reminders appear here as deadlines approach.</Empty>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {data.items.map((n) => {
-              const k = KIND[n.kind] ?? KIND.test;
-              return (
-                <li key={n.id} className={cn("-mx-2 flex gap-3 rounded-lg px-2 py-3", !n.readAt && "bg-brand-50/40")}>
-                  <span className={cn("relative grid h-9 w-9 shrink-0 place-items-center rounded-full", k.tone)}>
-                    <k.icon className="h-4 w-4" />
-                    {!n.readAt && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-white" />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge color={k.color}>{k.label}</Badge>
-                      {n.url ? (
-                        <Link href={n.url} onClick={() => !n.readAt && read(n.id)} className="text-sm font-medium hover:underline">
-                          {n.title}
-                        </Link>
-                      ) : (
-                        <span className="text-sm font-medium">{n.title}</span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 whitespace-pre-line text-sm text-slate-700">{n.body}</p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {relative(n.createdAt)} · {fmtDate(n.createdAt, tz)}
-                      {n.deliveries
-                        .filter((d) => d.channel !== "in_app")
-                        .map((d) => (
-                          <span key={d.channel} title={d.lastError ?? undefined}>
-                            {" "}· {d.channel}: {d.status}
-                            {d.lastError ? ` (${d.lastError})` : ""}
-                          </span>
-                        ))}
-                    </p>
-                  </div>
-                  {!n.readAt && (
-                    <Button size="sm" variant="ghost" onClick={() => read(n.id)}>
-                      Mark read
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-    </>
+      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {!data && !error && <Skeleton rows={6} />}
+      {data && items.length === 0 && <Empty>No notifications yet. Reminders, deadline changes and sync problems will appear here.</Empty>}
+      {items.length > 0 && (
+        <ul className="border-t border-line">
+          {items.map((n) => {
+            const d = delivery(n);
+            return (
+              <li key={n.id} className={cn("flex gap-3 border-b border-line py-3", !n.readAt && "bg-accent-soft/40")}>
+                <span aria-hidden className={cn("mt-2 h-1.5 w-1.5 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-accent")} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-meta text-ink-3">
+                    <span className={cn("font-medium", n.kind === "overdue" || n.kind === "sync_error" ? "text-danger" : n.kind === "change" || n.kind === "conflict" ? "text-warn" : "text-ink-2")}>{KIND[n.kind] ?? n.kind}</span> · <span className="tnum" title={fmtDate(n.createdAt, tz)}>{relative(n.createdAt)}</span>
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-0.5 block text-left text-body font-medium text-ink hover:underline"
+                    onClick={() => {
+                      if (!n.readAt) read(n.id);
+                      if (n.taskId) inspector.open(n.taskId);
+                    }}
+                  >
+                    {n.title}
+                  </button>
+                  <p className="mt-0.5 whitespace-pre-line text-small text-ink-2">{n.body}</p>
+                  {d && <p className="mt-1 text-meta text-ink-3">{d}</p>}
+                </div>
+                {!n.readAt && (
+                  <Button size="sm" variant="ghost" onClick={() => read(n.id)} aria-label={`Mark “${n.title}” read`}>
+                    Read
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-6 text-meta text-ink-3">
+        Reminder timing and channels are in{" "}
+        <Link href="/settings#notifications" className="text-accent-text hover:underline">
+          Settings
+        </Link>
+        .
+      </p>
+    </div>
   );
 }

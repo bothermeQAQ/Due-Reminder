@@ -1,95 +1,207 @@
-/** Presentation helpers for tasks: urgency, human due labels and date buckets. Pure (pass `now`). */
+/** Presentation helpers for tasks: tone, due labels, grouping. Pure (pass `now`). Rules come from task-rules. */
 import { DateTime } from "luxon";
-import { isExam } from "./format";
-import type { TaskDTO } from "./types";
+import { eventTime, isComplete, isExamLike, isOverdue, isStalePast, isSubmitted } from "./task-rules";
+import type { TaskDTO, TermDTO } from "./types";
 
-export type Tone = "overdue" | "soon" | "today" | "normal" | "muted" | "done";
+export { isComplete, isExamLike, isOverdue, isStalePast, isSubmitted };
 
-export const isDone = (t: TaskDTO) => t.status === "done" || ["submitted", "graded", "excused"].includes(t.submissionStatus);
+export type Tone = "overdue" | "soon" | "exam" | "normal" | "done" | "past" | "inactive";
 
-export function eventAt(t: TaskDTO): string | null {
-  return isExam(t) ? t.startAt ?? t.dueAt : t.dueAt;
+const H = 3600_000;
+
+export function eventIso(t: TaskDTO): string | null {
+  return isExamLike(t) ? t.startAt ?? t.dueAt : t.dueAt;
 }
 
-export function urgency(t: TaskDTO, now: number): Tone {
-  if (isDone(t)) return "done";
-  if (t.lifecycle !== "active") return "muted";
-  const at = eventAt(t);
-  if (!at) return "muted";
-  const ms = new Date(at).getTime() - now;
-  if (ms < 0) return "overdue";
-  if (ms < 24 * 3600e3) return "today";
-  if (ms < 72 * 3600e3) return "soon";
+export function tone(t: TaskDTO, now: number): Tone {
+  if (t.lifecycle !== "active") return "inactive";
+  if (isComplete(t)) return "done";
+  if (isOverdue(t, now)) return "overdue";
+  if (isStalePast(t, now)) return "past";
+  if (isExamLike(t)) return "exam";
+  const at = eventTime(t);
+  if (at !== null && at - now < 48 * H) return "soon";
   return "normal";
 }
 
-export const TONE_CLASS: Record<Tone, string> = {
-  overdue: "text-red-600",
-  today: "text-amber-600",
-  soon: "text-amber-600",
-  normal: "text-slate-700",
-  muted: "text-slate-400",
-  done: "text-slate-400",
+export const TONE_TEXT: Record<Tone, string> = {
+  overdue: "text-danger",
+  soon: "text-warn",
+  exam: "text-exam",
+  normal: "text-ink-2",
+  done: "text-ink-3",
+  past: "text-ink-3",
+  inactive: "text-ink-3",
 };
 
-/** "Today · 11:59 PM", "Tomorrow · 5:00 PM", "Sat, Nov 28 · 5:00 PM", "Week 5 (no day yet)". */
-export function dueLabel(t: TaskDTO, tz: string, now: number): { primary: string; secondary: string } {
-  const at = eventAt(t);
+function dayName(d: DateTime, today: DateTime): string {
+  const days = Math.round(d.startOf("day").diff(today, "days").days);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  if (days > 1 && days < 7) return d.toFormat("cccc");
+  return d.toFormat(d.year === today.year ? "ccc LLL d" : "LLL d, yyyy");
+}
+
+export function relDuration(ms: number): string {
+  const abs = Math.abs(ms);
+  if (abs < H) return `${Math.max(1, Math.round(abs / 60000))} min`;
+  if (abs < 36 * H) return `${Math.round(abs / H)} h`;
+  return `${Math.round(abs / (24 * H))}d`;
+}
+
+/**
+ * The right-hand label of a row.
+ *  - `day`: "Today", "Tomorrow", "Friday", "Dec 12"
+ *  - `time`: "11:59 PM", "7:00–9:00 PM" for exams, "" when the source gave no time
+ */
+export function dueParts(t: TaskDTO, tz: string, now: number): { day: string; time: string; noTime: boolean } {
+  const at = eventIso(t);
   if (!at) {
     if (t.startAt && t.endAt) {
       const s = DateTime.fromISO(t.startAt, { zone: tz });
       const e = DateTime.fromISO(t.endAt, { zone: tz });
-      return { primary: t.dateText ?? "Window", secondary: `${s.toFormat("LLL d")} – ${e.toFormat("LLL d")}` };
+      return { day: t.dateText ?? `${s.toFormat("LLL d")} – ${e.toFormat("LLL d")}`, time: "", noTime: true };
     }
-    return { primary: t.dateText ?? "Date TBD", secondary: "no date yet" };
+    return { day: t.dateText ?? "No date", time: "", noTime: true };
   }
   const d = DateTime.fromISO(at, { zone: tz });
   const today = DateTime.fromMillis(now, { zone: tz }).startOf("day");
-  const days = Math.round(d.startOf("day").diff(today, "days").days);
-  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday" : Math.abs(days) < 7 && days > 0 ? d.toFormat("cccc") : d.toFormat(d.year === today.year ? "ccc, LLL d" : "LLL d, yyyy");
-  const time = t.allDay ? "" : d.toFormat("h:mm a");
-  const end = isExam(t) && t.endAt && !t.allDay ? `–${DateTime.fromISO(t.endAt, { zone: tz }).toFormat("h:mm a")}` : "";
-  const ms = d.toMillis() - now;
-  const abs = Math.abs(ms);
-  const rel = abs < 3600e3 ? `${Math.max(1, Math.round(abs / 60000))} min` : abs < 48 * 3600e3 ? `${Math.round(abs / 3600e3)} h` : `${Math.round(abs / 86400e3)} days`;
-  return { primary: time ? `${day} · ${time}${end}` : day, secondary: isDone(t) ? "" : ms >= 0 ? `in ${rel}` : `${rel} ago` };
-}
-
-export type Bucket = "overdue" | "today" | "tomorrow" | "week" | "next" | "later" | "nodate" | "done" | "past";
-export const BUCKET_LABEL: Record<Bucket, string> = {
-  overdue: "Overdue",
-  today: "Today",
-  tomorrow: "Tomorrow",
-  week: "This week",
-  next: "Next week",
-  later: "Later",
-  nodate: "No date yet",
-  done: "Done",
-  past: "Past",
-};
-
-export function bucketOf(t: TaskDTO, tz: string, now: number): Bucket {
-  const at = eventAt(t);
-  if (isDone(t)) return "done";
-  if (!at) return "nodate";
-  const d = DateTime.fromISO(at, { zone: tz });
-  if (d.toMillis() < now) return t.lifecycle === "active" ? "overdue" : "past";
-  const today = DateTime.fromMillis(now, { zone: tz }).startOf("day");
-  const days = Math.floor(d.startOf("day").diff(today, "days").days);
-  if (days <= 0) return "today";
-  if (days === 1) return "tomorrow";
-  const weekEnd = today.endOf("week");
-  if (d <= weekEnd) return "week";
-  if (d <= weekEnd.plus({ weeks: 1 })) return "next";
-  return "later";
-}
-
-export function groupByBucket(list: TaskDTO[], tz: string, now: number): Array<{ bucket: Bucket; items: TaskDTO[] }> {
-  const order: Bucket[] = ["overdue", "today", "tomorrow", "week", "next", "later", "nodate", "past", "done"];
-  const m = new Map<Bucket, TaskDTO[]>();
-  for (const t of list) {
-    const b = bucketOf(t, tz, now);
-    m.set(b, [...(m.get(b) ?? []), t]);
+  const day = dayName(d, today);
+  if (t.allDay) return { day, time: "", noTime: true };
+  const fmt = (x: DateTime) => x.toFormat(x.minute ? "h:mm a" : "h a");
+  if (isExamLike(t) && t.endAt) {
+    const e = DateTime.fromISO(t.endAt, { zone: tz });
+    const sameHalf = d.toFormat("a") === e.toFormat("a");
+    return { day, time: `${sameHalf ? d.toFormat(d.minute ? "h:mm" : "h") : fmt(d)}–${fmt(e)}`, noTime: false };
   }
-  return order.filter((b) => m.has(b)).map((bucket) => ({ bucket, items: m.get(bucket)! }));
+  return { day, time: d.toFormat("h:mm a"), noTime: false };
+}
+
+/** A one-line exception note, or null: "Overdue 2d", "Late until Sun 11:59 PM", "Moved from Fri Dec 4". */
+export function exceptionNote(t: TaskDTO, tz: string, now: number): { text: string; tone: "danger" | "warn" | "exam" | "accent" | "plain" } | null {
+  if (t.lifecycle === "cancelled") return { text: "Cancelled", tone: "plain" };
+  if (t.lifecycle === "removed_at_source") return { text: "Removed at the source", tone: "plain" };
+  if (t.pendingConflicts > 0) return { text: "Sources disagree", tone: "warn" };
+  const at = eventTime(t);
+  if (!isComplete(t) && isOverdue(t, now) && at !== null) {
+    if (t.lateDueAt && Date.parse(t.lateDueAt) > now) return { text: `Late until ${DateTime.fromISO(t.lateDueAt, { zone: tz }).toFormat("ccc h:mm a")}`, tone: "danger" };
+    return { text: `Overdue ${relDuration(now - at)}`, tone: "danger" };
+  }
+  if (t.recentChange && t.recentChange.field === "due_at" && t.recentChange.from) {
+    const from = DateTime.fromISO(t.recentChange.from, { zone: tz });
+    return { text: `Moved from ${from.toFormat("ccc LLL d")}`, tone: "warn" };
+  }
+  if (!isComplete(t) && t.lateDueAt && at !== null && at > now) return { text: `Late OK until ${DateTime.fromISO(t.lateDueAt, { zone: tz }).toFormat("ccc LLL d")}`, tone: "plain" };
+  if (t.dateStatus === "week_only") return { text: "Day not announced", tone: "plain" };
+  if (t.dateStatus === "derived") return { text: "Date inferred — check", tone: "plain" };
+  return null;
+}
+
+// ───────────────────────────── grouping ─────────────────────────────
+
+export interface Group<T = TaskDTO> {
+  key: string;
+  label: string;
+  sub?: string;
+  tone?: "danger" | "exam" | "warn";
+  items: T[];
+}
+
+const byTime = (a: TaskDTO, b: TaskDTO) => (eventTime(a) ?? Infinity) - (eventTime(b) ?? Infinity) || a.title.localeCompare(b.title);
+
+/** By calendar day, labelled "Today", "Tomorrow", "Friday · Nov 27", "Mon Dec 7". */
+export function groupByDay(list: TaskDTO[], tz: string, now: number): Group[] {
+  const today = DateTime.fromMillis(now, { zone: tz }).startOf("day");
+  const m = new Map<string, TaskDTO[]>();
+  const nodate: TaskDTO[] = [];
+  for (const t of [...list].sort(byTime)) {
+    const at = eventIso(t);
+    if (!at) {
+      nodate.push(t);
+      continue;
+    }
+    const k = DateTime.fromISO(at, { zone: tz }).toISODate()!;
+    m.set(k, [...(m.get(k) ?? []), t]);
+  }
+  const groups: Group[] = [...m.entries()].map(([k, items]) => {
+    const d = DateTime.fromISO(k, { zone: tz });
+    const days = Math.round(d.diff(today, "days").days);
+    const label = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday" : d.toFormat("cccc");
+    return { key: k, label, sub: d.toFormat(d.year === today.year ? "LLL d" : "LLL d, yyyy"), items };
+  });
+  if (nodate.length) groups.push({ key: "nodate", label: "No date yet", items: nodate });
+  return groups;
+}
+
+export interface TermWeeks {
+  week1Start: DateTime | null;
+  finalsStart: DateTime | null;
+  finalsEnd: DateTime | null;
+  endDate: DateTime | null;
+}
+
+export function termWeeks(term: TermDTO | null | undefined, tz: string): TermWeeks {
+  const d = (s: string | null | undefined) => (s ? DateTime.fromISO(s, { zone: term?.timezone ?? tz }).setZone(tz, { keepLocalTime: true }) : null);
+  return { week1Start: d(term?.week1Start), finalsStart: d(term?.finalsStart), finalsEnd: d(term?.finalsEnd), endDate: d(term?.endDate) };
+}
+
+/** Academic week label for a date: "Week 10", "Finals week", or null outside the term. */
+export function academicWeek(date: DateTime, w: TermWeeks): { label: string; index: number } | null {
+  if (w.finalsStart && w.finalsEnd && date >= w.finalsStart.startOf("day") && date <= w.finalsEnd.endOf("day")) return { label: "Finals week", index: 100 };
+  if (!w.week1Start) return null;
+  const n = Math.floor(date.startOf("day").diff(w.week1Start.startOf("day"), "days").days / 7) + 1;
+  if (n < 0 || n > 11) return null;
+  return { label: `Week ${n}`, index: n };
+}
+
+/**
+ * Upcoming view: by academic week ("Week 10 · Nov 30 – Dec 6"). Without a term calendar, weeks are
+ * plain calendar weeks starting Monday ("Nov 30 – Dec 6").
+ */
+export function groupByWeek(list: TaskDTO[], tz: string, now: number, w: TermWeeks): Group[] {
+  const today = DateTime.fromMillis(now, { zone: tz }).startOf("day");
+  const m = new Map<string, { start: DateTime; items: TaskDTO[]; finals: boolean }>();
+  const nodate: TaskDTO[] = [];
+  for (const t of [...list].sort(byTime)) {
+    const at = eventIso(t);
+    if (!at) {
+      nodate.push(t);
+      continue;
+    }
+    const d = DateTime.fromISO(at, { zone: tz });
+    const inFinals = !!(w.finalsStart && w.finalsEnd && d >= w.finalsStart.startOf("day") && d <= w.finalsEnd.endOf("day"));
+    const start = inFinals ? w.finalsStart!.startOf("day") : w.week1Start ? w.week1Start.startOf("day").plus({ weeks: Math.floor(d.startOf("day").diff(w.week1Start.startOf("day"), "days").days / 7) }) : d.startOf("week");
+    const k = `${inFinals ? "F" : "W"}${start.toISODate()}`;
+    const g = m.get(k) ?? { start, items: [], finals: inFinals };
+    g.items.push(t);
+    m.set(k, g);
+  }
+  const groups: Group[] = [...m.entries()]
+    .sort((a, b) => a[1].start.toMillis() - b[1].start.toMillis())
+    .map(([k, g]) => {
+      const end = g.finals && w.finalsEnd ? w.finalsEnd : g.start.plus({ days: 6 });
+      const range = `${g.start.toFormat("LLL d")} – ${end.toFormat(end.month === g.start.month ? "d" : "LLL d")}`;
+      const aw = g.finals ? { label: "Finals week" } : academicWeek(g.start, w);
+      const isThis = today >= g.start && today <= end.endOf("day");
+      const label = aw ? aw.label : isThis ? "This week" : g.start <= today.plus({ weeks: 1 }).endOf("week") && g.start > today ? "Next week" : range;
+      return { key: k, label: isThis && aw ? `${aw.label} · this week` : label, sub: aw || isThis ? range : undefined, tone: g.finals ? ("exam" as const) : undefined, items: g.items };
+    });
+  if (nodate.length) groups.push({ key: "nodate", label: "No date yet", items: nodate });
+  return groups;
+}
+
+export function groupByCourse(list: TaskDTO[]): Group[] {
+  const m = new Map<string, Group>();
+  for (const t of [...list].sort(byTime)) {
+    const k = t.course?.id ?? "none";
+    const g = m.get(k) ?? { key: k, label: t.course?.code ?? "No course", sub: t.course?.name ?? undefined, items: [] };
+    g.items.push(t);
+    m.set(k, g);
+  }
+  return [...m.values()].sort((a, b) => (a.key === "none" ? 1 : b.key === "none" ? -1 : a.label.localeCompare(b.label)));
+}
+
+export function sortByTime(list: TaskDTO[]): TaskDTO[] {
+  return [...list].sort(byTime);
 }

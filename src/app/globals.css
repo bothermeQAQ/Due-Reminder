@@ -1,43 +1,218 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
-  --shadow-pop: 0 10px 30px -8px rgb(15 23 42 / 0.25);
+/*
+ * Due Reminder design tokens — see docs/DESIGN_SYSTEM.md.
+ * "Paper and ink": warm neutral canvas, near-black ink, one ink-green accent.
+ * Colour is semantic only: red = overdue, amber = due soon, blue = exam, green = done / primary.
+ * Every text token is checked for ≥ 4.5:1 contrast by scripts/check-contrast.ts.
+ */
+
+:root {
+  /* light tokens */
+  --bg: #fbfaf7;
+  --bg-sidebar: #f3f1ec;
+  --surface: #ffffff;
+  --surface-2: #f4f2ed;
+  --line: #e6e2da;
+  --line-strong: #cfc9be;
+  --ink: #1c1b19;
+  --ink-2: #514d47;
+  --ink-3: #6b665f;
+  --accent: #17654d;
+  --accent-hover: #11523e;
+  --accent-soft: #e5f0ea;
+  --accent-text: #15604a;
+  --accent-ink: #ffffff;
+  --danger: #b42318;
+  --danger-soft: #fbece9;
+  --warn: #a14a06;
+  --warn-soft: #fbf0e2;
+  --exam: #32519b;
+  --exam-soft: #eaeff9;
+  --selection: #cfe5d9;
+  --scrim: rgb(28 27 25 / 0.28);
+  --shadow-pop: 0 1px 2px rgb(28 27 25 / 0.06), 0 8px 24px -6px rgb(28 27 25 / 0.18);
+  --shadow-sheet: 0 -1px 0 rgb(28 27 25 / 0.06), 0 -12px 32px -12px rgb(28 27 25 / 0.25);
+  color-scheme: light;
 }
 
+/* Dark is designed, not inverted: dimmer base, lighter floating surfaces, brighter semantic hues. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161513;
+    --bg-sidebar: #1b1a17;
+    --surface: #22211e;
+    --surface-2: #2a2925;
+    --line: #32302c;
+    --line-strong: #4a4740;
+    --ink: #edeae4;
+    --ink-2: #b9b3a9;
+    --ink-3: #9a9489;
+    --accent: #5cc49c;
+    --accent-hover: #74d2ae;
+    --accent-soft: #1b3128;
+    --accent-text: #6fcfa8;
+    --accent-ink: #0d2a1f;
+    --danger: #f2876f;
+    --danger-soft: #3a1f1a;
+    --warn: #f0a54a;
+    --warn-soft: #36281a;
+    --exam: #98b2ec;
+    --exam-soft: #1f2838;
+    --selection: #2c4a3d;
+    --scrim: rgb(0 0 0 / 0.55);
+    --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-sheet: 0 -1px 0 rgb(255 255 255 / 0.06), 0 -12px 32px -12px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  /* dark tokens */
+  --bg: #161513;
+  --bg-sidebar: #1b1a17;
+  --surface: #22211e;
+  --surface-2: #2a2925;
+  --line: #32302c;
+  --line-strong: #4a4740;
+  --ink: #edeae4;
+  --ink-2: #b9b3a9;
+  --ink-3: #9a9489;
+  --accent: #5cc49c;
+  --accent-hover: #74d2ae;
+  --accent-soft: #1b3128;
+  --accent-text: #6fcfa8;
+  --accent-ink: #0d2a1f;
+  --danger: #f2876f;
+  --danger-soft: #3a1f1a;
+  --warn: #f0a54a;
+  --warn-soft: #36281a;
+  --exam: #98b2ec;
+  --exam-soft: #1f2838;
+  --selection: #2c4a3d;
+  --scrim: rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --shadow-sheet: 0 -1px 0 rgb(255 255 255 / 0.06), 0 -12px 32px -12px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
+
+/* The theme script always resolves data-theme to light/dark, so `dark:` follows the user's choice. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Only design-system colours exist as utilities: no slate/indigo can sneak back in. */
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-canvas: var(--bg);
+  --color-sidebar: var(--bg-sidebar);
+  --color-surface: var(--surface);
+  --color-subtle: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-exam: var(--exam);
+  --color-exam-soft: var(--exam-soft);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: var(--font-source-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale (px): 12 meta · 13 secondary · 14 body · 15 body-mobile · 18 section · 26 page title */
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 22px;
+  --text-section: 17px;
+  --text-section--line-height: 24px;
+  --text-title: 26px;
+  --text-title--line-height: 32px;
+  --text-display: 40px;
+  --text-display--line-height: 46px;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  --shadow-pop: var(--shadow-pop);
+  --shadow-sheet: var(--shadow-sheet);
+
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+}
+
+html {
+  background: var(--bg);
+}
 html,
 body {
-  height: 100%;
+  min-height: 100%;
 }
 body {
-  background: #f6f7fb;
-  color: #0f172a;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
 }
 ::selection {
-  background: #c7d2fe;
+  background: var(--selection);
 }
-@keyframes dr-fade-in {
+
+/* Times, dates and counts line up. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One focus style everywhere: a 2px accent ring with a canvas gap. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.focus-inset:focus-visible {
+  outline-offset: -2px;
+}
+
+@keyframes dr-fade {
   from {
     opacity: 0;
-    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes dr-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-@keyframes dr-slide-in {
+@keyframes dr-sheet-up {
   from {
-    transform: translateX(24px);
+    transform: translateY(24px);
     opacity: 0;
   }
   to {
@@ -45,24 +220,70 @@ body {
     opacity: 1;
   }
 }
-.dr-fade-in {
-  animation: dr-fade-in 0.18s ease-out both;
+@keyframes dr-panel-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
-.dr-slide-in {
-  animation: dr-slide-in 0.2s ease-out both;
+@keyframes dr-check {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.anim-fade {
+  animation: dr-fade 0.14s ease-out both;
+}
+.anim-pop {
+  animation: dr-pop 0.14s ease-out both;
+}
+.anim-sheet {
+  animation: dr-sheet-up 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.anim-panel {
+  animation: dr-panel-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.anim-check {
+  animation: dr-check 0.22s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .dr-fade-in,
-  .dr-slide-in {
+  .anim-fade,
+  .anim-pop,
+  .anim-sheet,
+  .anim-panel,
+  .anim-check {
     animation: none;
   }
 }
-/* Thin, unobtrusive scrollbars inside panels */
-.dr-scroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+
+/* Quiet scrollbars inside panels. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
-.dr-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 8px;
+
+/* Mobile safe areas (bottom tab bar, sheets). */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+
+/* Inspector open on a wide screen: the list moves aside instead of being covered. */
+@media (min-width: 80rem) {
+  html[data-inspector="open"] #main {
+    padding-right: 470px;
+  }
+  /* …and a page's margin column moves under the list rather than squeezing it. */
+  html[data-inspector="open"] .margin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

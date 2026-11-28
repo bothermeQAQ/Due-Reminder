@@ -1,159 +1,122 @@
 "use client";
-import { ListChecks, Plus, Search } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { Search } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useApi } from "@/lib/api";
 import { TYPE_LABELS } from "@/lib/format";
-import { BUCKET_LABEL, groupByBucket, isDone } from "@/lib/tasks";
-import type { CourseDTO, TaskDTO } from "@/lib/types";
-import { Button, Card, Chip, EmptyState, Input, ListSkeleton, Modal, Select, Tabs } from "@/components/ui";
-import { PageHeader } from "@/components/shell/PageHeader";
-import { useTz } from "@/components/shell/useTz";
-import { TaskForm } from "@/components/tasks/TaskForm";
-import { TaskRow } from "@/components/tasks/TaskRow";
+import { DateTime } from "luxon";
+import { groupByCourse, sortByTime, termWeeks, groupByWeek } from "@/lib/tasks";
+import { useNow } from "@/lib/use-now";
+import type { TaskDTO, TaskType } from "@/lib/types";
+import { Empty, PageTitle, Segmented, Select, Skeleton } from "@/components/ui";
+import { useAppData } from "@/components/app/AppData";
+import { QuickAdd } from "@/components/app/QuickAdd";
+import { TaskList, type ListGroup } from "@/components/tasks/TaskList";
 
-type Status = "open" | "overdue" | "needs_date" | "done" | "all";
+const STATUSES = [
+  { value: "open", label: "Open" },
+  { value: "overdue", label: "Overdue" },
+  { value: "done", label: "Done" },
+  { value: "needs_date", label: "No date" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "all", label: "Everything" },
+] as const;
+type Status = (typeof STATUSES)[number]["value"];
 
-export default function TasksPage() {
-  const tz = useTz();
-  const [q, setQ] = useState("");
-  const [course, setCourse] = useState("");
-  const [type, setType] = useState("");
+function TasksInner() {
   const sp = useSearchParams();
-  const initial = sp.get("status");
-  const [status, setStatus] = useState<Status>((["open", "overdue", "needs_date", "done", "all"].includes(initial ?? "") ? initial : "open") as Status);
-  const [sort, setSort] = useState<"group" | "due_asc" | "due_desc" | "updated">("group");
-  const [adding, setAdding] = useState(false);
-  const [now] = useState(() => Date.now());
-  // One request for everything; filtering is instant on the client.
-  const { data: all, error } = useApi<TaskDTO[]>("/api/tasks?status=all");
-  const { data: courses } = useApi<CourseDTO[]>("/api/courses");
+  const router = useRouter();
+  const { tz, term, courses } = useAppData();
+  const now = useNow();
+  const status = (STATUSES.find((s) => s.value === sp.get("status"))?.value ?? "open") as Status;
+  const [course, setCourse] = useState("all");
+  const [type, setType] = useState<"all" | TaskType>("all");
+  const [q, setQ] = useState("");
+  const [group, setGroup] = useState<"week" | "course" | "none">("week");
+  const { data, error } = useApi<TaskDTO[]>(`/api/tasks?status=${status}&sort=${status === "done" ? "due_desc" : "due_asc"}`);
 
-  const base = useMemo(() => {
-    let l = all ?? [];
-    if (q.trim()) {
-      const s = q.trim().toLowerCase();
-      l = l.filter((t) => t.title.toLowerCase().includes(s) || t.course?.code.toLowerCase().includes(s) || t.course?.name?.toLowerCase().includes(s));
+  const filtered = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return (data ?? []).filter(
+      (t) =>
+        (course === "all" || (t.course?.id ?? "none") === course) &&
+        (type === "all" || t.type === type) &&
+        (!query || t.title.toLowerCase().includes(query) || t.course?.code.toLowerCase().includes(query) || t.course?.name?.toLowerCase().includes(query)),
+    );
+  }, [data, course, type, q]);
+
+  const groups = useMemo<ListGroup[]>(() => {
+    if (group === "course") return groupByCourse(filtered);
+    if (group === "none") return [{ key: "all", label: status === "done" ? "Completed" : "Tasks", items: status === "done" ? filtered : sortByTime(filtered) }];
+    if (status === "done") {
+      // Completion history: grouped by the day it was completed (or reported submitted).
+      const byDay = new Map<string, TaskDTO[]>();
+      for (const t of [...filtered].sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt))) {
+        const k = DateTime.fromISO(t.completedAt ?? t.updatedAt, { zone: tz }).toISODate()!;
+        byDay.set(k, [...(byDay.get(k) ?? []), t]);
+      }
+      const today = DateTime.fromMillis(now, { zone: tz }).toISODate();
+      return [...byDay.entries()].map(([k, items]) => {
+        const d = DateTime.fromISO(k, { zone: tz });
+        return { key: k, label: k === today ? "Completed today" : `Completed ${d.toFormat("ccc LLL d")}`, items };
+      });
     }
-    if (course) l = l.filter((t) => t.course?.id === course);
-    if (type) l = l.filter((t) => t.type === type);
-    return l;
-  }, [all, q, course, type]);
+    return groupByWeek(filtered, tz, now, termWeeks(term, tz));
+  }, [filtered, group, status, tz, now, term]);
 
-  const counts = useMemo(() => {
-    const open = base.filter((t) => t.lifecycle === "active" && !isDone(t));
-    return {
-      open: open.length,
-      overdue: open.filter((t) => t.dueAt && new Date(t.dueAt).getTime() < now).length,
-      needs_date: open.filter((t) => !t.dueAt).length,
-      done: base.filter((t) => isDone(t)).length,
-      all: base.length,
-    };
-  }, [base, now]);
-
-  const list = useMemo(() => {
-    let l = base;
-    if (status === "open") l = l.filter((t) => t.lifecycle === "active" && !isDone(t));
-    else if (status === "overdue") l = l.filter((t) => t.lifecycle === "active" && !isDone(t) && t.dueAt && new Date(t.dueAt).getTime() < now);
-    else if (status === "needs_date") l = l.filter((t) => t.lifecycle === "active" && !isDone(t) && !t.dueAt);
-    else if (status === "done") l = l.filter((t) => isDone(t));
-    const key = (t: TaskDTO) => t.dueAt ?? t.startAt ?? t.endAt ?? "9999";
-    if (sort === "due_desc") return [...l].sort((a, b) => key(b).localeCompare(key(a)));
-    if (sort === "updated") return [...l].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    return [...l].sort((a, b) => key(a).localeCompare(key(b)));
-  }, [base, status, sort, now]);
-
-  const groups = useMemo(() => (sort === "group" ? groupByBucket(list, tz, now) : [{ bucket: "all" as const, items: list }]), [list, sort, tz, now]);
+  const setStatus = (s: Status) => {
+    const p = new URLSearchParams(sp);
+    p.set("status", s);
+    p.delete("task");
+    router.replace(`/tasks?${p}`, { scroll: false });
+  };
 
   return (
-    <>
-      <PageHeader
-        title="All tasks"
-        description="Everything Due Reminder knows about, merged across sources. Click a task for its evidence and history."
-        actions={
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            <Plus className="h-4 w-4" /> New task
-          </Button>
-        }
-      />
-      <div className="mb-4 space-y-3">
-        <Tabs<Status>
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "open", label: "To do", count: counts.open },
-            { value: "overdue", label: "Overdue", count: counts.overdue },
-            { value: "needs_date", label: "Needs date", count: counts.needs_date },
-            { value: "done", label: "Done", count: counts.done },
-            { value: "all", label: "All", count: counts.all },
-          ]}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input placeholder="Search tasks or courses…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" className="w-full pl-9" />
-          </div>
-          <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type" className="w-auto">
-            <option value="">All types</option>
-            {Object.entries(TYPE_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
-          <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort" className="w-auto">
-            <option value="group">Group by date</option>
-            <option value="due_asc">Due date ↑</option>
-            <option value="due_desc">Due date ↓</option>
-            <option value="updated">Recently updated</option>
-          </Select>
+    <div className="mx-auto max-w-[860px]">
+      <PageTitle title="All tasks" sub={data ? `${filtered.length} ${filtered.length === 1 ? "task" : "tasks"}${filtered.length !== data.length ? ` of ${data.length}` : ""}` : " "} />
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="-mx-1 w-full overflow-x-auto px-1 sm:w-auto">
+          <Segmented label="Status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s.value, label: s.label }))} />
         </div>
-        {(courses ?? []).length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            <Chip active={!course} onClick={() => setCourse("")}>
-              All courses
-            </Chip>
-            {(courses ?? []).map((c) => (
-              <Chip key={c.id} active={course === c.id} onClick={() => setCourse(course === c.id ? "" : c.id)} color={c.color}>
-                {c.code}
-              </Chip>
-            ))}
-          </div>
-        )}
+        <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control border border-line-strong bg-surface px-2.5 focus-within:border-accent sm:max-w-[240px] pointer-coarse:h-10">
+          <Search className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter tasks" className="min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-3 focus:outline-none" />
+        </label>
+        <Select aria-label="Course" className="w-auto" value={course} onChange={(e) => setCourse(e.target.value)}>
+          <option value="all">All courses</option>
+          {courses.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.code}
+              {c.archived ? " (archived)" : ""}
+            </option>
+          ))}
+          <option value="none">No course</option>
+        </Select>
+        <Select aria-label="Type" className="w-auto" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+          <option value="all">All types</option>
+          {Object.entries(TYPE_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Group by" className="w-auto" value={group} onChange={(e) => setGroup(e.target.value as typeof group)}>
+          <option value="week">Group by {status === "done" ? "day" : "week"}</option>
+          <option value="course">Group by course</option>
+          <option value="none">No grouping</option>
+        </Select>
       </div>
-      <Card padded={false}>
-        <div className="px-4 py-3 sm:px-5">
-          {error && <p className="text-sm text-red-600">{(error as Error).message}</p>}
-          {!all && !error && <ListSkeleton rows={6} />}
-          {all && list.length === 0 && (
-            <EmptyState
-              icon={ListChecks}
-              title={all.length === 0 ? "No tasks yet" : "Nothing matches"}
-              description={all.length === 0 ? "Connect Canvas, import a syllabus or add a task yourself." : "Try another filter or search."}
-              action={all.length === 0 ? <Button onClick={() => setAdding(true)}>Add a task</Button> : undefined}
-            />
-          )}
-          {all &&
-            list.length > 0 &&
-            groups.map((g) => (
-              <div key={g.bucket} className="mb-3 last:mb-0">
-                {g.bucket !== "all" && (
-                  <p className={`mb-0.5 mt-1 text-[12px] font-semibold ${g.bucket === "overdue" ? "text-red-600" : "text-slate-500"}`}>
-                    {BUCKET_LABEL[g.bucket]} <span className="font-normal text-slate-400">· {g.items.length}</span>
-                  </p>
-                )}
-                <ul>
-                  {g.items.map((t) => (
-                    <TaskRow key={t.id} t={t} tz={tz} showSources />
-                  ))}
-                </ul>
-              </div>
-            ))}
-        </div>
-      </Card>
-      <Modal open={adding} onClose={() => setAdding(false)} title="New task">
-        <TaskForm tz={tz} onDone={() => setAdding(false)} />
-      </Modal>
-    </>
+      {status === "open" && <QuickAdd className="mb-6" defaultCourseId={course !== "all" && course !== "none" ? course : undefined} />}
+      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {!data && !error && <Skeleton rows={8} />}
+      {data && <TaskList now={now} groups={groups} showCourse={group !== "course"} empty={<Empty>{q || course !== "all" || type !== "all" ? "No tasks match these filters." : status === "done" ? "Nothing completed yet." : "No tasks here."}</Empty>} />}
+      {data && data.length > 0 && <p className="mt-8 text-meta text-ink-3">Tip: ⌘/Ctrl-click or Shift-click to select several, then X to complete or ⌫ to delete. Everything can be undone.</p>}
+    </div>
+  );
+}
+
+export default function TasksPage() {
+  return (
+    <TasksInner />
   );
 }
