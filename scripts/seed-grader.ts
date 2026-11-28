@@ -17,7 +17,13 @@ if (!email || !password || password.length < 10) {
   process.exit(1);
 }
 const db = getDb();
-await db.delete(users).where(sql`lower(${users.email}) = ${email.toLowerCase()}`);
-const u = await createDemoUser(db, { email, password, persistent: true });
-console.log(`✔ grader demo account ready: ${u.email} (demo data generated relative to ${new Date().toISOString()})`);
-await closeDb();
+try {
+  await db.transaction(async (tx) => {
+    // A collision with an ordinary account must leave that account and all its tasks intact.
+    await tx.delete(users).where(sql`lower(${users.email}) = ${email.toLowerCase()} and ${users.isDemo} and ${users.demoExpiresAt} is null`);
+    await createDemoUser(tx, { email, password, persistent: true });
+  });
+  console.log("✔ persistent reviewer demo ready");
+} finally {
+  await closeDb();
+}

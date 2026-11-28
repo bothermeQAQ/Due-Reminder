@@ -180,7 +180,14 @@ export function extractFromDocuments(docs: WebDocument[], opts: WebExtractOption
     }
     warnings.push(...r.warnings);
   }
-  const pruned = pruneRedundantSeries(candidates);
+  // A syllabus window and an assignment README can describe the same final project.
+  // Prefer the exact deadline only when one matching deadline falls inside that window.
+  const pruned = pruneRedundantSeries(candidates).filter((c) => {
+    if (c.dateStatus !== "week_only" || !c.startAt || !c.endAt || opts.sourceType !== "github") return true;
+    const exact = candidates.filter((other) => other.title.toLowerCase() === c.title.toLowerCase() &&
+      other.dueAt && other.dueAt >= c.startAt! && other.dueAt <= c.endAt!);
+    return exact.length !== 1;
+  });
   return { candidates: pruned, snapshotIds: pruned.map((c) => c.externalId), warnings, detected: { courseCode, termName } };
 }
 

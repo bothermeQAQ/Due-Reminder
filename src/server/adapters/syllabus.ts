@@ -116,7 +116,9 @@ function linesToBlocks(lines: Line[], page: number, medianFont: number): TextBlo
       para = { text: joined.replace(/^([•●▪◦\-*–]|\d{1,2}[.)])\s+/, ""), y: line.y, fontSize: line.fontSize };
       continue;
     }
-    if (para && para.y - line.y < Math.max(line.fontSize, para.fontSize) * 1.9 && !/[.!?]$/.test(para.text)) {
+    const startsExamListing = /^(?:midterm(?:\s+\d+)?(?:\s+exam)?|final\s+exam)(?:\s+review)?\s*:/i.test(joined);
+    const startsScheduleLine = /^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(joined);
+    if (!startsScheduleLine && !startsExamListing && para && para.y - line.y < Math.max(line.fontSize, para.fontSize) * 1.9 && !/[.!?]$/.test(para.text)) {
       para.text += ` ${joined}`;
       para.y = line.y;
     } else {

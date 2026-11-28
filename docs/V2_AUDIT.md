@@ -43,8 +43,8 @@ Status: **Fixed**, **Partly fixed**, **Open (needs owner action)**, **Open (docu
 
 | # | Finding | Sev | Fix | Status |
 |---|---|---|---|---|
-| D1 | Local "reliability" depends on a terminal process: `npm run local` dies with the terminal or a logout; nothing runs while the Mac sleeps or is off | High | Documented scenario matrix (REMINDERS.md); optional macOS LaunchAgent script to keep the local server running across logins; deployment plan for 24/7 | Partly fixed (cloud deploy deferred by owner) |
-| D2 | Web Push was never tested with a real push service | High | Tested with Chrome + FCM through Playwright (subscription → server send → service worker → notification) | See REMINDERS.md |
+| D1 | Local "reliability" depends on a terminal process: `npm run local` dies with the terminal or a logout; nothing runs while the Mac sleeps or is off | High | Documented scenario matrix (REMINDERS.md); deployment plan for 24/7 | Partly fixed (cloud deploy deferred by owner) |
+| D2 | Web Push was never tested with a real push service | High | V2.1 confirmed Chrome permission and service-worker registration. Live subscription and delivery remain unverified. | See REMINDERS.md |
 | D3 | Retry backoff for failed deliveries is measured from creation time, not the last attempt | Low | Tracks the last attempt time | Fixed |
 | D4 | Changing the sync interval doesn't reschedule existing `next_sync_at` | Low | Reschedules on change | Fixed |
 | D5 | The concurrency test ran on PGlite (one connection), so "concurrent ticks" was not really concurrent | Medium | Added a real-Postgres concurrency test (two pools, parallel ticks) | Fixed |

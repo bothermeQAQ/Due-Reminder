@@ -46,7 +46,8 @@ export function errorResponse(e: unknown): NextResponse {
   if (e instanceof ApiError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
   if (e instanceof ZodError) return NextResponse.json({ error: "Invalid input", issues: e.issues.slice(0, 10).map((i) => ({ path: i.path.join("."), message: i.message })) }, { status: 400 });
   if (e instanceof UnsafeUrlError) return NextResponse.json({ error: e.message, code: "unsafe_url" }, { status: 400 });
-  console.error("[api] unhandled error", e);
+  // Database and provider errors can include query parameters, addresses or message bodies.
+  console.error("[api] unhandled error", e instanceof Error ? e.name : "UnknownError");
   return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
 }
 

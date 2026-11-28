@@ -9,8 +9,9 @@
  * APP_ENCRYPTION_KEY from your .env, so keep a copy of that key somewhere safe as well (not next to
  * the backups if they are synced to a cloud drive).
  */
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, renameSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { loadEnv } from "./env";
 
@@ -40,17 +41,25 @@ if (args[0] === "restore") {
     console.error("Restoring replaces the data in DATABASE_URL. Re-run with --yes to continue.");
     process.exit(1);
   }
-  execFileSync(tool("pg_restore"), ["--clean", "--if-exists", "--no-owner", "--dbname", url, file], { stdio: "inherit" });
+  execFileSync(tool("pg_restore"), ["--single-transaction", "--clean", "--if-exists", "--no-owner", "--dbname", url, file], { stdio: "inherit" });
   console.log("✔ restored", file);
 } else {
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
-  const out = join(dir, `due-reminder-${stamp}.dump`);
-  execFileSync(tool("pg_dump"), ["--format=custom", "--no-owner", "--file", out, url], { stdio: "inherit" });
+  const out = join(dir, `due-reminder-${stamp}-${randomUUID().slice(0, 8)}.dump`);
+  const tmp = out + "." + randomUUID() + ".partial";
+  process.umask(0o077);
+  try {
+    execFileSync(tool("pg_dump"), ["--format=custom", "--no-owner", "--file", tmp, url], { stdio: "inherit" });
+    renameSync(tmp, out);
+  } finally {
+    if (existsSync(tmp)) unlinkSync(tmp);
+  }
   console.log(`✔ backup written: ${out} (${(statSync(out).size / 1024).toFixed(0)} KB)`);
   const keepIdx = args.indexOf("--keep");
   if (keepIdx >= 0) {
-    const keep = Math.max(1, Number(args[keepIdx + 1] ?? 14));
+    const keep = Number(args[keepIdx + 1]);
+    if (!Number.isSafeInteger(keep) || keep < 1) throw new Error("--keep requires a positive integer");
     const files = readdirSync(dir).filter((f) => f.endsWith(".dump")).sort().reverse();
     for (const f of files.slice(keep)) unlinkSync(join(dir, f));
     if (files.length > keep) console.log(`  removed ${files.length - keep} older backup(s)`);

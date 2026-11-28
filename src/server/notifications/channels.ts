@@ -61,8 +61,20 @@ export function pushConfigured(): boolean {
   return !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 }
 
+export function supportedPushEndpoint(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    const supported = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"];
+    return u.protocol === "https:" && !u.username && !u.password && !u.port &&
+      (supported.includes(u.hostname) || u.hostname.endsWith(".notify.windows.com") || u.hostname.endsWith(".push.apple.com"));
+  } catch {
+    return false;
+  }
+}
+
 let vapidSet = false;
 export async function sendPush(sub: { endpoint: string; p256dh: string; auth: string }, payload: { title: string; body: string; url?: string | null; tag?: string }): Promise<"sent" | "gone"> {
+  if (!supportedPushEndpoint(sub.endpoint)) throw new Error("Unsupported browser push service.");
   if (!pushConfigured()) throw new Error("Web Push is not configured (VAPID keys).");
   if (!vapidSet) {
     webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:admin@localhost", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);

@@ -1,4 +1,4 @@
-# Starting point for container deployments — NOT yet built/verified (see docs/SETUP.md §8).
+# Start this image after PostgreSQL is accepting connections. See docs/V2_STATUS.md.
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./

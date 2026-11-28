@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DB } from "../db/client";
 import { notificationDeliveries, notifications, pushSubscriptions, type User } from "../db/schema";
 import { ApiError } from "../errors";
-import { emailConfigured, pushConfigured } from "../notifications/channels";
+import { emailConfigured, pushConfigured, supportedPushEndpoint } from "../notifications/channels";
 import { queueNotification } from "../notifications/queue";
 import { deliverPending } from "../notifications/scheduler";
 import type { NotificationDTO } from "@/lib/types";
@@ -54,7 +54,7 @@ export const pushSubSchema = z.object({
 
 export async function savePushSubscription(db: DB, user: User, sub: z.infer<typeof pushSubSchema>, ua: string | null) {
   if (user.isDemo) throw new ApiError(403, "Demo accounts can't enable push.", "demo_restricted");
-  if (!/^https:\/\//.test(sub.endpoint)) throw new ApiError(400, "Invalid push endpoint.");
+  if (!supportedPushEndpoint(sub.endpoint)) throw new ApiError(400, "Invalid push endpoint.");
   await db
     .insert(pushSubscriptions)
     .values({ userId: user.id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: ua?.slice(0, 200) ?? null })

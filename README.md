@@ -1,10 +1,10 @@
 # Due Reminder
 
-Due Reminder collects a university student's deadlines from Canvas, Gradescope, Gmail, syllabus PDFs and course websites, merges duplicates across platforms, notices when an instructor moves or cancels a deadline, and sends reminders (in-app, email, browser push) before things are due, even with the browser closed. It is built for UCSD students but works with any Canvas school.
+Due Reminder brings academic deadlines into one list with the source evidence and a review step for imports.
 
-> **Status: V1 (development).** This is the first working version for the UCSD DSC 190 (Fall 2026) final project. It is not the final submission. What actually works and what has been verified is documented in [docs/V1_STATUS.md](docs/V1_STATUS.md).
+**V2.1 local beta.** Try the fictional demo from the landing page. See [verification and professor preview](docs/V2_STATUS.md), [public-course coverage](docs/COVERAGE.md), [real account setup](docs/REAL_ACCOUNT_SETUP.md) and [reminder delivery](docs/REMINDERS.md).
 
-![Due Reminder dashboard (demo data)](docs/screenshots/dashboard.png)
+![Today in a fictional demo account](public/screenshots/landing/today-light.png)
 
 ## What it does
 
@@ -62,11 +62,9 @@ See [docs/TESTING.md](docs/TESTING.md) for what each suite covers, including the
 
 ## Screenshots
 
-| | |
+| Task inspector | Mobile calendar |
 |---|---|
-| ![Tasks](docs/screenshots/tasks.png) | ![Task sources](docs/screenshots/task-sources.png) |
-| ![Import review](docs/screenshots/review.png) | ![Calendar](docs/screenshots/calendar.png) |
-| ![Integrations](docs/screenshots/integrations.png) | ![Mobile](docs/screenshots/mobile-dashboard.png) |
+| ![Inspector](public/screenshots/landing/inspector-light.png) | ![Calendar](public/screenshots/landing/mobile-calendar-dark.png) |
 
 Regenerate with `PLAYWRIGHT_CHROMIUM_PATH=… npx tsx scripts/screenshots.ts` while the app is running.
 

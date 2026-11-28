@@ -97,6 +97,7 @@ export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promi
   const maxBytes = opts.maxBytes ?? 2 * 1024 * 1024;
   const maxRedirects = opts.maxRedirects ?? 5;
   let current = raw;
+  let requestHeaders = opts.headers;
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const { url, address, family } = await assertSafeUrl(current, { allowPrivateForTests: opts.allowPrivateForTests });
     const agent = new Agent({
@@ -116,7 +117,7 @@ export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promi
         headers: {
           "user-agent": "DueReminder/0.1 (+academic deadline tracker)",
           accept: "text/html,text/plain,text/markdown,text/calendar,application/json;q=0.9,*/*;q=0.5",
-          ...(opts.headers ?? {}),
+          ...(requestHeaders ?? {}),
         },
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -126,7 +127,10 @@ export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promi
         await res.body.dump();
         const loc = headers["location"];
         if (!loc) throw new FetchError("Redirect without location.", res.statusCode);
-        current = new URL(loc, url).toString();
+        const destination = new URL(loc, url);
+        if (destination.origin !== url.origin) requestHeaders = undefined;
+        if (opts.body && destination.origin !== url.origin) throw new UnsafeUrlError("Cross-origin redirect with a request body.");
+        current = destination.toString();
         continue;
       }
       const chunks: Buffer[] = [];

@@ -53,6 +53,7 @@ export function normalizeDateText(text: string): string {
   return text
     .replace(/[–—−]/g, " - ") // en/em dash, minus → hyphen range
     .replace(/ /g, " ")
+    .replace(/\b(\d{1,2}:\d{2})([ap])\b/gi, "$1$2m")
     .replace(/(\d)(st|nd|rd|th)\b/gi, "$1")
     .replace(/\b(\d{1,2})\.(\d{2})\s*(am|pm)\b/gi, "$1:$2 $3") // 11.59pm
     .replace(/\b(1[3-9]|2[0-3]):([0-5]\d)\s*(?:am|pm)\b/gi, "$1:$2") // "23:59 PM" (24-hour time with a stray PM)
