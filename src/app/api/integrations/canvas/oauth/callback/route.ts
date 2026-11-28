@@ -10,12 +10,12 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.redirect(new URL("/login", base));
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
-  if (!code || !state) return NextResponse.redirect(new URL(`/integrations?error=${encodeURIComponent(req.nextUrl.searchParams.get("error") ?? "canvas_denied")}`, base));
+  if (!code || !state) return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent(req.nextUrl.searchParams.get("error") ?? "canvas_denied")}`, base));
   try {
     const id = await finishCanvasOAuth(db, user, code, state);
     await runSync(db, id, user.id, "connect");
-    return NextResponse.redirect(new URL("/integrations?connected=canvas", base));
+    return NextResponse.redirect(new URL("/sources?connected=canvas", base));
   } catch (e) {
-    return NextResponse.redirect(new URL(`/integrations?error=${encodeURIComponent((e as Error).message.slice(0, 200))}`, base));
+    return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent((e as Error).message.slice(0, 200))}`, base));
   }
 }

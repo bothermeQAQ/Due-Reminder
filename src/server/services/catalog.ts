@@ -95,7 +95,8 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
         { id: "email_paste", name: "Paste email text", description: "Include the Date: line so relative dates (\"next Friday\") resolve correctly.", available: true, verification: "Implemented · Unit tested" },
       ],
       connections: gmail,
-      notes: [`AI processing of Gmail content: ${ai.enabled ? "available only if you opt in under Settings → Privacy" : "not configured on this server (local parsing only)"}.`],
+      // Audit B3: Gmail sync never calls an AI provider, so no AI switch is offered for it.
+      notes: ["Email content is parsed on this server with deterministic rules. It is never sent to an AI service."],
     },
     {
       kind: "syllabus",
