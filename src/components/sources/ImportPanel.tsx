@@ -23,7 +23,7 @@ const KIND_HELP: Record<ImportKind, string> = {
 };
 
 /** Upload or paste → extracted items → Review. Nothing becomes a task before the user confirms. */
-export function ImportPanel({ defaultKind = "auto", compact, onImported }: { defaultKind?: ImportKind; compact?: boolean; onImported?: (batchIds: string[]) => void }) {
+export function ImportPanel({ defaultKind = "auto", compact, onImported, onBusy }: { defaultKind?: ImportKind; compact?: boolean; onBusy?: (busy: boolean) => void; onImported?: (batchIds: string[]) => void }) {
   const router = useRouter();
   const toast = useToast();
   const [mode, setMode] = useState<"file" | "text">("file");
@@ -34,7 +34,11 @@ export function ImportPanel({ defaultKind = "auto", compact, onImported }: { def
   const [refDate, setRefDate] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [drag, setDrag] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setLocalBusy] = useState(false);
+  const setBusy = (value: boolean) => {
+    setLocalBusy(value);
+    onBusy?.(value);
+  };
   const [err, setErr] = useState<unknown>(null);
   const input = useRef<HTMLInputElement>(null);
 

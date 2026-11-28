@@ -12,7 +12,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, users, type Course, type Task, type TaskSource } from "../db/schema";
-import { bestMatch, decideDueChange, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
+import { bestMatch, distinctCanvasAssignments, decideDueChange, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
 import { extractNumber, normalizeTitle, stripCourseSuffix } from "../core/normalize";
 import { candidateSchema, SOURCE_LABELS, type Candidate, type SourceType } from "../core/types";
 import { queueNotification } from "../notifications/queue";
@@ -221,6 +221,16 @@ async function ingestOne(
 
   if (existingSource) {
     task = state.tasks.find((t) => t.id === existingSource.taskId);
+    // Older versions could attach several feed assignments to the same task by title/time.
+    // Retain the original task and its edits. Rehome only a feed source with a conflicting Canvas ID.
+    if (task && !task.deletedAt && existingSource.sourceType === "canvas_ics") {
+      const siblings = state.sourcesByTask.get(task.id) ?? [];
+      const owner = siblings.find(s => s.id === task!.dueSourceId);
+      if (owner?.sourceType === "canvas_ics" && owner.integrationId === existingSource.integrationId &&
+          distinctCanvasAssignments(existingSource.crossKeys, owner.crossKeys)) {
+        return createTask(tx, userId, c, cleanTitle, courseId, state, opts, now, existingSource);
+      }
+    }
   } else if (forced && forced !== "new") {
     task = state.tasks.find((t) => t.id === forced);
     matchNote = "merged by you";
@@ -321,7 +331,7 @@ async function touchSource(tx: DB, source: TaskSource, c: Candidate, now: Date) 
   Object.assign(source, patch);
 }
 
-async function createTask(tx: DB, userId: string, c: Candidate, title: string, courseId: string | null, state: State, opts: IngestOptions, now: Date): Promise<IngestItemResult> {
+async function createTask(tx: DB, userId: string, c: Candidate, title: string, courseId: string | null, state: State, opts: IngestOptions, now: Date, misplaced?: TaskSource): Promise<IngestItemResult> {
   const needsReview = c.confidence < 0.6 || c.dateStatus === "tbd" || c.dateStatus === "week_only";
   const [row] = await tx
     .insert(tasks)
@@ -354,7 +364,16 @@ async function createTask(tx: DB, userId: string, c: Candidate, title: string, c
     })
     .returning();
   state.tasks.push(row);
-  const source = await insertSource(tx, userId, row.id, c, opts, now, state);
+  let source = misplaced;
+  if (source) {
+    const oldTaskId = source.taskId;
+    await tx.update(taskSources).set({ taskId: row.id }).where(eq(taskSources.id, source.id));
+    state.sourcesByTask.set(oldTaskId, (state.sourcesByTask.get(oldTaskId) ?? []).filter(s => s.id !== misplaced!.id));
+    source.taskId = row.id;
+    state.sourcesByTask.set(row.id, [source]);
+  } else {
+    source = await insertSource(tx, userId, row.id, c, opts, now, state);
+  }
   await touchSource(tx, source, c, now);
   await tx.update(tasks).set({ dueSourceId: source.id }).where(eq(tasks.id, row.id));
   row.dueSourceId = source.id;

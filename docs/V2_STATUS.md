@@ -21,7 +21,7 @@ Local baseline e951cb2, tested on November 27, 2026. This preview uses an isolat
 | Authoring checks | TypeScript and production build passed. ESLint had zero errors and ten warnings on navigation and the calendar download link. |
 | Docker | Built the image locally. Starting before PostgreSQL became ready failed. Starting against the ready database applied migrations, served the landing page and created a demo via HTTP. Configure database readiness and a service restart policy on deployment. |
 | Database | Fresh migrations succeeded. pg_dump and a transactional restore into an independent database reproduced 23 users, 156 tasks and zero integrations in the snapshot. Production data and encrypted vendor credentials were outside this restore test. |
-| Secrets | Local env, private QA files and PostgreSQL files are excluded from Git. Public screenshots contain fictional courses. External-provider inbox, push and school-account verification are outstanding. |
+| Secrets | Local env, private QA files and PostgreSQL files are excluded from Git. Public screenshots contain fictional courses. External-provider inbox and push delivery remain outstanding. See the November 28 personal Canvas Feed comparison in the coverage report. |
 
 [Public course results](COVERAGE.md) · [Student setup](REAL_ACCOUNT_SETUP.md) · [Reminder conditions](REMINDERS.md).
 

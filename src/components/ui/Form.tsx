@@ -60,7 +60,7 @@ export function Switch({ checked, onChange, label, description, disabled, id }: 
         {description && <span className="mt-0.5 block text-small text-ink-3">{description}</span>}
       </label>
       <span className="relative mt-0.5 inline-flex h-5 w-9 shrink-0">
-        <input id={sid} type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+        <input id={sid} type="checkbox" role="switch" className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-default" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-full border border-line-strong bg-subtle transition-colors peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"

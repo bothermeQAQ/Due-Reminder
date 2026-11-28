@@ -30,6 +30,12 @@ describe("matching", () => {
   it("never matches across courses", () => {
     expect(scoreMatch({ title: "Homework 1", type: "homework" }, "c1", T("Homework 1", { courseId: "c2" }))).toBeNull();
   });
+  it("keeps distinct Canvas assignments separate even with identical titles and deadlines", () => {
+    const dueAt = "2026-12-05T07:59:00Z";
+    const match = scoreMatch({ title: "Lab 1", type: "lab", dueAt, crossKeys: ["canvas:x:assignment:12"] }, "c1",
+      T("Lab 1", { dueAt: new Date(dueAt), crossKeys: ["canvas:x:assignment:11"] }));
+    expect(match).toBeNull();
+  });
   it("cross-source ids are decisive", () => {
     expect(scoreMatch({ title: "Something else", type: "assignment", crossKeys: ["canvas:x:assignment:1"] }, "c1", T("HW", { crossKeys: ["canvas:x:assignment:1"] }))?.score).toBe(1);
   });

@@ -9,6 +9,7 @@ import { useNow } from "@/lib/use-now";
 import type { IntegrationCatalogDTO, IntegrationDTO, TaskDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, LinkButton, Note, PageTitle, Skeleton, StatusLine, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
+import { WebAdd } from "@/components/sources/WebAdd";
 import { Connection } from "@/components/sources/Connection";
 
 function Section({ id, title, state, children }: { id: string; title: string; state: React.ReactNode; children: React.ReactNode }) {
@@ -170,55 +171,6 @@ function CanvasToken() {
         <Field label="Access token">{(id) => <Input id={id} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />}</Field>
         <Button type="submit" loading={busy} disabled={token.length < 10}>
           Connect
-        </Button>
-      </div>
-      <ErrorText error={err} />
-    </form>
-  );
-}
-
-function WebAdd() {
-  const toast = useToast();
-  const [url, setUrl] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setErr(null);
-        try {
-          const r = await api<{ batchId: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null } });
-          setUrl("");
-          await refreshAll();
-          toast(r.batchId ? "Page read — review what was found" : "Added. No deadlines found on it yet.");
-          if (r.batchId) window.location.assign(`/review/${r.batchId}`);
-        } catch (e2) {
-          setErr(e2);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-2 text-small">
-        <span>Fall 2026 course sites</span>
-        {[
-          ["DSC 180A", "https://dsc-capstone.org/2026-27/"],
-          ["DSC 190", "https://github.com/dsc-courses/dsc190-tools-2026-fa"],
-        ].map(([course, address]) => (
-          <Button key={course} type="button" variant="ghost" size="sm" onClick={() => { setUrl(address); setCode(course); }}>
-            {course}
-          </Button>
-        ))}
-      </div>
-      <div className="grid gap-2 sm:grid-cols-[1fr_140px_auto] sm:items-end">
-        <Field label="Public page or GitHub repository">{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/dsc-courses/dsc190-tools-2026-fa" spellCheck={false} />}</Field>
-        <Field label="Course (optional)">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} placeholder="DSC 190" />}</Field>
-        <Button type="submit" variant="primary" loading={busy} disabled={url.trim().length < 8}>
-          Add
         </Button>
       </div>
       <ErrorText error={err} />

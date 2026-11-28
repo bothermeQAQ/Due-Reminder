@@ -2,21 +2,22 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { SWRConfig } from "swr";
-import { api, refreshAll, useApi } from "@/lib/api";
+import { api, useApi } from "@/lib/api";
 import { COURSE_COLORS } from "@/lib/course-colors";
 import { useClientValue } from "@/lib/use-client";
 import type { AppUserDTO, CourseDTO, IntegrationCatalogDTO, SettingsDTO, TermDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, Logo, Select, Switch, ToastProvider, cn, useToast } from "@/components/ui";
+import { WebAdd } from "@/components/sources/WebAdd";
 import { ImportPanel } from "@/components/sources/ImportPanel";
 
-const STEPS = ["School and term", "Canvas", "Your courses", "Email", "Syllabi", "Reminders"] as const;
+const STEPS = ["School and term", "Canvas", "Your courses", "Email", "Course materials", "Reminders"] as const;
 
-function Shell({ step, children, onSkipAll }: { step: number; children: ReactNode; onSkipAll: () => void }) {
+function Shell({ step, children, onSkipAll, onStep, busy }: { step: number; children: ReactNode; onSkipAll: () => void; onStep: (step: number) => void; busy: boolean }) {
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="mx-auto flex max-w-[720px] items-center justify-between px-5 pt-6">
         <Logo />
-        <button type="button" onClick={onSkipAll} className="text-small text-ink-3 hover:text-ink">
+        <button type="button" disabled={busy} onClick={onSkipAll} className="text-small text-ink-3 hover:text-ink">
           Skip setup
         </button>
       </header>
@@ -24,7 +25,7 @@ function Shell({ step, children, onSkipAll }: { step: number; children: ReactNod
         <ol className="mb-8 flex flex-wrap gap-x-4 gap-y-1 text-meta" aria-label="Setup steps">
           {STEPS.map((s, i) => (
             <li key={s} aria-current={i === step ? "step" : undefined} className={cn(i === step ? "font-medium text-ink" : i < step ? "text-accent-text" : "text-ink-3")}>
-              <span className="tnum">{i + 1}.</span> {s}
+              <button type="button" disabled={busy || i >= step} onClick={() => onStep(i)} className="enabled:cursor-pointer enabled:hover:underline"><span className="tnum">{i + 1}.</span> {s}</button>
             </li>
           ))}
         </ol>
@@ -47,7 +48,7 @@ function Nav({ onBack, onNext, nextLabel = "Continue", skip, busy, disabled }: {
   return (
     <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-5">
       {onBack && (
-        <Button variant="ghost" onClick={onBack}>
+        <Button variant="ghost" disabled={busy} onClick={onBack}>
           Back
         </Button>
       )}
@@ -84,12 +85,29 @@ function Flow({ initial }: { initial: SettingsDTO }) {
   const zones = useMemo(() => (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [initial.user.timezone], [initial.user.timezone]);
 
   const finish = async () => {
-    await api("/api/settings", { method: "PATCH", json: { onboarded: true } });
-    await refreshAll();
-    // Anything imported during setup is reviewed first.
-    router.replace(imported.length === 1 ? `/review/${imported[0]}` : imported.length ? "/review" : "/today");
+    setBusy(true);
+    setErr(null);
+    try {
+      await api("/api/settings", { method: "PATCH", json: { onboarded: true } });
+      // Anything imported during setup is reviewed first.
+      router.replace(imported.length === 1 ? `/review/${imported[0]}` : imported.length ? "/review" : "/today");
+    } catch (e) {
+      setErr(e);
+      setBusy(false);
+    }
   };
   const patch = (json: Record<string, unknown>) => api("/api/settings", { method: "PATCH", json }).then(() => mutate());
+  const saveReminder = async (settings: Record<string, unknown>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await patch(settings);
+    } catch (error) {
+      setErr(error);
+    } finally {
+      setBusy(false);
+    }
+  };
   const canvasConnected = catalog?.find((c) => c.kind === "canvas")?.connections.some((c) => c.kind === "canvas_ics") ?? false;
   const gmail = catalog?.find((c) => c.kind === "gmail");
   const gmailAvailable = !!gmail?.methods.find((m) => m.id === "gmail_oauth")?.available;
@@ -101,7 +119,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
   if (!s) return null;
   return (
-    <Shell step={step} onSkipAll={finish}>
+    <Shell step={step} onSkipAll={finish} busy={busy} onStep={(i) => { setErr(null); setStep(i); }}>
       {step === 0 && (
         <>
           <StepTitle title="Where do you study?" sub="This lets “Week 5” and “finals week” in a syllabus turn into real dates, and keeps deadlines in your course’s time zone." />
@@ -283,17 +301,21 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 4 && (
         <>
-          <StepTitle title="Syllabi" sub="Add a syllabus to catch exams and projects that aren’t in Canvas yet. You’ll see every item it found before anything is added." />
-          <ImportPanel
+          <StepTitle title="Course materials" sub="Add a public course website, a GitHub repository, or a syllabus. Review the deadlines after setup." />
+          <h2 className="mb-2 font-medium">Course website or GitHub</h2>
+          <fieldset disabled={busy}><WebAdd onBusy={setBusy} onBatch={(id) => setImported((ids) => [...ids, id])} /></fieldset>
+          <h2 className="mb-2 mt-6 font-medium">Syllabus file or text</h2>
+          <fieldset disabled={busy}><ImportPanel
+            onBusy={setBusy}
             defaultKind="syllabus"
             compact
             onImported={(ids) => {
               setImported((l) => [...l, ...ids]);
               toast(`Read ${ids.length} file${ids.length > 1 ? "s" : ""} — you’ll review what was found at the end of setup`);
             }}
-          />
+          /></fieldset>
           {imported.length > 0 && <p className="mt-3 text-small text-accent-text">{imported.length} import{imported.length > 1 ? "s" : ""} waiting for review.</p>}
-          <Nav onBack={back} onNext={next} skip={next} />
+          <Nav onBack={back} onNext={next} disabled={busy} busy={busy} />
         </>
       )}
 
@@ -303,15 +325,16 @@ function Flow({ initial }: { initial: SettingsDTO }) {
           <div className="max-w-md divide-y divide-line border-y border-line">
             <Switch
               checked={s.channels.email}
-              disabled={!s.capabilities.emailConfigured}
-              onChange={(v) => patch({ channels: { ...s.channels, email: v } })}
+              disabled={busy || !s.capabilities.emailConfigured}
+              onChange={(v) => saveReminder({ channels: { ...s.channels, email: v } })}
               label="Email reminders"
               description={s.capabilities.emailConfigured ? `To ${s.user.email}` : "Email isn’t set up on this server."}
             />
-            <Switch checked={s.digestEnabled} onChange={(v) => patch({ digestEnabled: v })} label="A daily digest" description={`Every morning at ${s.digestHour}:00 with the next three days.`} />
+            <Switch disabled={busy} checked={s.digestEnabled} onChange={(v) => saveReminder({ digestEnabled: v })} label="A daily digest" description={`Every morning at ${s.digestHour}:00 with the next three days.`} />
           </div>
           <p className="mt-3 text-small text-ink-3">Default timing: 1 week, 3 days, 1 day, 12 hours and 1 hour before. Push notifications for this browser, and per-course timing, are in Settings.</p>
-          <Nav onBack={back} onNext={finish} nextLabel={imported.length ? "Review what was imported" : "Go to Today"} />
+          <ErrorText error={err} />
+          <Nav busy={busy} onBack={back} onNext={finish} nextLabel={imported.length ? "Review what was imported" : "Go to Today"} />
         </>
       )}
     </Shell>

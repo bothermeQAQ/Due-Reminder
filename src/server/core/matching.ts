@@ -48,6 +48,13 @@ export interface MatchResult {
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
+export function distinctCanvasAssignments(left: string[], right: string[]): boolean {
+  return left.some(key => {
+    const scope = key.match(/^(canvas:[^:]+:assignment:)\d+$/)?.[1];
+    return scope && !right.includes(key) && right.some(other => other.startsWith(scope));
+  });
+}
+
 /**
  * Score how likely `cand` describes `task`. Returns null if they can't be the same item
  * (different course, different number, incompatible type).
@@ -63,6 +70,7 @@ export function scoreMatch(
     if (!cand.dueAt || !task.dueAt || Math.abs(new Date(cand.dueAt).getTime() - task.dueAt.getTime()) > 86_400_000) return null;
   }
   if (cand.crossKeys?.length && task.crossKeys.length) {
+    if (distinctCanvasAssignments(cand.crossKeys, task.crossKeys)) return null;
     const shared = cand.crossKeys.find((k) => task.crossKeys.includes(k));
     if (shared) return { task, score: 1, reasons: [`same id (${shared})`] };
   }
