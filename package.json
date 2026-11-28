@@ -2,7 +2,7 @@
   "name": "due-reminder",
   "version": "0.1.0",
   "private": true,
-  "description": "Due Reminder \u2014 unified academic deadline tracker for university students (Canvas, Gradescope, Gmail, syllabi, course websites).",
+  "description": "Due Reminder — unified academic deadline tracker for university students (Canvas, Gradescope, Gmail, syllabi, course websites).",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -26,7 +26,9 @@
     "test:e2e": "playwright test",
     "seed:grader": "tsx scripts/seed-grader.ts",
     "local": "npm run db:migrate && next build && ENABLE_INPROCESS_SCHEDULER=true next start --port 3000",
-    "local:start": "ENABLE_INPROCESS_SCHEDULER=true next start --port 3000"
+    "local:start": "ENABLE_INPROCESS_SCHEDULER=true next start --port 3000",
+    "backup": "tsx scripts/backup.ts",
+    "restore": "tsx scripts/backup.ts restore"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
