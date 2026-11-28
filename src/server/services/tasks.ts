@@ -1,20 +1,22 @@
 /** Task queries and user actions. Every query is scoped by userId (data isolation boundary). */
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, type Course, type Task } from "../db/schema";
 import { ApiError } from "../errors";
-import { extractNumber, normalizeTitle } from "../core/normalize";
+import { extractNumber, normalizeCourseCode, normalizeTitle } from "../core/normalize";
+import { pickCourseColor } from "@/lib/course-colors";
 import { DATE_STATUSES, SUBMISSION_STATUSES, TASK_TYPES } from "../core/types";
 import type { ChangeDTO, ConflictDTO, CourseRef, SourceDTO, TaskDTO, TaskDetailDTO } from "@/lib/types";
+import { isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export function courseRef(c: Course | null | undefined): CourseRef | null {
-  return c ? { id: c.id, code: c.code, name: c.name, color: c.color } : null;
+  return c ? { id: c.id, code: c.code, name: c.name, color: c.color, archived: c.hidden } : null;
 }
 
-export function toTaskDTO(t: Task, course: Course | null | undefined, extra: { sourceTypes?: string[]; pendingConflicts?: number } = {}): TaskDTO {
+export function toTaskDTO(t: Task, course: Course | null | undefined, extra: { sourceTypes?: string[]; pendingConflicts?: number; recentChange?: TaskDTO["recentChange"] } = {}): TaskDTO {
   return {
     id: t.id,
     title: t.title,
@@ -39,6 +41,8 @@ export function toTaskDTO(t: Task, course: Course | null | undefined, extra: { s
     needsReview: t.needsReview,
     sourceTypes: extra.sourceTypes ?? [],
     pendingConflicts: extra.pendingConflicts ?? 0,
+    reminderOffsets: t.reminderOffsets ?? null,
+    recentChange: extra.recentChange ?? null,
     lastSyncedAt: iso(t.lastSyncedAt),
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
@@ -63,10 +67,21 @@ export async function loadTaskDTOs(db: DB, userId: string, where?: ReturnType<ty
     .from(taskConflicts)
     .where(and(eq(taskConflicts.userId, userId), eq(taskConflicts.status, "pending"), inArray(taskConflicts.taskId, ids)))
     .groupBy(taskConflicts.taskId);
+  const recent = await db
+    .select()
+    .from(taskChanges)
+    .where(and(eq(taskChanges.userId, userId), inArray(taskChanges.taskId, ids), inArray(taskChanges.field, ["due_at", "lifecycle"]), gt(taskChanges.changedAt, new Date(Date.now() - 7 * 86_400_000))))
+    .orderBy(desc(taskChanges.changedAt));
   const st = new Map<string, Set<string>>();
   for (const s of srcs) st.set(s.taskId, (st.get(s.taskId) ?? new Set()).add(s.sourceType));
   const cf = new Map(conf.map((c) => [c.taskId, Number(c.n)]));
-  return rows.map((r) => toTaskDTO(r.task, r.course, { sourceTypes: [...(st.get(r.task.id) ?? [])], pendingConflicts: cf.get(r.task.id) ?? 0 }));
+  const rc = new Map<string, TaskDTO["recentChange"]>();
+  for (const c of recent) {
+    // Only changes that moved an existing date (not the first time a date was set).
+    if (rc.has(c.taskId) || (c.field === "due_at" && !c.oldValue)) continue;
+    rc.set(c.taskId, { field: c.field, from: c.oldValue, to: c.newValue, at: c.changedAt.toISOString(), sourceType: c.sourceType, kind: c.kind });
+  }
+  return rows.map((r) => toTaskDTO(r.task, r.course, { sourceTypes: [...(st.get(r.task.id) ?? [])], pendingConflicts: cf.get(r.task.id) ?? 0, recentChange: rc.get(r.task.id) ?? null }));
 }
 
 export const taskFilterSchema = z.object({
@@ -89,11 +104,10 @@ export async function listTasks(db: DB, userId: string, f: z.infer<typeof taskFi
   if (f.course) list = list.filter((t) => t.course?.id === f.course);
   if (f.type) list = list.filter((t) => t.type === f.type);
   const status = f.status ?? "open";
-  const submitted = (t: TaskDTO) => ["submitted", "graded", "excused"].includes(t.submissionStatus);
-  if (status === "open") list = list.filter((t) => t.status === "open" && t.lifecycle === "active" && !submitted(t));
-  else if (status === "done") list = list.filter((t) => t.status === "done" || ["submitted", "graded"].includes(t.submissionStatus));
-  else if (status === "overdue") list = list.filter((t) => isOverdue(t, now));
-  else if (status === "needs_date") list = list.filter((t) => !t.dueAt && t.lifecycle === "active");
+  if (status === "open") list = list.filter((t) => isOpen(t));
+  else if (status === "done") list = list.filter((t) => isComplete(t));
+  else if (status === "overdue") list = list.filter((t) => overdueRule(t, now));
+  else if (status === "needs_date") list = list.filter((t) => !t.dueAt && isOpen(t));
   else if (status === "cancelled") list = list.filter((t) => t.lifecycle !== "active");
   if (f.from) list = list.filter((t) => (t.dueAt ?? t.startAt ?? "") >= f.from!);
   if (f.to) list = list.filter((t) => (t.dueAt ?? t.startAt ?? "9999") <= f.to!);
@@ -105,7 +119,7 @@ export async function listTasks(db: DB, userId: string, f: z.infer<typeof taskFi
 }
 
 export function isOverdue(t: TaskDTO, now = Date.now()): boolean {
-  return t.status === "open" && t.lifecycle === "active" && !["submitted", "graded", "excused"].includes(t.submissionStatus) && !!t.dueAt && new Date(t.dueAt).getTime() < now;
+  return overdueRule(t, now);
 }
 
 async function ownedTask(db: DB, userId: string, id: string): Promise<Task> {
@@ -181,6 +195,8 @@ export const taskInputSchema = z.object({
   title: z.string().trim().min(1).max(300),
   type: z.enum(TASK_TYPES).default("assignment"),
   courseId: z.string().uuid().nullable().optional(),
+  /** Quick add: a course code typed by the user that isn't a course yet ("CSE 100") — created on save. */
+  newCourseCode: z.string().trim().min(2).max(40).optional(),
   description: z.string().max(5000).nullable().optional(),
   dueAt: isoOrNull.optional(),
   startAt: isoOrNull.optional(),
@@ -192,6 +208,7 @@ export const taskInputSchema = z.object({
   dateText: z.string().max(200).nullable().optional(),
   url: z.string().url().max(2000).nullable().optional(),
   submissionStatus: z.enum(SUBMISSION_STATUSES).optional(),
+  reminderOffsets: z.array(z.number().int().min(5).max(60 * 24 * 30)).max(12).nullable().optional(),
 });
 
 async function assertCourse(db: DB, userId: string, courseId: string | null | undefined) {
@@ -202,6 +219,16 @@ async function assertCourse(db: DB, userId: string, courseId: string | null | un
 
 export async function createManualTask(db: DB, userId: string, input: z.infer<typeof taskInputSchema>, tz: string, isDemo: boolean) {
   await assertCourse(db, userId, input.courseId);
+  if (!input.courseId && input.newCourseCode) {
+    const code = normalizeCourseCode(input.newCourseCode) ?? input.newCourseCode;
+    const [existing] = await db.select({ id: courses.id }).from(courses).where(and(eq(courses.userId, userId), eq(courses.code, code)));
+    if (existing) input = { ...input, courseId: existing.id };
+    else {
+      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(courses).where(eq(courses.userId, userId));
+      const [c] = await db.insert(courses).values({ userId, code, color: pickCourseColor(Number(n)), isDemo }).returning({ id: courses.id });
+      input = { ...input, courseId: c.id };
+    }
+  }
   const now = new Date();
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
@@ -259,6 +286,7 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
     set.taskNumber = extractNumber(patch.title);
   }
   if (patch.type !== undefined) set.type = patch.type;
+  if (patch.reminderOffsets !== undefined) set.reminderOffsets = patch.reminderOffsets === null ? null : [...new Set(patch.reminderOffsets)].sort((a, b) => b - a);
   if (patch.courseId !== undefined) set.courseId = patch.courseId;
   if (patch.description !== undefined) set.description = patch.description;
   if (patch.url !== undefined) set.url = patch.url;
@@ -342,4 +370,52 @@ export async function resolveConflict(db: DB, userId: string, conflictId: string
     // Other pending conflicts on the same field are now stale.
     await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(and(eq(taskConflicts.taskId, t.id), eq(taskConflicts.field, c.field), eq(taskConflicts.status, "pending")));
   });
+}
+
+export const bulkSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(500),
+  action: z.enum(["done", "open", "delete", "restore", "cancel", "activate", "set_course", "set_type"]),
+  courseId: z.string().uuid().nullable().optional(),
+  type: z.enum(TASK_TYPES).optional(),
+});
+
+/** Bulk actions. `restore` undoes a delete (the tombstone is cleared). Returns the affected ids for undo. */
+export async function bulkUpdate(db: DB, userId: string, input: z.infer<typeof bulkSchema>): Promise<{ ids: string[] }> {
+  const now = new Date();
+  const owned = await db
+    .select({ id: tasks.id, status: tasks.status, deletedAt: tasks.deletedAt })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), inArray(tasks.id, input.ids)));
+  const ids = owned.map((o) => o.id);
+  if (!ids.length) throw new ApiError(404, "No matching tasks.");
+  const where = and(eq(tasks.userId, userId), inArray(tasks.id, ids));
+  switch (input.action) {
+    case "done":
+    case "open": {
+      await db.update(tasks).set({ status: input.action, completedAt: input.action === "done" ? now : null, updatedAt: now }).where(and(where, isNull(tasks.deletedAt)));
+      const changed = owned.filter((o) => o.status !== input.action && !o.deletedAt);
+      if (changed.length)
+        await db.insert(taskChanges).values(changed.map((o) => ({ userId, taskId: o.id, field: "status", oldValue: o.status, newValue: input.action, kind: "user", sourceType: "manual", evidence: "Changed by you", changedAt: now })));
+      break;
+    }
+    case "delete":
+      await db.update(tasks).set({ deletedAt: now }).where(where);
+      break;
+    case "restore":
+      await db.update(tasks).set({ deletedAt: null, updatedAt: now }).where(and(where, isNotNull(tasks.deletedAt)));
+      break;
+    case "cancel":
+    case "activate":
+      await db.update(tasks).set({ lifecycle: input.action === "cancel" ? "cancelled" : "active", updatedAt: now }).where(where);
+      break;
+    case "set_course":
+      await assertCourse(db, userId, input.courseId);
+      await db.update(tasks).set({ courseId: input.courseId ?? null, updatedAt: now }).where(where);
+      break;
+    case "set_type":
+      if (!input.type) throw new ApiError(400, "type is required.");
+      await db.update(tasks).set({ type: input.type, updatedAt: now }).where(where);
+      break;
+  }
+  return { ids };
 }

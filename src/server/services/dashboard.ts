@@ -6,29 +6,38 @@ import { weekOfDate } from "../core/terms";
 import { userContext } from "./context";
 import { getCatalog } from "./catalog";
 import { pendingReviewCount } from "./imports";
-import { courseRef, isOverdue, listPendingConflicts, loadTaskDTOs } from "./tasks";
+import { courseRef, listPendingConflicts, loadTaskDTOs } from "./tasks";
+import { eventTime, isComplete, isExamLike, isOpen, isOverdue, isStalePast } from "@/lib/task-rules";
 import type { DashboardDTO, TaskDTO } from "@/lib/types";
 
-const DONE = (t: TaskDTO) => t.status === "done" || ["submitted", "graded", "excused"].includes(t.submissionStatus);
-const EXAM = (t: TaskDTO) => ["exam", "midterm", "final"].includes(t.type) || (t.type === "quiz" && !!t.startAt);
-const at = (t: TaskDTO) => t.dueAt ?? t.startAt;
+const at = (t: TaskDTO) => eventTime(t);
 
 export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
   const now = DateTime.now().setZone(user.timezone);
-  const all = await loadTaskDTOs(db, user.id);
+  const nowMs = now.toMillis();
+  // Archived courses are out of every daily view.
+  const all = (await loadTaskDTOs(db, user.id)).filter((t) => !t.course?.archived);
   const active = all.filter((t) => t.lifecycle === "active");
-  const open = active.filter((t) => !DONE(t));
-  const sod = now.startOf("day").toISO()!;
-  const eod = now.endOf("day").toISO()!;
-  const in14 = now.plus({ days: 14 }).toISO()!;
-  const byDate = (a: TaskDTO, b: TaskDTO) => (at(a) ?? "").localeCompare(at(b) ?? "");
-  const iso = (s: string | null) => (s ? DateTime.fromISO(s).toISO()! : "");
-  const today = open.filter((t) => at(t) && iso(at(t)) >= sod && iso(at(t)) <= eod).sort(byDate);
-  const upcoming = open.filter((t) => !EXAM(t) && at(t) && iso(at(t)) > eod && iso(at(t)) <= in14).sort(byDate);
-  const exams = active.filter((t) => EXAM(t) && ((at(t) && iso(at(t)) >= sod) || (!at(t) && (t.startAt || t.dateText)))).sort(byDate).slice(0, 10);
-  const overdue = open.filter((t) => isOverdue(t)).sort(byDate);
-  const completed = active.filter(DONE).sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt)).slice(0, 8);
-  const needsDate = open.filter((t) => !t.dueAt && !EXAM(t)).slice(0, 10);
+  const open = active.filter((t) => isOpen(t));
+  const sod = now.startOf("day").toMillis();
+  const eod = now.endOf("day").toMillis();
+  const in7 = now.plus({ days: 7 }).endOf("day").toMillis();
+  const in30 = now.plus({ days: 30 }).endOf("day").toMillis();
+  const byDate = (a: TaskDTO, b: TaskDTO) => (at(a) ?? 0) - (at(b) ?? 0);
+  const within = (t: TaskDTO, from: number, to: number) => {
+    const x = at(t);
+    return x !== null && x >= from && x <= to;
+  };
+  const today = open.filter((t) => within(t, sod, eod)).sort(byDate);
+  const week = open.filter((t) => within(t, eod + 1, in7)).sort(byDate);
+  const exams = open.filter((t) => isExamLike(t) && within(t, sod, in30)).sort(byDate);
+  const overdue = open.filter((t) => isOverdue(t, nowMs) && (at(t) ?? 0) < sod).sort(byDate);
+  const past = open.filter((t) => isStalePast(t, nowMs)).sort((a, b) => byDate(b, a));
+  const completed = active
+    .filter((t) => isComplete(t) && Date.parse(t.completedAt ?? t.updatedAt) > nowMs - 3 * 86_400_000)
+    .sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt))
+    .slice(0, 10);
+  const needsDate = open.filter((t) => at(t) === null).slice(0, 20);
 
   const since = new Date(Date.now() - 14 * 86400000);
   const changes = await db
@@ -61,47 +70,38 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
   if (ctx.term) {
     const inFinals = !!(ctx.term.finalsStart && ctx.term.finalsEnd && now.toISODate()! >= ctx.term.finalsStart && now.toISODate()! <= ctx.term.finalsEnd);
     const wk = weekOfDate(now, ctx.term);
-    term = { name: ctx.term.name, week: wk !== null && wk >= 0 && wk <= 11 ? wk : null, inFinals };
+    term = { name: ctx.term.name, week: wk !== null && wk >= 0 && wk <= 10 ? wk : null, inFinals, endDate: ctx.term.endDate };
   }
   const conflicts = await listPendingConflicts(db, user.id);
   const toReview = await pendingReviewCount(db, user.id);
-  const endOfWeek = now.plus({ days: 7 }).toISO()!;
-  const nowIso = now.toISO()!;
-  const futureOpen = open.filter((t) => at(t) && iso(at(t)) >= nowIso).sort(byDate);
   const [{ n: committed }] = await db.select({ n: sql<number>`count(*)::int` }).from(importBatches).where(and(eq(importBatches.userId, user.id), eq(importBatches.status, "committed")));
   const canvas = catalog.find((c) => c.kind === "canvas");
   const gmail = catalog.find((c) => c.kind === "gmail");
   const setup: DashboardDTO["setup"] = [
     { id: "term", label: "Pick your academic term", description: "So “Week 5” and “finals week” resolve to real dates.", done: !!ctx.term, href: "/settings#term" },
-    { id: "canvas", label: "Connect Canvas", description: "Paste your Calendar Feed link — assignments sync automatically.", done: !!canvas?.connections.some((c) => c.status === "connected"), href: "/integrations#canvas" },
+    { id: "canvas", label: "Connect Canvas", description: "Paste your Calendar Feed link — assignments sync automatically.", done: !!canvas?.connections.some((c) => c.status === "connected"), href: "/sources#canvas" },
     { id: "import", label: "Import a syllabus or course site", description: "PDFs, pasted text, course websites and GitHub repos.", done: Number(committed) > 0 || all.some((t) => t.sourceTypes.some((s) => ["syllabus_pdf", "syllabus_text", "web", "github"].includes(s))), href: "/review" },
-    { id: "gmail", label: "Connect Gmail or import an email", description: "Catch extensions and cancellations announced by email.", done: !!gmail?.connections.length || all.some((t) => t.sourceTypes.some((s) => ["gmail", "email_file", "email_text"].includes(s))), href: "/integrations#gmail" },
-    { id: "notify", label: "Turn on email or push reminders", description: "Get reminded even when Due Reminder isn't open.", done: ctx.settings.channels.email || ctx.settings.channels.push, href: "/settings#channels" },
+    { id: "gmail", label: "Connect Gmail or import an email", description: "Catch extensions and cancellations announced by email.", done: !!gmail?.connections.length || all.some((t) => t.sourceTypes.some((s) => ["gmail", "email_file", "email_text"].includes(s))), href: "/sources#gmail" },
+    { id: "notify", label: "Turn on email or push reminders", description: "Get reminded even when Due Reminder isn't open.", done: ctx.settings.channels.email || ctx.settings.channels.push, href: "/settings#notifications" },
   ];
   return {
-    user: { name: user.name, isDemo: user.isDemo },
-    term,
-    stats: {
-      dueToday: today.length,
-      dueThisWeek: open.filter((t) => !EXAM(t) && at(t) && iso(at(t)) >= sod && iso(at(t)) <= endOfWeek).length,
-      overdue: overdue.length,
-      examsSoon: exams.filter((t) => at(t) && iso(at(t)) <= in14).length,
-      toReview,
-      conflicts: conflicts.length,
-    },
-    nextUp: futureOpen[0] ?? null,
-    setup,
     now: now.toISO()!,
     timezone: user.timezone,
-    today,
-    upcoming,
-    exams,
+    user: { name: user.name, isDemo: user.isDemo },
+    term,
+    onboarded: !!ctx.settings.onboardedAt,
+    counts: { overdue: overdue.length, today: today.length, week: week.length, exams: exams.length, review: toReview, conflicts: conflicts.length, past: past.length },
     overdue,
+    today,
+    week,
+    exams,
     completed,
     needsDate,
+    past: past.slice(0, 30),
     recentChanges,
     conflicts,
     pendingReviewItems: toReview,
     sources: catalog.map((c) => ({ kind: c.kind, name: c.name, status: c.status, lastSyncedAt: c.connections.map((x) => x.lastSyncedAt).filter(Boolean).sort().pop() ?? null, detail: c.statusDetail })),
+    setup,
   };
 }

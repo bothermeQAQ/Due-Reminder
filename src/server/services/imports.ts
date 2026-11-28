@@ -8,7 +8,7 @@
  *     uncertain disagreements into conflicts)
  *   - everything else (new low-confidence items) → Import Review
  */
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import type { DB } from "../db/client";
@@ -91,6 +91,26 @@ export async function createBatch(
   });
 }
 
+/** Identity of a review item: the same source item with the same date and title. A changed date or title is new content. */
+function reviewKey(c: Pick<Candidate, "sourceType" | "externalId" | "dueAt" | "startAt" | "title">): string {
+  return [c.sourceType, c.externalId, c.dueAt ?? c.startAt ?? "", c.title.trim().toLowerCase()].join("|");
+}
+
+/**
+ * Items that must not be queued again: anything still waiting in an open review, anything the user
+ * rejected, and everything in a review the user discarded. Without this, every background sync of a
+ * web page re-queued the same rejected items (audit C3).
+ */
+async function alreadyReviewedKeys(db: DB, userId: string, integrationId: string | null): Promise<Set<string>> {
+  const decided = or(eq(importBatches.status, "discarded"), eq(importItems.decision, "rejected"));
+  const rows = await db
+    .select({ c: importItems.candidate })
+    .from(importItems)
+    .innerJoin(importBatches, eq(importBatches.id, importItems.batchId))
+    .where(and(eq(importItems.userId, userId), or(eq(importBatches.status, "pending_review"), integrationId ? and(eq(importBatches.integrationId, integrationId), decided) : decided)));
+  return new Set(rows.map((r) => reviewKey(r.c as unknown as Candidate)));
+}
+
 export async function routeCandidates(
   db: DB,
   userId: string,
@@ -102,6 +122,11 @@ export async function routeCandidates(
   const threshold = settings?.autoImportThreshold ?? 0.8;
   const auto: Candidate[] = [];
   const review: Candidate[] = [];
+  // What the user already decided on (rejected / discarded / still waiting) is neither queued again
+  // nor applied behind their back on the next sync. New content (a changed date or title) is.
+  const seen = await alreadyReviewedKeys(db, userId, opts.integrationId ?? null);
+  candidates = candidates.filter((c) => !seen.has(reviewKey(c)));
+  if (candidates.length === 0) return { applied: 0, created: 0, updated: 0, conflicts: 0, review: 0, batchId: null };
   if (opts.forceReview) review.push(...candidates);
   else {
     const preview = await previewCandidates(db, userId, candidates, { integrationId: opts.integrationId });
@@ -116,17 +141,7 @@ export async function routeCandidates(
   }
   const res = auto.length ? await ingestCandidates(db, userId, auto, { integrationId: opts.integrationId, notify: true, bulk: opts.bulk }) : null;
   let batchId: string | null = null;
-  if (review.length) {
-    // Don't queue the same item twice while an earlier review batch is still open.
-    const pendingItems = await db
-      .select({ c: importItems.candidate })
-      .from(importItems)
-      .innerJoin(importBatches, eq(importBatches.id, importItems.batchId))
-      .where(and(eq(importItems.userId, userId), eq(importBatches.status, "pending_review")));
-    const pendingKeys = new Set(pendingItems.map((p) => `${(p.c as Candidate).sourceType}|${(p.c as Candidate).externalId}|${(p.c as Candidate).dueAt ?? ""}`));
-    const fresh = review.filter((c) => !pendingKeys.has(`${c.sourceType}|${c.externalId}|${c.dueAt ?? ""}`));
-    if (fresh.length) batchId = await createBatch(db, userId, { sourceType: opts.sourceType, label: opts.label, integrationId: opts.integrationId, candidates: fresh, referenceDate: new Date() });
-  }
+  if (review.length) batchId = await createBatch(db, userId, { sourceType: opts.sourceType, label: opts.label, integrationId: opts.integrationId, candidates: review, referenceDate: new Date() });
   return {
     applied: auto.length,
     created: res?.stats.created ?? 0,
@@ -307,6 +322,12 @@ export async function commitBatch(db: DB, userId: string, batchId: string) {
 export async function discardBatch(db: DB, userId: string, batchId: string) {
   const r = await db.update(importBatches).set({ status: "discarded" }).where(and(eq(importBatches.id, batchId), eq(importBatches.userId, userId), eq(importBatches.status, "pending_review"))).returning();
   if (!r.length) throw new ApiError(404, "Import not found or already finished.");
+  // Discarding the first review of a web page is still a review: later syncs only queue changed items (audit C4).
+  const integrationId = r[0].integrationId;
+  if (integrationId) {
+    const [integ] = await db.select().from(integrations).where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId)));
+    if (integ && integ.kind === "web" && !integ.config.reviewed) await db.update(integrations).set({ config: { ...integ.config, reviewed: true } }).where(eq(integrations.id, integ.id));
+  }
 }
 
 export async function findPreviousImport(db: DB, userId: string, hash: string) {

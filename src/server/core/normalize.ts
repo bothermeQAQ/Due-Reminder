@@ -127,7 +127,12 @@ export function extractNumber(title: string): string | null {
   const w = t.match(/\b(?:homework|assignment|project|lab|quiz|midterm|exam|paper)\s+(one|two|three|four|five|six|seven|eight|nine|ten|first|second|third)\b/);
   if (w) return numberWordToDigit(w[1]);
   const lone = t.match(/(?:^|\s)#?0*(\d{1,2}[a-z]?)(?:\s|$|:)/);
-  return lone ? lone[1] : null;
+  if (lone) return lone[1];
+  // Letter identifiers: "Homework A" / "Homework B", "Project Part C", "Lab B". Only a single letter
+  // right after an item word, so "Project A Proposal" → "a", but "Read a chapter" doesn't match.
+  const letter = t.match(/\b(?:homework|hw|assignment|project|part|lab|quiz|exam|midterm|problem\s*set|pset|phase|milestone|checkpoint|module|unit|section|option|version)\s+([a-h])(?=$|[\s:.,)–—-])/);
+  if (letter && !(letter[1] === "a" && /\b(?:homework|assignment|project|lab|quiz|exam)\s+a\s+[a-z]{3,}/.test(t))) return letter[1];
+  return null;
 }
 
 /** Infer a task type from free text (title or context). */
@@ -205,8 +210,4 @@ export function cleanTitle(title: string): string {
     .slice(0, 300);
 }
 
-export const COURSE_COLORS = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c", "#0891b2", "#c026d3", "#65a30d", "#db2777", "#0d9488", "#4f46e5", "#ca8a04"];
-
-export function pickCourseColor(index: number): string {
-  return COURSE_COLORS[index % COURSE_COLORS.length];
-}
+export { COURSE_COLORS, pickCourseColor } from "@/lib/course-colors";

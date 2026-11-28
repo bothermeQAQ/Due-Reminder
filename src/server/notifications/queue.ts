@@ -5,7 +5,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import type { DB } from "../db/client";
-import { notificationDeliveries, notifications, userSettings, users } from "../db/schema";
+import { courses, notificationDeliveries, notifications, tasks, userSettings, users, type UserSettings } from "../db/schema";
 
 export type NotificationKind = "reminder" | "digest" | "overdue" | "change" | "new_task" | "conflict" | "sync_error" | "test";
 
@@ -20,7 +20,32 @@ export interface NewNotification {
   channels?: Array<"in_app" | "email" | "push">;
 }
 
+/**
+ * The user's switches decide whether an alert exists at all (audit B1/B4: they used to be saved but
+ * never read). Course mute/archive silences everything about that course. Test and sync-error
+ * messages are always delivered.
+ */
+async function isSuppressed(db: DB, settings: UserSettings | undefined, n: NewNotification): Promise<boolean> {
+  if (n.kind === "test" || n.kind === "sync_error") return false;
+  if (settings) {
+    if ((n.kind === "change" || n.kind === "conflict") && !settings.changeAlerts) return true;
+    if (n.kind === "new_task" && !settings.newTaskAlerts) return true;
+    if (n.kind === "overdue" && !settings.overdueAlerts) return true;
+  }
+  if (n.taskId) {
+    const [c] = await db
+      .select({ muted: courses.muted, archived: courses.hidden })
+      .from(tasks)
+      .innerJoin(courses, eq(courses.id, tasks.courseId))
+      .where(eq(tasks.id, n.taskId));
+    if (c && (c.muted || c.archived)) return true;
+  }
+  return false;
+}
+
 export async function queueNotification(db: DB, userId: string, n: NewNotification): Promise<{ id: string } | null> {
+  const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
+  if (await isSuppressed(db, settings, n)) return null;
   const [row] = await db
     .insert(notifications)
     .values({
@@ -36,7 +61,6 @@ export async function queueNotification(db: DB, userId: string, n: NewNotificati
     .returning({ id: notifications.id });
   if (!row) return null; // already existed → nothing to deliver again
 
-  const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
   const [user] = await db.select({ isDemo: users.isDemo }).from(users).where(eq(users.id, userId));
   const prefs = settings?.channels ?? { inApp: true, email: false, push: false };
   const channels = n.channels ?? (["in_app", "email", "push"] as const).filter((c) => (c === "in_app" ? true : c === "email" ? prefs.email : prefs.push));

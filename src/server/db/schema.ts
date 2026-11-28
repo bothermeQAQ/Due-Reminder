@@ -82,8 +82,14 @@ export const userSettings = pgTable("user_settings", {
   /** Separate opt-in required by Google's Limited Use policy for Gmail-derived content. */
   allowAiForGmail: boolean("allow_ai_for_gmail").notNull().default(false),
   currentTermId: uuid("current_term_id"),
+  /** Free text, e.g. "UC San Diego" (used for guides and term presets). */
+  school: text("school"),
+  /** Set when the user finishes (or skips) onboarding. */
+  onboardedAt: ts("onboarded_at"),
+  /** Secret token for the personal ICS subscription URL (null = disabled). */
+  calendarToken: text("calendar_token"),
   updatedAt: updatedAt(),
-});
+}, (t) => [uniqueIndex("user_settings_calendar_token_idx").on(t.calendarToken)]);
 
 // ───────────────────────────────── Academic structure ─────────────────────────────────
 
@@ -118,13 +124,16 @@ export const courses = pgTable(
     /** Normalised course code, e.g. "DSC 190". */
     code: text("code").notNull(),
     name: text("name"),
-    color: text("color").notNull().default("#2563eb"),
+    color: text("color").notNull().default("#3D6E9E"),
     /** Other identifiers seen for this course: "DSC190_FA26_A00", Canvas names, etc. */
     aliases: jsonb("aliases").$type<string[]>().notNull().default([]),
     canvasCourseId: text("canvas_course_id"),
     gradescopeCourseId: text("gradescope_course_id"),
     muted: boolean("muted").notNull().default(false),
+    /** Archived course (e.g. a past term): hidden from Today/Upcoming/Calendar, no reminders. */
     hidden: boolean("hidden").notNull().default(false),
+    /** Per-course reminder offsets in minutes; null = use the user's defaults, [] = no reminders. */
+    reminderOffsets: jsonb("reminder_offsets").$type<number[] | null>(),
     isDemo: boolean("is_demo").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -183,6 +192,8 @@ export const tasks = pgTable(
     /** True once the user edited the due date by hand: automatic updates then become conflicts. */
     dueLockedByUser: boolean("due_locked_by_user").notNull().default(false),
     seriesKey: text("series_key"),
+    /** Per-task reminder offsets in minutes; null = inherit from course/user, [] = no reminders. */
+    reminderOffsets: jsonb("reminder_offsets").$type<number[] | null>(),
     isDemo: boolean("is_demo").notNull().default(false),
     /** Soft delete: keeps a tombstone so re-syncs don't resurrect a task the user deleted. */
     deletedAt: ts("deleted_at"),
@@ -461,6 +472,7 @@ export const notificationDeliveries = pgTable(
     status: text("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
+    lastAttemptAt: ts("last_attempt_at"),
     sentAt: ts("sent_at"),
     createdAt: createdAt(),
   },
@@ -497,6 +509,21 @@ export const oauthStates = pgTable("oauth_states", {
   integrationId: uuid("integration_id"),
   expiresAt: ts("expires_at").notNull(),
 });
+
+/** Password reset tokens (only the SHA-256 is stored; single use; short-lived). */
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("password_resets_user_idx").on(t.userId)],
+);
 
 /** Fixed-window rate limiting buckets (login attempts, URL fetches, uploads). */
 export const rateLimits = pgTable("rate_limits", {

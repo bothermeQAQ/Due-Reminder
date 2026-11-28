@@ -126,7 +126,8 @@ export const DEFAULT_GMAIL_FILTERS: GmailFilters = {
   courses: [],
   labels: [],
   lookbackDays: 30,
-  keywords: true,
+  // Off by default (audit E3): keyword matching on any .edu sender pulls in unrelated mail.
+  keywords: false,
 };
 
 const quoteTerm = (s: string) => (/[\s()"]/.test(s) ? `"${s.replace(/"/g, "")}"` : s);

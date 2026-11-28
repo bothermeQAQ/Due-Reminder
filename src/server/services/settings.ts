@@ -1,9 +1,10 @@
 /** Settings, academic terms and courses. */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import type { DB } from "../db/client";
-import { courses, pushSubscriptions, tasks, terms, userSettings, users, type User } from "../db/schema";
+import { courses, integrations, pushSubscriptions, tasks, terms, userSettings, users, type User } from "../db/schema";
 import { ApiError } from "../errors";
 import { normalizeCourseCode } from "../core/normalize";
 import { TERM_PRESETS } from "../core/terms";
@@ -13,6 +14,7 @@ import { findTesseract } from "../adapters/syllabus";
 import { aiProviderStatus } from "../ai/extract-ai";
 import { emailConfigured, pushConfigured } from "../notifications/channels";
 import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
+import { COURSE_COLORS } from "@/lib/course-colors";
 
 export function schedulerMode(): string {
   if (process.env.ENABLE_INPROCESS_SCHEDULER === "true") return "in-process scheduler";
@@ -20,7 +22,9 @@ export function schedulerMode(): string {
   return "worker process (`npm run worker`)";
 }
 
-export async function getSettings(db: DB, user: User): Promise<SettingsDTO> {
+export async function getSettings(db: DB, userOrId: User | string): Promise<SettingsDTO> {
+  const user = typeof userOrId === "string" ? (await db.select().from(users).where(eq(users.id, userOrId)))[0] : userOrId;
+  if (!user) throw new ApiError(404, "User not found.");
   let [s] = await db.select().from(userSettings).where(eq(userSettings.userId, user.id));
   if (!s) [s] = await db.insert(userSettings).values({ userId: user.id }).returning();
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id));
@@ -40,6 +44,9 @@ export async function getSettings(db: DB, user: User): Promise<SettingsDTO> {
     allowAiProcessing: s.allowAiProcessing,
     allowAiForGmail: s.allowAiForGmail,
     currentTermId: s.currentTermId,
+    school: s.school,
+    onboardedAt: s.onboardedAt?.toISOString() ?? null,
+    calendarFeedPath: s.calendarToken ? `/api/calendar/${s.calendarToken}` : null,
     capabilities: {
       emailConfigured: emailConfigured(),
       pushConfigured: pushConfigured(),
@@ -71,6 +78,9 @@ export const settingsPatchSchema = z.object({
   allowAiProcessing: z.boolean().optional(),
   allowAiForGmail: z.boolean().optional(),
   currentTermId: z.string().uuid().nullable().optional(),
+  school: z.string().trim().max(120).nullable().optional(),
+  /** true = mark onboarding finished (or skipped). */
+  onboarded: z.boolean().optional(),
 });
 
 export async function updateSettings(db: DB, user: User, patch: z.infer<typeof settingsPatchSchema>) {
@@ -87,12 +97,36 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
     throw new ApiError(400, "Enable AI processing first.");
   }
-  const { name: _n, timezone: _t, ...rest } = patch;
+  const { name: _n, timezone: _t, onboarded, ...rest } = patch;
   void _n;
   void _t;
-  if (Object.keys(rest).length) {
-    await db.update(userSettings).set({ ...rest, reminderOffsets: rest.reminderOffsets ? [...new Set(rest.reminderOffsets)].sort((a, b) => b - a) : undefined, updatedAt: new Date() }).where(eq(userSettings.userId, user.id));
+  const set: Partial<typeof userSettings.$inferInsert> = { ...rest };
+  if (rest.reminderOffsets) set.reminderOffsets = [...new Set(rest.reminderOffsets)].sort((a, b) => b - a);
+  if (onboarded !== undefined) set.onboardedAt = onboarded ? new Date() : null;
+  if (Object.keys(set).length) {
+    await db.update(userSettings).set({ ...set, updatedAt: new Date() }).where(eq(userSettings.userId, user.id));
   }
+  // A new sync interval applies to already-scheduled syncs too (not only after their next run).
+  if (patch.syncIntervalMinutes !== undefined) {
+    const auto = and(eq(integrations.userId, user.id), eq(integrations.autoSync, true), sql`${integrations.status} in ('connected', 'error', 'syncing')`);
+    if (patch.syncIntervalMinutes === 0) {
+      await db.update(integrations).set({ nextSyncAt: null }).where(auto);
+    } else {
+      const next = new Date(Date.now() + patch.syncIntervalMinutes * 60_000);
+      // Never push an imminent sync later than the new interval; pull a far-away one closer.
+      await db
+        .update(integrations)
+        .set({ nextSyncAt: sql`least(coalesce(${integrations.lastSyncedAt}, now()) + make_interval(mins => ${patch.syncIntervalMinutes}), ${next})` })
+        .where(and(auto, sql`${integrations.kind} <> 'gradescope'`, isNotNull(integrations.lastSyncedAt)));
+    }
+  }
+}
+
+/** Create (or rotate) the secret token behind the personal ICS subscription URL. */
+export async function rotateCalendarToken(db: DB, userId: string, enable: boolean): Promise<string | null> {
+  const token = enable ? randomBytes(24).toString("base64url") : null;
+  await db.update(userSettings).set({ calendarToken: token, updatedAt: new Date() }).where(eq(userSettings.userId, userId));
+  return token;
 }
 
 const termDTO = (t: typeof terms.$inferSelect): TermDTO => ({ id: t.id, name: t.name, startDate: t.startDate, endDate: t.endDate, week1Start: t.week1Start, finalsStart: t.finalsStart, finalsEnd: t.finalsEnd, timezone: t.timezone });
@@ -136,7 +170,11 @@ export async function deleteTerm(db: DB, userId: string, id: string) {
 export async function listCourses(db: DB, userId: string): Promise<CourseDTO[]> {
   const rows = await db.select().from(courses).where(eq(courses.userId, userId)).orderBy(courses.code);
   const counts = await db
-    .select({ courseId: tasks.courseId, n: sql<number>`count(*)::int` })
+    .select({
+      courseId: tasks.courseId,
+      n: sql<number>`count(*)::int`,
+      open: sql<number>`count(*) filter (where ${tasks.status} = 'open' and ${tasks.lifecycle} = 'active' and ${tasks.submissionStatus} not in ('submitted', 'graded', 'excused'))::int`,
+    })
     .from(tasks)
     .where(and(eq(tasks.userId, userId), isNull(tasks.deletedAt)))
     .groupBy(tasks.courseId);
@@ -145,6 +183,9 @@ export async function listCourses(db: DB, userId: string): Promise<CourseDTO[]> 
     code: c.code,
     name: c.name,
     color: c.color,
+    archived: c.hidden,
+    reminderOffsets: c.reminderOffsets ?? null,
+    openCount: Number(counts.find((x) => x.courseId === c.id)?.open ?? 0),
     termId: c.termId,
     aliases: c.aliases,
     muted: c.muted,
@@ -163,19 +204,26 @@ export const courseInputSchema = z.object({
   hidden: z.boolean().optional(),
   termId: z.string().uuid().nullable().optional(),
   aliases: z.array(z.string().max(120)).max(30).optional(),
+  /** null = use your default reminders; [] = no reminders for this course. */
+  reminderOffsets: z.array(z.number().int().min(5).max(60 * 24 * 30)).max(12).nullable().optional(),
 });
 
 export async function createCourse(db: DB, user: User, input: z.infer<typeof courseInputSchema>) {
   if (!input.code) throw new ApiError(400, "Course code is required.");
   const code = normalizeCourseCode(input.code) ?? input.code;
-  const [c] = await db.insert(courses).values({ userId: user.id, code, name: input.name ?? null, color: input.color ?? "#2563eb", termId: input.termId ?? null, isDemo: user.isDemo }).returning();
+  const [c] = await db.insert(courses).values({ userId: user.id, code, name: input.name ?? null, color: input.color ?? COURSE_COLORS[0], termId: input.termId ?? null, isDemo: user.isDemo }).returning();
   return c.id;
 }
 
 export async function updateCourse(db: DB, userId: string, id: string, input: z.infer<typeof courseInputSchema>) {
   const r = await db
     .update(courses)
-    .set({ ...input, code: input.code ? normalizeCourseCode(input.code) ?? input.code : undefined, updatedAt: new Date() })
+    .set({
+      ...input,
+      code: input.code ? normalizeCourseCode(input.code) ?? input.code : undefined,
+      reminderOffsets: input.reminderOffsets === undefined ? undefined : input.reminderOffsets === null ? null : [...new Set(input.reminderOffsets)].sort((a, b) => b - a),
+      updatedAt: new Date(),
+    })
     .where(and(eq(courses.id, id), eq(courses.userId, userId)))
     .returning();
   if (!r.length) throw new ApiError(404, "Course not found.");

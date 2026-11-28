@@ -25,6 +25,7 @@ export interface CourseRef {
   code: string;
   name: string | null;
   color: string;
+  archived: boolean;
 }
 
 export interface TaskDTO {
@@ -51,6 +52,10 @@ export interface TaskDTO {
   needsReview: boolean;
   sourceTypes: string[];
   pendingConflicts: number;
+  /** Reminder offsets for this task (null = inherited from course/user defaults; [] = off). */
+  reminderOffsets: number[] | null;
+  /** Most recent deadline change in the last 7 days, for "moved from …" annotations. */
+  recentChange: { field: string; from: string | null; to: string | null; at: string; sourceType: string | null; kind: string } | null;
   lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -107,6 +112,8 @@ export interface TaskDetailDTO extends TaskDTO {
 }
 
 export interface CourseDTO extends CourseRef {
+  reminderOffsets: number[] | null;
+  openCount: number;
   termId: string | null;
   aliases: string[];
   muted: boolean;
@@ -234,6 +241,10 @@ export interface SettingsDTO {
   allowAiProcessing: boolean;
   allowAiForGmail: boolean;
   currentTermId: string | null;
+  school: string | null;
+  onboardedAt: string | null;
+  /** Path of the private ICS subscription feed (null = disabled). Append to the app origin. */
+  calendarFeedPath: string | null;
   capabilities: {
     emailConfigured: boolean;
     pushConfigured: boolean;
@@ -252,18 +263,26 @@ export interface DashboardDTO {
   now: string;
   timezone: string;
   user: { name: string | null; isDemo: boolean };
-  term: { name: string; week: number | null; inFinals: boolean } | null;
-  stats: { dueToday: number; dueThisWeek: number; overdue: number; examsSoon: number; toReview: number; conflicts: number };
-  nextUp: TaskDTO | null;
-  setup: Array<{ id: string; label: string; description: string; done: boolean; href: string }>;
-  today: TaskDTO[];
-  upcoming: TaskDTO[];
-  exams: TaskDTO[];
+  /** week: 0 = week before instruction ("Week 0" at UCSD), 1–10 instruction, null outside the term. */
+  term: { name: string; week: number | null; inFinals: boolean; endDate: string } | null;
+  onboarded: boolean;
+  counts: { overdue: number; today: number; week: number; exams: number; review: number; conflicts: number; past: number };
+  /** Past due within the last 14 days (or with an open late window), not complete. Due-today items are in `today`. */
   overdue: TaskDTO[];
+  /** Everything happening today (deadlines and exams), including ones whose time already passed. */
+  today: TaskDTO[];
+  /** The next 7 days after today. */
+  week: TaskDTO[];
+  /** Exams in the next 30 days (also present in today/week when they fall there). */
+  exams: TaskDTO[];
+  /** Completed in the last 3 days (for a quick undo). */
   completed: TaskDTO[];
   needsDate: TaskDTO[];
+  /** Older past items with unknown status (never alerted). */
+  past: TaskDTO[];
   recentChanges: Array<ChangeDTO & { taskId: string; taskTitle: string; course: CourseRef | null }>;
   conflicts: ConflictDTO[];
   pendingReviewItems: number;
   sources: Array<{ kind: string; name: string; status: IntegrationStatus; lastSyncedAt: string | null; detail: string }>;
+  setup: Array<{ id: string; label: string; description: string; done: boolean; href: string }>;
 }

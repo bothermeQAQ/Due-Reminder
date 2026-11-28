@@ -1,0 +1,133 @@
+/**
+ * Concurrency on a real PostgreSQL server (audit D5). PGlite has a single connection, so the
+ * concurrency test in notifications.test.ts could never interleave. This one creates a throwaway
+ * database on a local Postgres, connects two independent pools (= two workers / two app instances)
+ * and races them. It is skipped, with a message, when no local Postgres is reachable.
+ *
+ * Connection: PG_TEST_ADMIN_URL (default postgres://localhost:5432/postgres).
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { and, eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { SMTPServer } from "smtp-server";
+import type { AddressInfo } from "node:net";
+import { createPgDb, type DB } from "../../src/server/db/client";
+import * as s from "../../src/server/db/schema";
+import { ingestCandidates } from "../../src/server/engine/ingest";
+import { deliverPending, generateReminders } from "../../src/server/notifications/scheduler";
+import { resetEmailTransport } from "../../src/server/notifications/channels";
+import { acquireLease, tick } from "../../src/server/jobs/tick";
+
+const adminUrl = process.env.PG_TEST_ADMIN_URL ?? "postgres://localhost:5432/postgres";
+const dbName = `due_reminder_test_${process.pid}_${Date.now().toString(36)}`;
+
+async function reachable(): Promise<boolean> {
+  const c = new pg.Client({ connectionString: adminUrl, connectionTimeoutMillis: 1500 });
+  try {
+    await c.connect();
+    await c.end();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const available = await reachable();
+if (!available) console.warn(`[postgres-concurrency] skipped: no PostgreSQL at ${adminUrl}`);
+
+describe.runIf(available)("real PostgreSQL: two workers racing", () => {
+  let a: { db: DB; pool: pg.Pool };
+  let b: { db: DB; pool: pg.Pool };
+  let smtp: SMTPServer;
+  const mails: string[] = [];
+
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`CREATE DATABASE "${dbName}"`);
+    await admin.end();
+    const url = adminUrl.replace(/\/[^/]*$/, `/${dbName}`);
+    a = createPgDb(url);
+    b = createPgDb(url);
+    await migrate(a.db as never, { migrationsFolder: "drizzle" });
+    smtp = new SMTPServer({
+      authOptional: true,
+      disabledCommands: ["STARTTLS"],
+      onData(stream, _session, cb) {
+        let data = "";
+        stream.on("data", (c) => (data += c));
+        stream.on("end", () => {
+          mails.push(data);
+          cb();
+        });
+      },
+    });
+    await new Promise<void>((r) => smtp.listen(0, "127.0.0.1", r));
+    process.env.SMTP_HOST = "127.0.0.1";
+    process.env.SMTP_PORT = String((smtp.server.address() as AddressInfo).port);
+    process.env.SMTP_FROM = "Due Reminder <noreply@localhost>";
+    process.env.SMTP_IGNORE_TLS = "true";
+    resetEmailTransport();
+  });
+
+  afterAll(async () => {
+    await a?.pool.end();
+    await b?.pool.end();
+    await new Promise<void>((r) => smtp?.close(() => r()));
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+    await admin.end();
+  });
+
+  it("only one of many concurrent ticks holds the lease", async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => acquireLease(i % 2 ? a.db : b.db, "race-test", 300)));
+    expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("parallel reminder generation and delivery from two pools: one reminder, one email", async () => {
+    const [u] = await a.db.insert(s.users).values({ email: "race@example.edu", timezone: "America/Los_Angeles" }).returning();
+    await a.db.insert(s.userSettings).values({ userId: u.id, channels: { inApp: true, email: true, push: false } });
+    const now = new Date();
+    const due = new Date(now.getTime() + 2 * 3600_000);
+    const tasksToSeed = Array.from({ length: 12 }, (_, i) => ({
+      sourceType: "canvas_ics" as const,
+      externalId: `race-${i}`,
+      title: `Homework ${i + 1}`,
+      type: "homework" as const,
+      course: { code: "DSC 190" },
+      dueAt: due.toISOString(),
+      dateStatus: "confirmed" as const,
+      evidence: "x",
+      confidence: 0.97,
+    }));
+    await ingestCandidates(a.db, u.id, tasksToSeed);
+
+    // Bypass the tick lease on purpose: the per-notification dedupe key and the delivery claim must
+    // hold on their own (e.g. a tick that outlived its lease while another started).
+    await Promise.all([generateReminders(a.db, now), generateReminders(b.db, now), generateReminders(a.db, now), generateReminders(b.db, now)]);
+    const reminders = await a.db.select().from(s.notifications).where(and(eq(s.notifications.userId, u.id), eq(s.notifications.kind, "reminder")));
+    expect(reminders).toHaveLength(12);
+    const deliveries = await a.db.select().from(s.notificationDeliveries).where(and(eq(s.notificationDeliveries.userId, u.id), eq(s.notificationDeliveries.channel, "email")));
+    expect(deliveries).toHaveLength(12);
+
+    const results = await Promise.all([deliverPending(a.db, now, 5), deliverPending(b.db, now, 5), deliverPending(a.db, now, 5), deliverPending(b.db, now, 5)]);
+    const sent = results.reduce((n, r) => n + r.sent, 0);
+    // Whatever is left after the race goes out on the next pass — still exactly once.
+    const rest = await deliverPending(a.db, now, 100);
+    expect(sent + rest.sent).toBe(12);
+    expect(mails.filter((m) => /Subject: Due in 2 hours: Homework/.test(m))).toHaveLength(12);
+    const after = await a.db.select({ status: s.notificationDeliveries.status }).from(s.notificationDeliveries).where(eq(s.notificationDeliveries.userId, u.id));
+    expect(after.filter((d) => d.status === "sending" || d.status === "pending")).toHaveLength(0);
+  });
+
+  it("concurrent full ticks from two instances stay idempotent", async () => {
+    const now = new Date();
+    const r = await Promise.all([tick(a.db, now, { skipSyncs: true }), tick(b.db, now, { skipSyncs: true })]);
+    expect(r.filter((x) => x.ran)).toHaveLength(1);
+    const before = mails.length;
+    await tick(b.db, new Date(now.getTime() + 1000), { skipSyncs: true }).catch(() => undefined);
+    expect(mails.length).toBe(before); // nothing new to send
+  });
+});

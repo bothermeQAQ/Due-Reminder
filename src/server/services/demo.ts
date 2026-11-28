@@ -34,10 +34,10 @@ export async function createDemoUser(db: DB, opts: { email?: string; password?: 
     })
     .returning();
   const [t] = await db.insert(s.terms).values({ userId: u.id, ...term }).returning();
-  await db.insert(s.userSettings).values({ userId: u.id, currentTermId: t.id, digestEnabled: true });
+  await db.insert(s.userSettings).values({ userId: u.id, currentTermId: t.id, digestEnabled: true, onboardedAt: new Date() });
   await db.insert(s.courses).values([
-    { userId: u.id, code: "DEMO 101", name: "Introduction to Data Tools (sample)", color: "#2563eb", termId: t.id, isDemo: true, aliases: ["DEMO101_SAMPLE"], canvasCourseId: "9101" },
-    { userId: u.id, code: "DEMO 202", name: "Applied Statistics (sample)", color: "#16a34a", termId: t.id, isDemo: true, aliases: ["DEMO202_SAMPLE"], canvasCourseId: "9202" },
+    { userId: u.id, code: "DEMO 101", name: "Introduction to Data Tools (sample)", color: "#3D6E9E", termId: t.id, isDemo: true, aliases: ["DEMO101_SAMPLE"], canvasCourseId: "9101" },
+    { userId: u.id, code: "DEMO 202", name: "Applied Statistics (sample)", color: "#B4552D", termId: t.id, isDemo: true, aliases: ["DEMO202_SAMPLE"], canvasCourseId: "9202" },
   ]);
   await seedDemo(db, u, term, t.id);
   return u;

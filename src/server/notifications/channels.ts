@@ -34,16 +34,25 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-export async function sendEmail(to: string, subject: string, text: string, link?: string | null): Promise<{ messageId: string }> {
+export async function sendEmail(
+  to: string,
+  subject: string,
+  text: string,
+  link?: string | null,
+  opts: { button?: string; footer?: string } = {},
+): Promise<{ messageId: string }> {
   const t = getTransport();
   if (!t) throw new Error("Email is not configured on this server (SMTP_* variables).");
   const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const href = link ? (link.startsWith("http") ? link : `${appUrl}${link}`) : appUrl;
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:auto;color:#0f172a">
-  <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(subject)}</h2>
-  <p style="white-space:pre-line;line-height:1.5;margin:0 0 16px">${escapeHtml(text)}</p>
-  <a href="${escapeHtml(href)}" style="display:inline-block;background:#2563eb;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none">Open Due Reminder</a>
-  <p style="color:#64748b;font-size:12px;margin-top:24px">You receive this because email reminders are enabled in Due Reminder settings.</p></div>`;
+  const footer = opts.footer ?? "You receive this because email reminders are on in Due Reminder → Settings → Notifications.";
+  // Plain, readable email in the app's paper-and-ink style; one ink-green link.
+  const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:auto;color:#1D1C1A;background:#FCFBF9;padding:24px">
+  <p style="font-family:Georgia,'Times New Roman',serif;font-size:15px;margin:0 0 20px;color:#57534E">Due Reminder</p>
+  <h2 style="font-size:18px;font-weight:600;margin:0 0 12px">${escapeHtml(subject)}</h2>
+  <p style="white-space:pre-line;line-height:1.55;margin:0 0 20px;font-size:15px">${escapeHtml(text)}</p>
+  <a href="${escapeHtml(href)}" style="display:inline-block;background:#1A6B52;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none;font-size:14px;font-weight:500">${escapeHtml(opts.button ?? "Open Due Reminder")}</a>
+  <p style="color:#78716C;font-size:12px;margin-top:28px;border-top:1px solid #E7E4DF;padding-top:12px">${escapeHtml(footer)}</p></div>`;
   const info = await t.sendMail({ from: process.env.SMTP_FROM, to, subject, text: `${text}\n\n${href}`, html });
   return { messageId: info.messageId };
 }

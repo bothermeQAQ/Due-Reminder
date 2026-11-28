@@ -7,7 +7,9 @@
  *    Dedupe key includes the due timestamp, so a deadline change re-arms reminders.
  *  - Overdue alerts: once per (task, due date), within 7 days after the deadline.
  *  - Daily digest: once per local day at the user's digest hour.
- *  - Delivery: pending email/push deliveries are sent with up to 3 attempts.
+ *  - Offsets: task override › course override › the user's defaults. Muted or archived courses get none.
+ *  - Delivery: pending email/push deliveries are sent with up to 3 attempts (backoff from the last
+ *    attempt). A reminder whose task was completed meanwhile is not delivered.
  */
 import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
@@ -15,6 +17,7 @@ import type { DB } from "../db/client";
 import { courses, notificationDeliveries, notifications, pushSubscriptions, tasks, userSettings, users } from "../db/schema";
 import { emailConfigured, pushConfigured, sendEmail, sendPush } from "./channels";
 import { queueNotification } from "./queue";
+import { OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
 
 const DONE_SUBMISSION = ["submitted", "graded", "excused"];
 const EXAMS = ["exam", "midterm", "final"];
@@ -48,6 +51,8 @@ interface Row {
   task: typeof tasks.$inferSelect;
   courseCode: string | null;
   muted: boolean | null;
+  archived: boolean | null;
+  courseOffsets: number[] | null;
   timezone: string;
   offsets: number[];
   overdueAlerts: boolean;
@@ -58,7 +63,17 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
   const past = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
   const rows: Row[] = (
     await db
-      .select({ task: tasks, courseCode: courses.code, muted: courses.muted, timezone: users.timezone, offsets: userSettings.reminderOffsets, overdueAlerts: userSettings.overdueAlerts, demoExp: users.demoExpiresAt })
+      .select({
+        task: tasks,
+        courseCode: courses.code,
+        muted: courses.muted,
+        archived: courses.hidden,
+        courseOffsets: courses.reminderOffsets,
+        timezone: users.timezone,
+        offsets: userSettings.reminderOffsets,
+        overdueAlerts: userSettings.overdueAlerts,
+        demoExp: users.demoExpiresAt,
+      })
       .from(tasks)
       .innerJoin(users, eq(users.id, tasks.userId))
       .innerJoin(userSettings, eq(userSettings.userId, tasks.userId))
@@ -77,7 +92,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
   let reminders = 0;
   let overdue = 0;
   for (const r of rows) {
-    if (r.muted) continue;
+    if (r.muted || r.archived) continue;
     const t = r.task;
     if (DONE_SUBMISSION.includes(t.submissionStatus)) continue;
     const isExam = EXAMS.includes(t.type) || (t.type === "quiz" && !!t.startAt);
@@ -86,7 +101,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     const where = r.courseCode ? ` (${r.courseCode})` : "";
     const when = DateTime.fromJSDate(eventAt, { zone: r.timezone });
     const whenText = t.allDay ? when.toFormat("ccc LLL d") + " (time not specified)" : when.toFormat("ccc LLL d, h:mm a ZZZZ");
-    const off = activeOffset(eventAt, now, r.offsets ?? []);
+    const off = activeOffset(eventAt, now, t.reminderOffsets ?? r.courseOffsets ?? r.offsets ?? []);
     if (off !== null) {
       const created = await queueNotification(db, t.userId, {
         kind: "reminder",
@@ -128,28 +143,34 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
     const local = DateTime.fromJSDate(now, { zone: u.tz });
     if (local.hour < u.hour) continue;
     const dayEnd = local.plus({ days: 3 }).endOf("day").toJSDate();
+    const open = and(
+      eq(tasks.userId, u.userId),
+      isNull(tasks.deletedAt),
+      eq(tasks.status, "open"),
+      eq(tasks.lifecycle, "active"),
+      sql`${tasks.submissionStatus} NOT IN ('submitted','graded','excused')`,
+      // Archived and muted courses stay out of the digest.
+      sql`(${courses.id} IS NULL OR (NOT ${courses.hidden} AND NOT ${courses.muted}))`,
+    );
     const upcoming = await db
       .select({ title: tasks.title, dueAt: tasks.dueAt, code: courses.code, allDay: tasks.allDay })
       .from(tasks)
       .leftJoin(courses, eq(courses.id, tasks.courseId))
-      .where(
-        and(eq(tasks.userId, u.userId), isNull(tasks.deletedAt), eq(tasks.status, "open"), eq(tasks.lifecycle, "active"), sql`${tasks.submissionStatus} NOT IN ('submitted','graded','excused')`, gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)),
-      )
+      .where(and(open, gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)))
       .orderBy(tasks.dueAt)
       .limit(15);
     const [{ n: overdueCount }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(tasks)
-      .where(
-        and(eq(tasks.userId, u.userId), isNull(tasks.deletedAt), eq(tasks.status, "open"), eq(tasks.lifecycle, "active"), sql`${tasks.submissionStatus} NOT IN ('submitted','graded','excused')`, lt(tasks.dueAt, now), gt(tasks.dueAt, new Date(now.getTime() - 14 * 86400000))),
-      );
+      .leftJoin(courses, eq(courses.id, tasks.courseId))
+      .where(and(open, sql`${tasks.type} NOT IN ('exam','midterm','final')`, lt(tasks.dueAt, now), gt(tasks.dueAt, new Date(now.getTime() - OVERDUE_WINDOW_DAYS * 86400000))));
     if (upcoming.length === 0 && Number(overdueCount) === 0) continue;
     const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.dueAt!, { zone: u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
     const created = await queueNotification(db, u.userId, {
       kind: "digest",
       title: `Daily digest: ${[upcoming.length ? `${upcoming.length} due in the next 3 days` : "", Number(overdueCount) ? `${overdueCount} overdue` : ""].filter(Boolean).join(", ")}`,
       body: lines.join("\n") || "Nothing due in the next 3 days.",
-      url: "/dashboard",
+      url: "/today",
       dedupeKey: `digest:${local.toISODate()}`,
     });
     if (created) sent++;
@@ -157,26 +178,56 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
   return sent;
 }
 
+/**
+ * Claim deliveries atomically so two workers (or a tick that outlived its lease) can never send the
+ * same email/push twice: rows move to "sending" inside one UPDATE … FOR UPDATE SKIP LOCKED. A row left
+ * in "sending" by a crashed worker is retried after 10 minutes (at-least-once after a crash).
+ */
+async function claimDeliveries(db: DB, now: Date, limit: number): Promise<string[]> {
+  const res = await db.execute(sql`
+    UPDATE ${notificationDeliveries} SET status = 'sending', last_attempt_at = ${now}
+    WHERE id IN (
+      SELECT id FROM ${notificationDeliveries}
+      WHERE channel IN ('email', 'push') AND attempts < 3 AND (
+        status = 'pending'
+        OR (status = 'failed' AND coalesce(last_attempt_at, created_at) + make_interval(mins => power(2, attempts)::int) <= ${now})
+        OR (status = 'sending' AND last_attempt_at < ${new Date(now.getTime() - 10 * 60_000)})
+      )
+      ORDER BY created_at
+      LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id`);
+  const rows = (res as unknown as { rows?: Array<{ id: string }> }).rows ?? (res as unknown as Array<{ id: string }>);
+  return rows.map((r) => r.id);
+}
+
 export async function deliverPending(db: DB, now = new Date(), limit = 100): Promise<{ sent: number; failed: number; skipped: number }> {
+  const ids = await claimDeliveries(db, now, limit);
+  if (!ids.length) return { sent: 0, failed: 0, skipped: 0 };
   const pending = await db
-    .select({ d: notificationDeliveries, n: notifications, email: users.email, notifyEmail: userSettings.notificationEmail })
+    .select({ d: notificationDeliveries, n: notifications, email: users.email, notifyEmail: userSettings.notificationEmail, task: { status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt } })
     .from(notificationDeliveries)
     .innerJoin(notifications, eq(notifications.id, notificationDeliveries.notificationId))
     .innerJoin(users, eq(users.id, notificationDeliveries.userId))
     .leftJoin(userSettings, eq(userSettings.userId, notificationDeliveries.userId))
-    .where(and(inArray(notificationDeliveries.status, ["pending", "failed"]), lt(notificationDeliveries.attempts, 3), inArray(notificationDeliveries.channel, ["email", "push"])))
-    .limit(limit);
+    .leftJoin(tasks, eq(tasks.id, notifications.taskId))
+    .where(inArray(notificationDeliveries.id, ids));
   let sent = 0;
   let failed = 0;
   let skipped = 0;
-  for (const { d, n, email, notifyEmail } of pending) {
-    // Simple backoff for failed attempts: 2^attempts minutes.
-    if (d.status === "failed" && d.createdAt.getTime() + 2 ** d.attempts * 60000 > now.getTime()) continue;
+  for (const { d, n, email, notifyEmail, task } of pending) {
     const mark = (status: string, err?: string | null) =>
       db
         .update(notificationDeliveries)
-        .set({ status, attempts: d.attempts + 1, lastError: err ?? null, sentAt: status === "sent" ? now : null })
+        .set({ status, attempts: d.attempts + 1, lastError: err ?? null, sentAt: status === "sent" ? now : null, lastAttemptAt: now })
         .where(eq(notificationDeliveries.id, d.id));
+    // Don't deliver a late retry of a reminder for something already finished.
+    if ((n.kind === "reminder" || n.kind === "overdue") && task && (task.status === "done" || DONE_SUBMISSION.includes(task.submissionStatus) || task.lifecycle !== "active" || task.deletedAt)) {
+      await db.update(notificationDeliveries).set({ status: "skipped", lastError: "The task was completed or removed before delivery." }).where(eq(notificationDeliveries.id, d.id));
+      skipped++;
+      continue;
+    }
     try {
       if (d.channel === "email") {
         if (!emailConfigured()) {
