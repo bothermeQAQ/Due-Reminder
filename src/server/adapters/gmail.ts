@@ -207,7 +207,7 @@ export class GmailClient {
     do {
       const page = await this.req<{ messages?: Array<{ id: string; threadId: string }>; nextPageToken?: string }>("/gmail/v1/users/me/messages", {
         q,
-        maxResults: Math.min(100, max - out.length),
+        maxResults: Math.min(500, max - out.length), // Gmail's page maximum
         pageToken,
       });
       out.push(...(page.messages ?? []));

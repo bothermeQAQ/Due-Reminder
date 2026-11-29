@@ -155,7 +155,7 @@ export async function startGmailOAuth(db: DB, user: User): Promise<string> {
   if (!cfg) throw new ApiError(400, "Gmail isn't configured on this server yet (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). See docs/SETUP.md.", "configuration_required");
   const { verifier, challenge } = pkcePair();
   const state = await createState(db, user.id, "gmail", verifier);
-  return gmailAuthorizeUrl(cfg, state, challenge, user.email.includes("@") ? undefined : undefined);
+  return gmailAuthorizeUrl(cfg, state, challenge);
 }
 
 export async function finishGmailOAuth(db: DB, user: User, code: string, state: string): Promise<string> {
@@ -165,32 +165,32 @@ export async function finishGmailOAuth(db: DB, user: User, code: string, state: 
   const tokens = await exchangeGmailCode(cfg, code, st.codeVerifier!);
   const client = new GmailClient(async () => tokens.accessToken, async () => null);
   const profile = await client.getProfile();
-  const ctx = await userContext(db, user);
-  const existing = (await db.select().from(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, "gmail"))))[0];
-  const prevFilters = (existing?.config.filters as GmailFilters | undefined) ?? null;
-  const filters: GmailFilters = prevFilters ?? { ...DEFAULT_GMAIL_FILTERS };
-  void ctx;
+  const email = profile.emailAddress.trim().toLowerCase();
+  const all = await db.select().from(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, "gmail")));
+  // Only a connection for the *same* Google account is updated. A different account is a different
+  // mailbox: it must not inherit the old account's refresh token, "read up to" point or read-message
+  // list (that mixed two mailboxes and skipped the new one's history).
+  const same = all.find((i) => String(i.config.email ?? "").toLowerCase() === email);
+  const prev = same ? decryptJson<GmailTokens>(same.secretEnc) : null;
+  const refreshToken = tokens.refreshToken ?? prev?.refreshToken;
+  if (!refreshToken) throw new ApiError(400, "Google didn't grant offline access, so Due Reminder couldn't keep syncing. Remove Due Reminder at myaccount.google.com/permissions and connect again.", "no_refresh_token");
+  const filters: GmailFilters = (same?.config.filters as GmailFilters | undefined) ?? (all[0]?.config.filters as GmailFilters | undefined) ?? { ...DEFAULT_GMAIL_FILTERS };
   const values = {
     status: "connected",
     label: `Gmail (${profile.emailAddress})`,
-    config: { email: profile.emailAddress, filters, scope: tokens.scope ?? null },
-    secretEnc: encryptJson(tokens),
+    config: { ...(same?.config ?? {}), email: profile.emailAddress, filters, scope: tokens.scope ?? null },
+    secretEnc: encryptJson({ ...tokens, refreshToken }),
     lastError: null,
     nextSyncAt: new Date(),
     consecutiveFailures: 0,
+    lockedUntil: null,
     updatedAt: new Date(),
   };
-  let id: string;
-  if (existing) {
-    // Keep the previous refresh token if Google didn't send a new one.
-    const prev = decryptJson<GmailTokens>(existing.secretEnc);
-    if (!tokens.refreshToken && prev?.refreshToken) values.secretEnc = encryptJson({ ...tokens, refreshToken: prev.refreshToken });
-    await db.update(integrations).set(values).where(eq(integrations.id, existing.id));
-    id = existing.id;
-  } else {
-    id = (await db.insert(integrations).values({ userId: user.id, kind: "gmail", ...values }).returning())[0].id;
+  if (same) {
+    await db.update(integrations).set(values).where(eq(integrations.id, same.id));
+    return same.id;
   }
-  return id;
+  return (await db.insert(integrations).values({ userId: user.id, kind: "gmail", cursor: {}, ...values }).returning())[0].id;
 }
 
 export async function startCanvasOAuth(db: DB, user: User, baseUrlRaw: string): Promise<string> {
@@ -317,7 +317,7 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
         lastSyncStatus: "ok",
         lastError: out.warnings.length ? out.warnings.slice(0, 3).join(" ") : null,
         consecutiveFailures: 0,
-        nextSyncAt: ctx.settings.syncIntervalMinutes > 0 ? new Date(Date.now() + interval * 60 * 1000) : null,
+        nextSyncAt: ctx.settings.syncIntervalMinutes > 0 ? new Date(Date.now() + (out.continueSoon ? 2 : interval) * 60 * 1000) : null,
         lockedUntil: null,
         cursor: out.cursor ?? leased.cursor,
         secretEnc: out.secretEnc ?? leased.secretEnc,
@@ -351,6 +351,8 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
 interface KindOutput {
   stats: Record<string, number>;
   warnings: string[];
+  /** More work is waiting (e.g. a Gmail backlog): run again in a couple of minutes. */
+  continueSoon?: boolean;
   batchId?: string | null;
   cursor?: Record<string, unknown>;
   secretEnc?: string;
@@ -449,36 +451,63 @@ async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<Re
   const after = lastEpoch ? lastEpoch - 3600 : Date.now() / 1000 - filters.lookbackDays * 86400;
   const q = buildGmailQuery(filters, after);
   const startedEpoch = Math.floor(Date.now() / 1000);
-  const ids = await client.listMessageIds(q, 100);
-  const seen = ids.length
-    ? new Set((await db.select({ id: processedMessages.messageId }).from(processedMessages).where(and(eq(processedMessages.integrationId, integ.id), inArray(processedMessages.messageId, ids.map((i) => i.id))))).map((r) => r.id))
-    : new Set<string>();
+  // Every match is listed (ids only, 500 per page). Gmail returns newest first.
+  const maxList = Number(process.env.GMAIL_MAX_LIST ?? 2000);
+  const listed = await client.listMessageIds(q, maxList + 1);
+  const truncated = listed.length > maxList;
+  const ids = listed.slice(0, maxList);
+  const seen = new Set<string>();
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500).map((x) => x.id);
+    for (const r of await db.select({ id: processedMessages.messageId }).from(processedMessages).where(and(eq(processedMessages.integrationId, integ.id), inArray(processedMessages.messageId, chunk)))) seen.add(r.id);
+  }
+  // Oldest first, so a later extension is applied after the original announcement. A run reads a
+  // bounded number of messages; the rest wait for the next run (which is scheduled soon).
+  const unseen = [...ids].reverse().filter((m) => !seen.has(m.id));
+  const perRun = Number(process.env.GMAIL_MAX_PER_RUN ?? 150);
+  const batch = unseen.slice(0, perRun);
+  const remaining = unseen.length - batch.length;
   const candidates: Candidate[] = [];
   const warnings: string[] = [];
-  let processed = 0;
-  // Oldest first so later messages (e.g. an extension after a reminder) are applied last.
-  for (const m of [...ids].reverse()) {
-    if (seen.has(m.id)) continue;
+  const processedRows: Array<typeof processedMessages.$inferInsert> = [];
+  for (const m of batch) {
+    // A network/API failure aborts the run before anything is marked processed (nothing is lost).
     const raw = await client.getRaw(m.id);
-    const parsed = await parseRawEmail(Buffer.from(raw.raw, "base64url"));
-    const ex = extractFromEmail(parsed, {
-      sourceType: "gmail",
-      messageKey: `gmail:${m.id}`,
-      timezone: ctx.tz,
-      term: ctx.term,
-      monitoredCourses: filters.courses.length ? filters.courses : undefined,
-      sourceUrl: gmailWebLink(parsed.messageId, m.id),
-    });
-    candidates.push(...ex.candidates.map((c) => ({ ...c, sourceUrl: gmailWebLink(parsed.messageId, m.id), evidenceLocation: { ...(c.evidenceLocation ?? {}), gmailId: m.id } })));
-    warnings.push(...ex.warnings);
-    await db
-      .insert(processedMessages)
-      .values({ userId: user.id, integrationId: integ.id, messageId: m.id, threadId: m.threadId, rfcMessageId: parsed.messageId, subject: parsed.subject.slice(0, 300), sender: parsed.from.address, sentAt: parsed.date, classification: ex.classification, itemsFound: ex.candidates.length })
-      .onConflictDoNothing();
-    processed++;
+    try {
+      const parsed = await parseRawEmail(Buffer.from(raw.raw, "base64url"));
+      const ex = extractFromEmail(parsed, {
+        sourceType: "gmail",
+        messageKey: `gmail:${m.id}`,
+        timezone: ctx.tz,
+        term: ctx.term,
+        monitoredCourses: filters.courses.length ? filters.courses : undefined,
+        sourceUrl: gmailWebLink(parsed.messageId, m.id),
+      });
+      candidates.push(...ex.candidates.map((c) => ({ ...c, sourceUrl: gmailWebLink(parsed.messageId, m.id), evidenceLocation: { ...(c.evidenceLocation ?? {}), gmailId: m.id } })));
+      warnings.push(...ex.warnings);
+      processedRows.push({ userId: user.id, integrationId: integ.id, messageId: m.id, threadId: m.threadId, rfcMessageId: parsed.messageId, subject: parsed.subject.slice(0, 300), sender: parsed.from.address, sentAt: parsed.date, classification: ex.classification, itemsFound: ex.candidates.length });
+    } catch (e) {
+      // One unreadable email must not block every later one: record it and move on.
+      warnings.push(`One email couldn't be read and was skipped (${(e as Error).message.slice(0, 80)}).`);
+      processedRows.push({ userId: user.id, integrationId: integ.id, messageId: m.id, threadId: m.threadId, classification: "unreadable", itemsFound: 0 });
+    }
   }
+  // Tasks first, then the "processed" marks: if the server stops in between, the next run reads the
+  // same emails again, which is harmless (imports are idempotent). The reverse order lost emails.
   const out = await applyResult(db, user, integ, { candidates, warnings }, `Gmail sync ${DateTime.now().setZone(ctx.tz).toFormat("LLL d, h:mm a")}`, { bulk: firstSync });
-  return { ...out, stats: { ...out.stats, messagesMatched: ids.length, messagesProcessed: processed, apiCalls: client.calls }, cursor: { ...integ.cursor, lastSyncEpoch: startedEpoch, lastQuery: q }, secretEnc: newSecret };
+  if (processedRows.length) await db.insert(processedMessages).values(processedRows).onConflictDoNothing();
+  const complete = !truncated && remaining === 0;
+  if (remaining > 0) out.warnings.push(`${remaining} more matching email${remaining === 1 ? "" : "s"} will be read on the next sync.`);
+  if (truncated) out.warnings.push(`More than ${maxList} emails match your Gmail filters, so older ones aren't read yet. Narrow the senders or course codes in Filters.`);
+  return {
+    ...out,
+    stats: { ...out.stats, messagesMatched: ids.length, messagesProcessed: batch.length, messagesRemaining: remaining, apiCalls: client.calls },
+    // Only move the "read up to" point once everything up to now has been read; otherwise the next run
+    // repeats the same window and skips what it already read.
+    cursor: complete ? { ...integ.cursor, lastSyncEpoch: startedEpoch, lastQuery: q } : { ...integ.cursor, lastQuery: q },
+    secretEnc: newSecret,
+    continueSoon: remaining > 0,
+  };
 }
 
 /**
