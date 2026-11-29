@@ -20,6 +20,10 @@ describe("public UCSD course formats", () => {
     const { blocks } = htmlToBlocks("<table><tr><th>Week<th>Methodology: assignments are due on Mondays at 11:59PM<th>Project<tr><td>9<td>MA 7 (due Nov. 30th)<td></table>");
     expect(parse(blocks)).toMatchObject([{ title: "Methodology Assignment 7", dueAt: "2026-12-01T07:59:00Z", allDay: false }]);
   });
+  it("extracts the dated participation row and its header time", () => {
+    const { blocks } = htmlToBlocks("<table><tr><th>Week<th>Participation Assignments are due on each Sunday by 11.59pm<tr><td>1<td>PA for Week 1 due on Sunday, Oct 4th</table>");
+    expect(parse(blocks)).toMatchObject([{ title: "Participation Assignment 1", dueAt: "2026-10-05T06:59:00Z", allDay: false }]);
+  });
   it("keeps a relative late-work policy out of the task list", () => {
     expect(parse([{ text: "Assignments will not be accepted 48 hours after the due date." }])).toEqual([]);
   });

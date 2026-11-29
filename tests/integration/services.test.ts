@@ -5,9 +5,9 @@ import { createTestDb, createUser } from "../helpers/db";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
 import { ingestCandidates } from "../../src/server/engine/ingest";
-import { getTaskDetail, listTasks, updateTask, deleteTask, resolveConflict, listPendingConflicts } from "../../src/server/services/tasks";
+import { getTaskDetail, listTasks, taskPatchSchema, updateTask, deleteTask, resolveConflict, listPendingConflicts } from "../../src/server/services/tasks";
 import { importUpload, importText } from "../../src/server/services/uploads";
-import { commitBatch, getBatch, updateItem } from "../../src/server/services/imports";
+import { createBatch, commitBatch, getBatch, updateItem, setAllDecisions, routeCandidates } from "../../src/server/services/imports";
 import { createDemoUser } from "../../src/server/services/demo";
 import { getDashboard } from "../../src/server/services/dashboard";
 import { deleteAccount, exportData, signup, login } from "../../src/server/services/accounts";
@@ -62,6 +62,61 @@ describe("accounts", () => {
 });
 
 describe("import review flow", () => {
+  it("refreshes a within-batch match after editing and commits separate identities", async () => {
+    const user = await createUser(db, "review-match@example.edu");
+    const first = cand("Homework 1", "2026-12-01T07:59:00Z");
+    const second = { ...first, externalId: "different-source-item", title: "Homework 9", number: "9" };
+    const id = await createBatch(db, user.id, { sourceType: "canvas_ics", label: "Test import", candidates: [first, second] });
+    const row = (await getBatch(db, user.id, id)).items![1];
+    await updateItem(db, user.id, id, row.id, { title: "Homework 1: Report" });
+    const getRow = async () => (await getBatch(db, user.id, id)).items![1];
+    expect(await getRow()).toMatchObject({ canSeparate: true, previewNote: expect.stringContaining(first.title) });
+    await updateItem(db, user.id, id, row.id, { mergeInto: "new" });
+    expect(await getRow()).toMatchObject({ keepSeparate: true, previewAction: "create" });
+    await updateItem(db, user.id, id, row.id, { mergeInto: null });
+    expect((await getRow()).canSeparate).toBe(true);
+    await updateItem(db, user.id, id, row.id, { mergeInto: "new" });
+    expect((await commitBatch(db, user.id, id)).stats?.created).toBe(2);
+    expect(await getRow()).toMatchObject({ previewAction: "create", resultTaskId: expect.any(String) });
+    await expect(setAllDecisions(db, user.id, id, "rejected")).rejects.toMatchObject({ status: 409 });
+    expect((await ingestCandidates(db, user.id, [first, second])).stats.created).toBe(0);
+    expect((await listTasks(db, user.id, {})).map(t => t.title).sort()).toEqual(["Homework 1", "Homework 1: Report"]);
+    const [created] = (await listTasks(db, user.id, {})).filter(t => t.title === first.title);
+    await updateTask(db, user.id, created.id, taskPatchSchema.parse({ title: "My first report" }));
+    expect((await getTaskDetail(db, user.id, created.id)).type).toBe("homework");
+    await ingestCandidates(db, user.id, [first]);
+    expect((await getTaskDetail(db, user.id, created.id)).title).toBe("My first report");
+  });
+
+  it("routes a high-confidence website match to review and applies its saved split on resync", async () => {
+    const user = await createUser(db);
+    const original = cand("Final Project", "2026-12-05T07:59:00Z");
+    await ingestCandidates(db, user.id, [original]);
+    const site = { ...original, sourceType: "web" as const, externalId: "course-site-proposal", title: "Final Project Proposal" };
+    const sync = () => routeCandidates(db, user.id, [site], { sourceType: "web", label: "Course schedule" });
+    const first = await sync();
+    expect(first).toMatchObject({ applied: 0, review: 1 });
+    const [row] = (await getBatch(db, user.id, first.batchId!)).items!;
+    expect(row).toMatchObject({ canSeparate: true, previewNote: expect.stringContaining("Final Project") });
+    await updateItem(db, user.id, first.batchId!, row.id, { mergeInto: "new" });
+    await commitBatch(db, user.id, first.batchId!);
+    expect(await sync()).toMatchObject({ created: 0, review: 0 });
+    expect(await listTasks(db, user.id, {})).toHaveLength(2);
+  });
+
+  it("uses a shared platform ID even if a split decision was saved earlier", async () => {
+    const user = await createUser(db);
+    const first = { ...cand("Homework 1", "2026-12-01T07:59:00Z"), crossKeys: ["canvas:example.edu:assignment:123"] };
+    const second = { ...first, sourceType: "canvas_api" as const, externalId: "api-123" };
+    await ingestCandidates(db, user.id, [first]);
+    const id = await createBatch(db, user.id, { sourceType: "canvas_api", label: "Canvas", candidates: [second] });
+    const [row] = (await getBatch(db, user.id, id)).items!;
+    expect(row.canSeparate).toBe(false);
+    await updateItem(db, user.id, id, row.id, { mergeInto: "new", decision: "accepted" });
+    expect((await getBatch(db, user.id, id)).items![0].keepSeparate).toBe(false);
+    expect((await commitBatch(db, user.id, id)).stats?.created).toBe(0);
+  });
+
   it("syllabus PDF → review → edit → commit; re-importing the same PDF creates no duplicates", async () => {
     const u = await createUser(db, "frank@example.edu");
     await createTerm(db, u, { presetId: "ucsd-fa26" });

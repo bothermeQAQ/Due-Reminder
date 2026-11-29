@@ -35,6 +35,8 @@ export interface IngestItemResult {
   title: string;
   note?: string;
   changes?: string[];
+  canSeparate?: boolean;
+  matchedTitle?: string;
   possibleTaskId?: string;
   possibleTaskTitle?: string;
   matchReasons?: string[];
@@ -48,6 +50,8 @@ export interface IngestOptions {
   notify?: boolean;
   /** First sync of a source: summarise instead of one "new task" notification per item. */
   bulk?: boolean;
+  /** Original source titles for rows the student explicitly renamed in review. */
+  originalTitles?: Record<number, string>;
   /** Import review: user chose to merge candidate i into this task. */
   forceTaskIds?: Record<number, string | "new">;
 }
@@ -68,6 +72,7 @@ interface State {
   sourcesByTask: Map<string, TaskSource[]>;
   sourceByIdentity: Map<string, TaskSource>;
   isDemo: boolean;
+  userNamedTasks: Set<string>;
 }
 
 const idKey = (t: string, e: string) => `${t}|${e}`;
@@ -84,7 +89,9 @@ async function loadState(db: DB, userId: string): Promise<State> {
     sourcesByTask.get(s.taskId)!.push(s);
     sourceByIdentity.set(idKey(s.sourceType, s.externalId), s);
   }
-  return { courses: courseRows, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo };
+  const editedTitles = await db.selectDistinct({ id: taskChanges.taskId }).from(taskChanges)
+    .where(and(eq(taskChanges.userId, userId), eq(taskChanges.field, "title"), eq(taskChanges.kind, "user")));
+  return { userNamedTasks: new Set(editedTitles.map(row => row.id)), courses: courseRows, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo };
 }
 
 function toMatchable(t: Task, sources: TaskSource[]): MatchableTask {
@@ -163,6 +170,15 @@ async function ingestWithin(tx: DB, userId: string, input: Candidate[], opts: In
     }
     const c = parsed.data;
     const res = await ingestOne(tx, userId, c, state, opts, now, opts.forceTaskIds?.[i]);
+    const originalTitle = opts.originalTitles?.[i];
+    if (originalTitle && res.taskId && res.title === stripCourseSuffix(c.title).title
+      && ["created", "updated", "linked", "unchanged", "conflict"].includes(res.action)) {
+      await tx.insert(taskChanges).values({
+        userId, taskId: res.taskId, field: "title", kind: "user", sourceType: "manual",
+        oldValue: res.matchedTitle ?? originalTitle, newValue: res.title, evidence: "Renamed in import review", changedAt: now,
+      });
+      state.userNamedTasks.add(res.taskId);
+    }
     results.push(res);
     switch (res.action) {
       case "created":
@@ -215,6 +231,7 @@ async function ingestOne(
   let task: Task | undefined;
   let source: TaskSource | undefined = existingSource;
   let matchNote: string | undefined;
+  let canSeparate = false;
 
   const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo });
   const courseId = course?.id ?? null;
@@ -234,10 +251,17 @@ async function ingestOne(
   } else if (forced && forced !== "new") {
     task = state.tasks.find((t) => t.id === forced);
     matchNote = "merged by you";
-  } else if (forced !== "new") {
+  } else {
     const pool = state.tasks.map((t) => toMatchable(t, state.sourcesByTask.get(t.id) ?? []));
     const { match, possible, ambiguous } = bestMatch({ ...c, title: cleanTitle }, courseId, pool);
+    // A split overrides a title/date suggestion. A shared platform ID still identifies one task.
+    const changeOnly = c.intent === "cancellation" || c.intent === "submission";
+    if (match && match.score < 1 && forced === "new" && !changeOnly) {
+      const created = await createTask(tx, userId, c, cleanTitle, courseId, state, opts, now);
+      return { ...created, possibleTaskId: match.task.id, possibleTaskTitle: match.task.title };
+    }
     if (match) {
+      canSeparate = match.score < 1 && !changeOnly;
       task = state.tasks.find((t) => t.id === match.task.id);
       matchNote = `matched existing task (${match.reasons.join(", ")})`;
     } else if (possible && (c.intent === "cancellation" || c.intent === "submission")) {
@@ -265,6 +289,7 @@ async function ingestOne(
   }
 
   // ── Existing task ──
+  const matchedTitle = task.title;
   if (!source) source = await insertSource(tx, userId, task.id, c, opts, now, state);
   if (task.deletedAt) {
     await touchSource(tx, source, c, now);
@@ -272,10 +297,10 @@ async function ingestOne(
   }
   const changes = await updateTask(tx, userId, task, source, c, state, opts, now, !!existingSource);
   await touchSource(tx, source, c, now);
-  if (changes.conflict) return { action: "conflict", taskId: task.id, title: task.title, note: changes.conflict, changes: changes.applied };
+  if (changes.conflict) return { action: "conflict", canSeparate, matchedTitle, taskId: task.id, title: task.title, note: changes.conflict, changes: changes.applied };
   if (changes.cancelled) return { action: "cancelled", taskId: task.id, title: task.title, changes: changes.applied };
-  if (changes.applied.length) return { action: "updated", taskId: task.id, title: task.title, changes: changes.applied, note: matchNote };
-  return { action: existingSource ? "unchanged" : "linked", taskId: task.id, title: task.title, note: matchNote };
+  if (changes.applied.length) return { action: "updated", canSeparate, matchedTitle, taskId: task.id, title: task.title, changes: changes.applied, note: matchNote };
+  return { action: existingSource ? "unchanged" : "linked", canSeparate, matchedTitle, taskId: task.id, title: task.title, note: matchNote };
 }
 
 async function insertSource(tx: DB, userId: string, taskId: string, c: Candidate, opts: IngestOptions, now: Date, state: State): Promise<TaskSource> {
@@ -554,7 +579,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   const myAuth = SOURCE_AUTHORITY[c.sourceType];
   const otherMax = Math.max(0, ...sources.filter((s) => s.id !== source.id).map((s) => SOURCE_AUTHORITY[s.sourceType as SourceType]));
   const cleanTitle = stripCourseSuffix(c.title).title;
-  if (myAuth > otherMax && cleanTitle && cleanTitle !== task.title && !sources.some((s) => s.sourceType === "manual")) {
+  if (!state.userNamedTasks.has(task.id) && myAuth > otherMax && cleanTitle && cleanTitle !== task.title && !sources.some((s) => s.sourceType === "manual")) {
     patch.title = cleanTitle;
     patch.normalizedTitle = normalizeTitle(cleanTitle);
     patch.taskNumber = c.number ?? extractNumber(cleanTitle) ?? task.taskNumber;

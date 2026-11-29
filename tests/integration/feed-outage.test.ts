@@ -5,12 +5,14 @@ import { createTestDb, createUser } from "../helpers/db";
 import { startMockServer } from "../helpers/mock-server";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
-import { runSync } from "../../src/server/services/integrations";
+import { addWebSource, runSync } from "../../src/server/services/integrations";
+import { commitBatch } from "../../src/server/services/imports";
 import { encryptJson } from "../../src/server/security/crypto";
 
 let db: DB;
 let close: () => Promise<void>;
 let srv: Awaited<ReturnType<typeof startMockServer>>;
+let websiteAvailable = true;
 let mode: "ok" | "down" | "reset" = "ok";
 
 beforeAll(async () => {
@@ -18,6 +20,12 @@ beforeAll(async () => {
   ({ db, close } = await createTestDb());
   const feed = readFileSync("tests/fixtures/samples/canvas-feed.ics", "utf8");
   srv = await startMockServer((req, res) => {
+    if (req.url === "/course") {
+      res.writeHead(200, { "content-type": "text/html" });
+      return res.end(websiteAvailable
+        ? "<h1>CSE 100</h1><p>Homework 1 due December 12, 2026 at 5pm.</p>"
+        : "<h1>Scheduled maintenance</h1><p>Please return later.</p>");
+    }
     if (mode === "down") {
       res.writeHead(503);
       return res.end("Service Unavailable");
@@ -65,5 +73,38 @@ describe("Canvas feed outage and reset (scenario 9)", () => {
     await runSync(db, integ.id, userId, "auto");
     [i] = await db.select().from(s.integrations).where(eq(s.integrations.id, integ.id));
     expect(i.status).toBe("authorization_required");
+  });
+});
+
+describe("course website outage", () => {
+  it("retains reviewed deadlines when a maintenance page returns HTTP 200", async () => {
+    const user = await createUser(db);
+    const url = `${srv.url}/course`;
+    const { integration, batchId } = await addWebSource(db, user, url);
+    expect(batchId).toBeTruthy();
+    await commitBatch(db, user.id, batchId!);
+    const [task] = await db.select().from(s.tasks).where(eq(s.tasks.userId, user.id));
+    expect(task.lifecycle).toBe("active");
+
+    websiteAvailable = false;
+    try {
+      const result = await runSync(db, integration.id, user.id, "auto");
+      expect(result).toMatchObject({ status: "ok", stats: { found: 0, removed: 0 } });
+      const [source] = await db.select().from(s.integrations).where(eq(s.integrations.id, integration.id));
+      expect(source.lastError).toContain("Previously imported tasks were kept");
+      const [kept] = await db.select().from(s.tasks).where(eq(s.tasks.id, task.id));
+      expect(kept.lifecycle).toBe("active");
+      const [evidence] = await db.select().from(s.taskSources).where(eq(s.taskSources.taskId, task.id));
+      expect(evidence.removedAt).toBeNull();
+
+      const firstRead = await addWebSource(db, await createUser(db), url);
+      expect(firstRead.batchId).toBeNull();
+      expect(firstRead.integration.lastError).toContain("No deadlines found");
+      expect(firstRead.integration.lastError).not.toContain("Previously imported");
+    } finally {
+      websiteAvailable = true;
+    }
+    const recovered = await runSync(db, integration.id, user.id, "auto");
+    expect(recovered).toMatchObject({ status: "ok", stats: { found: 1, created: 0 } });
   });
 });

@@ -76,6 +76,10 @@ export function scoreMatch(
   }
   if (candCourseId && task.courseId && candCourseId !== task.courseId) return null;
   const candTitle = stripCourseSuffix(cand.title).title;
+  const assignmentSeries = (title: string) => title.match(/^(methodology|participation) assignment\b/i)?.[1].toLowerCase();
+  const series = assignmentSeries(candTitle);
+  const otherSeries = assignmentSeries(task.title);
+  if (series && otherSeries && series !== otherSeries) return null;
   const cn = cand.number ?? extractNumber(candTitle);
   const tn = task.taskNumber ?? extractNumber(task.title);
   if (cn && tn && cn.toLowerCase() !== tn.toLowerCase()) return null;

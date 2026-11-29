@@ -170,6 +170,8 @@ export interface IntegrationCatalogDTO {
 }
 
 export interface ImportItemDTO {
+  keepSeparate: boolean;
+  canSeparate: boolean;
   id: string;
   decision: "pending" | "accepted" | "rejected";
   previewAction: string | null;

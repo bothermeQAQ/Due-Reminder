@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { DateTime } from "luxon";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, localInputToIso, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
 import type { ImportBatchDTO, ImportItemDTO, TaskType } from "@/lib/types";
-import { Button, Checkbox, Dialog, Empty, ErrorText, Field, Input, Note, PageTitle, Select, Skeleton, cn, useToast } from "@/components/ui";
+import { Button, Dialog, Empty, ErrorText, Field, Input, Note, PageTitle, Select, Skeleton, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 
 const ACTION: Record<string, { label: string; tone: string }> = {
@@ -28,46 +28,44 @@ function when(c: ImportItemDTO["candidate"], tz: string) {
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
-function EditItem({ batchId, item, tz, onClose }: { batchId: string; item: ImportItemDTO; tz: string; onClose: () => void }) {
+type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "allDay">>;
+
+function EditItem({ item, tz, busy, onSave, onClose }: {
+  item: ImportItemDTO;
+  tz: string;
+  busy: boolean;
+  onSave: (fields: EditFields, onError: (error: unknown) => void) => Promise<void>;
+  onClose: () => void;
+}) {
   const c = item.candidate;
   const [title, setTitle] = useState(c.title);
   const [type, setType] = useState<TaskType>(c.type);
   const [courseCode, setCourseCode] = useState(c.courseCode ?? "");
   const [due, setDue] = useState(isoToLocalInput(c.dueAt, tz));
   const [late, setLate] = useState(isoToLocalInput(c.lateDueAt, tz));
-  const [separate, setSeparate] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const canMerge = ["merge", "update", "conflict"].includes(item.previewAction ?? "") || item.previewNote?.includes("Possible duplicate");
   return (
     <form
       className="space-y-4"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        setBusy(true);
-        try {
-          await api(`/api/imports/${batchId}/items/${item.id}`, {
-            method: "PATCH",
-            json: { title, type, courseCode: courseCode || null, dueAt: localInputToIso(due, tz), lateDueAt: localInputToIso(late, tz), allDay: false, ...(separate ? { mergeInto: "new" } : {}), decision: "accepted" },
-          });
-          await refreshAll();
-          onClose();
-        } catch (e2) {
-          setErr(e2);
-        } finally {
-          setBusy(false);
-        }
+        setErr(null);
+        void onSave({
+          title, type, courseCode: courseCode || null,
+          ...(due === isoToLocalInput(c.dueAt, tz) ? {} : { dueAt: localInputToIso(due, tz), allDay: false }),
+          ...(late === isoToLocalInput(c.lateDueAt, tz) ? {} : { lateDueAt: localInputToIso(late, tz) }),
+        }, setErr);
       }}
     >
       <blockquote className="border-l-2 border-line-strong pl-3 text-small leading-relaxed text-ink-2">
         {c.evidence}
         {c.page ? <span className="text-ink-3"> — page {c.page}</span> : null}
       </blockquote>
-      <Field label="Title">{(id) => <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+      <Field label="Title">{(id) => <Input disabled={busy} id={id} required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Type">
           {(id) => (
-            <Select id={id} value={type} onChange={(e) => setType(e.target.value as TaskType)}>
+            <Select disabled={busy} id={id} value={type} onChange={(e) => setType(e.target.value as TaskType)}>
               {Object.entries(TYPE_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -76,18 +74,17 @@ function EditItem({ batchId, item, tz, onClose }: { batchId: string; item: Impor
             </Select>
           )}
         </Field>
-        <Field label="Course code">{(id) => <Input id={id} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}</Field>
+        <Field label="Course code">{(id) => <Input disabled={busy} id={id} maxLength={60} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}</Field>
         <Field label="Due" hint={tz.replace(/_/g, " ")}>
-          {(id) => <Input id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />}
+          {(id) => <Input disabled={busy} id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />}
         </Field>
         <Field label="Late deadline" hint="Optional">
-          {(id) => <Input id={id} type="datetime-local" value={late} onChange={(e) => setLate(e.target.value)} />}
+          {(id) => <Input disabled={busy} id={id} type="datetime-local" value={late} onChange={(e) => setLate(e.target.value)} />}
         </Field>
       </div>
-      {canMerge && <Checkbox checked={separate} onChange={setSeparate} label="This is a different item — add it as its own task" />}
       <ErrorText error={err} />
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" loading={busy}>
@@ -105,32 +102,54 @@ export default function BatchPage() {
   const toast = useToast();
   const { data: b, error, mutate } = useApi<ImportBatchDTO>(`/api/imports/${id}`);
   const [editing, setEditing] = useState<ImportItemDTO | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"save" | "commit" | "discard" | null>(null);
+  const inFlight = useRef(false);
+  const busy = pending !== null;
   const open = b?.status === "pending_review";
 
-  const decide = async (item: ImportItemDTO, decision: "accepted" | "rejected") => {
-    await mutate((cur) => (cur ? { ...cur, items: cur.items!.map((i) => (i.id === item.id ? { ...i, decision } : i)) } : cur), { revalidate: false });
-    await api(`/api/imports/${id}/items/${item.id}`, { method: "PATCH", json: { decision } });
-    mutate();
-  };
-  const all = async (decision: "accepted" | "rejected") => {
-    await api(`/api/imports/${id}/decide-all`, { method: "POST", json: { decision } });
-    mutate();
-  };
-  const commit = async () => {
-    setBusy(true);
+  async function runAction(
+    action: NonNullable<typeof pending>,
+    request: () => Promise<void>,
+    onError: (error: unknown) => void = toast.error,
+  ) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(action);
     try {
-      const r = await api<{ stats: Record<string, number> | null }>(`/api/imports/${id}/commit`, { method: "POST" });
-      const s = r.stats;
-      toast(s ? `Added ${s.created} new, updated ${s.updated}${s.linked + s.unchanged ? `, ${s.linked + s.unchanged} already known` : ""}${s.conflicts ? ` · ${s.conflicts} disagreement${s.conflicts > 1 ? "s" : ""} to decide` : ""}` : "Nothing was selected");
-      await refreshAll();
-      router.push("/upcoming");
-    } catch (e) {
-      toast.error(e);
+      await request();
+    } catch (err) {
+      onError(err);
     } finally {
-      setBusy(false);
+      inFlight.current = false;
+      setPending(null);
     }
-  };
+  }
+
+  function patchItem(itemId: string, changes: object) {
+    return api(`/api/imports/${id}/items/${itemId}`, { method: "PATCH", json: changes });
+  }
+  const updateDecision = (item: ImportItemDTO, changes: { decision?: "accepted" | "rejected"; mergeInto?: "new" | null }) =>
+    runAction("save", async () => {
+      await patchItem(item.id, changes);
+      await mutate();
+    });
+  const all = (decision: "accepted" | "rejected") => runAction("save", async () => {
+    await api(`/api/imports/${id}/decide-all`, { method: "POST", json: { decision } });
+    await mutate();
+  });
+  const discard = () => runAction("discard", async () => {
+    await api(`/api/imports/${id}/discard`, { method: "POST" });
+    await refreshAll();
+    toast("Discarded — these items won’t be suggested again unless they change");
+    router.push("/review");
+  });
+  const commit = () => runAction("commit", async () => {
+    const r = await api<{ stats: Record<string, number> | null }>(`/api/imports/${id}/commit`, { method: "POST" });
+    const s = r.stats;
+    toast(s ? `Added ${s.created} new, updated ${s.updated}${s.linked + s.unchanged ? `, ${s.linked + s.unchanged} already known` : ""}${s.conflicts ? ` · ${s.conflicts} disagreement${s.conflicts > 1 ? "s" : ""} to decide` : ""}` : "Nothing was selected");
+    await refreshAll();
+    router.push("/upcoming");
+  });
 
   if (error) return <p className="text-danger">{(error as Error).message}</p>;
   if (!b) return <Skeleton rows={6} />;
@@ -159,22 +178,13 @@ export default function BatchPage() {
         actions={
           open && (
             <>
-              <Button size="sm" variant="ghost" onClick={() => all("accepted")}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => all("accepted")}>
                 Include all
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => all("rejected")}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => all("rejected")}>
                 Include none
               </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={async () => {
-                  await api(`/api/imports/${id}/discard`, { method: "POST" });
-                  await refreshAll();
-                  toast("Discarded — these items won’t be suggested again unless they change");
-                  router.push("/review");
-                }}
-              >
+              <Button size="sm" variant="danger" disabled={busy} loading={pending === "discard"} onClick={discard}>
                 Discard
               </Button>
             </>
@@ -198,10 +208,11 @@ export default function BatchPage() {
             const c = item.candidate;
             const act = ACTION[item.previewAction ?? "create"] ?? ACTION.create;
             const on = item.decision === "accepted";
+            const showAction = on && b.status !== "discarded";
             const vague = c.dateStatus === "week_only" || c.dateStatus === "tbd" || c.dateStatus === "derived";
             return (
               <li key={item.id} className={cn("flex gap-3 border-b border-line py-3.5", !on && open && "opacity-70")}>
-                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]" disabled={!open} checked={on} onChange={(e) => decide(item, e.target.checked ? "accepted" : "rejected")} aria-label={`Include ${c.title}`} />
+                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]" disabled={!open || busy} checked={on} onChange={(e) => updateDecision(item, { decision: e.target.checked ? "accepted" : "rejected" })} aria-label={`Include ${c.title}`} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-body font-medium text-ink">{c.title}</span>
@@ -218,14 +229,20 @@ export default function BatchPage() {
                     {c.page ? ` — page ${c.page}` : ""}
                   </blockquote>
                   <p className="mt-1 text-meta">
-                    <span className={act.tone}>{act.label}</span>
+                    <span className={showAction ? act.tone : "text-ink-3"}>{showAction ? act.label : "Not included"}</span>
                     <span className="text-ink-3">
                       {" "}
                       · {Math.round(c.confidence * 100)}% sure{c.extractor === "ai" ? " · suggested by AI" : ""}
                       {c.edited ? " · edited by you" : ""}
                     </span>
                   </p>
-                  {item.previewNote && <p className="mt-0.5 text-meta text-ink-3">{item.previewNote}</p>}
+                  {showAction && item.previewNote && <p className="mt-0.5 text-meta text-ink-3">{item.previewNote}</p>}
+                  {open && on && item.keepSeparate && item.previewAction === "create" && <p className="text-small text-accent-text">Will be added as a separate task.</p>}
+                  {open && on && (item.canSeparate || item.keepSeparate) && (
+                    <Button size="sm" disabled={busy} onClick={() => updateDecision(item, { mergeInto: item.keepSeparate ? null : "new" })}>
+                      {item.keepSeparate ? "Use suggested match" : "Keep as two tasks"}
+                    </Button>
+                  )}
                   {c.warnings.length > 0 && <p className="mt-0.5 text-meta text-warn">{c.warnings.join(" ")}</p>}
                   {item.resultTaskId && (
                     <Link href={`/tasks?task=${item.resultTaskId}`} className="mt-1 inline-block text-meta text-accent-text hover:underline">
@@ -234,7 +251,7 @@ export default function BatchPage() {
                   )}
                 </div>
                 {open && (
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(item)}>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(item)}>
                     Edit
                   </Button>
                 )}
@@ -249,22 +266,24 @@ export default function BatchPage() {
             <span className="text-small text-ink-2 tnum">
               {accepted} of {items.length} included
             </span>
-            <Button variant="primary" loading={busy} onClick={commit} disabled={accepted === 0}>
+            <Button variant="primary" loading={pending === "commit"} onClick={commit} disabled={busy || accepted === 0}>
               Add {accepted} to my tasks
             </Button>
           </div>
         </div>
       )}
-      <Dialog open={!!editing} onClose={() => setEditing(null)} title="Edit before adding">
+      <Dialog open={!!editing} onClose={() => { if (!inFlight.current) setEditing(null); }} title="Edit before adding">
         {editing && (
           <EditItem
-            batchId={id}
             item={editing}
             tz={tz}
-            onClose={() => {
+            busy={busy}
+            onSave={(fields, onError) => runAction("save", async () => {
+              await patchItem(editing.id, { ...fields, decision: "accepted" });
+              await mutate();
               setEditing(null);
-              mutate();
-            }}
+            }, onError)}
+            onClose={() => setEditing(null)}
           />
         )}
       </Dialog>

@@ -404,8 +404,13 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     const changedDocs = src.docs.filter((d) => prev[d.viewUrl] !== d.contentHash).length;
     const r = extractFromDocuments(src.docs, { timezone: ctx.tz, term: ctx.term, course, sourceType: src.kind === "github" ? "github" : "web" }, { repoName: src.repoName });
     r.warnings.push(...src.warnings);
-    // A partial GitHub crawl cannot establish that an unseen assignment was removed.
-    if (src.warnings.length) delete r.snapshotIds;
+    // An empty extraction may be a temporary maintenance or sign-in page, not a deleted schedule.
+    if (!r.candidates.length) {
+      r.warnings.unshift(firstSync
+        ? "No deadlines found. Check that the course schedule is visible without signing in."
+        : "No deadlines found during this sync. Previously imported tasks were kept. Check whether the course schedule is still visible without signing in.");
+    }
+    if (!r.candidates.length || src.warnings.length) delete r.snapshotIds;
     const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed });
     return { ...out, stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs }, cursor: { ...integ.cursor, hashes, detected: r.detected } };
   }

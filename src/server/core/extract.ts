@@ -53,7 +53,7 @@ export interface ExtractContext extends DateContext {
 
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
-  "(?:(?:mid-?\\s?term|final)\\s+assessment|final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term\\s+(?:project|paper|report|presentation|essay)|mid-?\\s?term(?:\\s+\\d+)?(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset|ma)(?=\\s*#?\\d)|problem\\s+set|pset|programming\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
+  "(?:(?:mid-?\\s?term|final)\\s+assessment|final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term\\s+(?:project|paper|report|presentation|essay)|mid-?\\s?term(?:\\s+\\d+)?(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset|ma)(?=\\s*#?\\d)|problem\\s+set|pset|(?:programming|participation)\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
 const TITLE_RE = new RegExp(
   `\\b(?:(?:weekly|in-class|take-home|online|written|group|individual)\\s+)?${TITLE_CORE}s?(?![a-z])(?:\\s*#?\\s*0*\\d{1,3}[a-z]?\\b)?(?:\\s*[:\\-–]\\s*(?!\\s*(?:due|deadline|tbd|tba|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|week|wk|in-class|in class|on|at|by)[a-z]*\\b)[A-Za-z][^,;.()\\n|]{1,60})?`,
   "gi",
@@ -705,6 +705,18 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         const isDueCol = cols.due.includes(ci) && /\b(due|deadline|deliverable|what'?s due|assignment|homework|hw)\b/i.test(block.header[ci] ?? "");
         for (const item of cell.split(/\s*(?:<br>|\n|;|•)\s*/)) {
           if (!item.trim()) continue;
+          // A numbered participation row uses PA as defined by this table's header.
+          const participation = item.match(/^PA for Week (\d{1,2}) due (.+)$/i);
+          const participationPolicy = block.header.join(" ").match(/Participation Assignments are due on each (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) by (\d{1,2}[.:]\d{2}\s*[ap]m)/i);
+          if (participation && participationPolicy) {
+            const due = findDates(participation[2], ctx)[0];
+            const sameDay = due?.dayCertain && due.at.setLocale("en").toFormat("cccc").toLowerCase() === participationPolicy[1].toLowerCase();
+            const time = sameDay && !due.hasTime ? " at " + participationPolicy[2].replace(".", ":") : "";
+            const first = candidates.length;
+            emit(`Participation Assignment ${participation[1]} due ${participation[2]}${time}`, block, rowDate, isDueCol);
+            for (const c of candidates.slice(first)) c.evidence = item + " · " + participationPolicy[0];
+            continue;
+          }
           // Some schedules declare the deadline time once in the table header.
           // Apply it only to numbered methodology assignments when the weekday agrees.
           const policy = block.header.join(" ").match(/assignments are due[^.!?]{0,55}?on (Mondays|Tuesdays|Wednesdays|Thursdays|Fridays|Saturdays|Sundays) at (\d{1,2}:\d{2}\s*[ap]m)/i);

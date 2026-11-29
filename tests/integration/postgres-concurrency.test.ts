@@ -17,6 +17,7 @@ import * as s from "../../src/server/db/schema";
 import { ingestCandidates } from "../../src/server/engine/ingest";
 import { deliverPending, generateReminders } from "../../src/server/notifications/scheduler";
 import { resetEmailTransport } from "../../src/server/notifications/channels";
+import { createBatch, commitBatch } from "../../src/server/services/imports";
 import { acquireLease, tick } from "../../src/server/jobs/tick";
 
 const adminUrl = process.env.PG_TEST_ADMIN_URL ?? "postgres://localhost:5432/postgres";
@@ -84,6 +85,18 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
   it("only one of many concurrent ticks holds the lease", async () => {
     const results = await Promise.all(Array.from({ length: 8 }, (_, i) => acquireLease(i % 2 ? a.db : b.db, "race-test", 300)));
     expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("commits an import once when two tabs confirm it together", async () => {
+    const [u] = await a.db.insert(s.users).values({ email: "review-race@example.edu" }).returning();
+    const id = await createBatch(a.db, u.id, { sourceType: "web", label: "Course schedule", candidates: [{
+      sourceType: "web", externalId: "course-site-hw1", title: "Homework 1", type: "homework",
+      dateStatus: "tbd", evidence: "Homework 1", confidence: 0.9,
+    }] });
+    const results = await Promise.allSettled([commitBatch(a.db, u.id, id), commitBatch(b.db, u.id, id)]);
+    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find(r => r.status === "rejected")).toMatchObject({ reason: { status: 409 } });
+    expect(await a.db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).toHaveLength(1);
   });
 
   it("parallel reminder generation and delivery from two pools: one reminder, one email", async () => {

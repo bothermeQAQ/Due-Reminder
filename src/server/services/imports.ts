@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { DB } from "../db/client";
 import { importBatches, importItems, integrations, userSettings, type ImportBatch, type ImportItem } from "../db/schema";
 import { ApiError } from "../errors";
+import { extractNumber } from "../core/normalize";
 import { candidateSchema, DATE_STATUSES, TASK_TYPES, type Candidate, type SourceType } from "../core/types";
 import { ingestCandidates, previewCandidates, type IngestItemResult } from "../engine/ingest";
 import type { ImportBatchDTO, ImportItemDTO } from "@/lib/types";
@@ -30,15 +31,16 @@ const PREVIEW_ACTION: Record<string, string> = {
   invalid: "invalid",
 };
 
-function previewNote(p: IngestItemResult): string | null {
+function previewNote(p: IngestItemResult, committed = false): string | null {
+  const target = p.matchedTitle ?? p.title;
   if (p.action === "unchanged") return "Already imported — no changes.";
-  if (p.action === "linked") return `Same as existing task “${p.title}” — will be merged.`;
-  if (p.action === "updated") return `Updates existing task “${p.title}”: ${p.changes?.join("; ")}`;
-  if (p.action === "conflict") return `Disagrees with existing task “${p.title}”: ${p.note}`;
+  if (p.action === "linked") return committed ? `Merged with “${target}”.` : `Suggested match: “${target}”.`;
+  if (p.action === "updated") return `${committed ? "Updated" : "Updates"} “${target}” · ${p.changes?.join(", ")}`;
+  if (p.action === "conflict") return `Disagrees with “${target}” · ${p.note}`;
   if (p.action === "created" && p.possibleTaskTitle) return `Possible duplicate of “${p.possibleTaskTitle}”.`;
   if (p.action === "skipped_deleted") return "You deleted this task earlier; it won't be re-created.";
   if (p.action === "skipped_no_match") return p.note ?? "No matching task.";
-  if (p.action === "cancelled") return `Will mark “${p.title}” as cancelled.`;
+  if (p.action === "cancelled") return committed ? `Cancelled “${target}”.` : `Will mark “${target}” as cancelled.`;
   return p.note ?? null;
 }
 
@@ -133,7 +135,8 @@ export async function routeCandidates(
     candidates.forEach((c, i) => {
       const p = preview[i];
       const known = ["updated", "unchanged", "linked", "cancelled", "conflict", "skipped_deleted"].includes(p.action);
-      if (c.extractor === "structured" || c.confidence >= threshold) auto.push(c);
+      if ((c.sourceType === "web" || c.sourceType === "github") && p.canSeparate) review.push(c);
+      else if (c.extractor === "structured" || c.confidence >= threshold) auto.push(c);
       else if (known && (c.confidence >= 0.6 || p.action === "unchanged")) auto.push(c);
       else if (p.action === "skipped_no_match" || p.action === "invalid") return;
       else review.push(c);
@@ -156,6 +159,8 @@ function itemDTO(i: ImportItem): ImportItemDTO {
   const c = i.candidate as unknown as Candidate & { edited?: boolean };
   return {
     id: i.id,
+    keepSeparate: i.candidate.mergeInto === "new",
+    canSeparate: false,
     decision: i.decision as ImportItemDTO["decision"],
     previewAction: i.previewAction,
     previewNote: i.previewNote,
@@ -203,7 +208,7 @@ function batchDTO(b: ImportBatch, items: ImportItem[], withItems: boolean): Impo
       accepted: items.filter((i) => i.decision === "accepted").length,
       rejected: items.filter((i) => i.decision === "rejected").length,
     },
-    items: withItems ? items.sort((a, b) => a.position - b.position).map(itemDTO) : undefined,
+    items: withItems ? items.map(itemDTO) : undefined,
   };
 }
 
@@ -222,8 +227,24 @@ export async function listBatches(db: DB, userId: string, status?: string): Prom
 export async function getBatch(db: DB, userId: string, id: string): Promise<ImportBatchDTO> {
   const [b] = await db.select().from(importBatches).where(and(eq(importBatches.id, id), eq(importBatches.userId, userId)));
   if (!b) throw new ApiError(404, "Import not found.");
-  const items = await db.select().from(importItems).where(and(eq(importItems.batchId, id), eq(importItems.userId, userId)));
-  return batchDTO(b, items, true);
+  const items = await db.select().from(importItems).where(and(eq(importItems.batchId, id), eq(importItems.userId, userId))).orderBy(importItems.position);
+  const dto = batchDTO(b, items, true);
+  if (b.status === "pending_review") {
+    // Replay the selected rows in commit order. An edit to one row can change a later match.
+    const selected = items.filter((i) => i.decision === "accepted");
+    const { cands, forceTaskIds, originalTitles } = prepareReview(selected);
+    const results = selected.length ? await previewCandidates(db, userId, cands, { integrationId: b.integrationId, forceTaskIds, originalTitles }) : [];
+    const byId = new Map(selected.map((item, i) => [item.id, results[i]]));
+    for (const item of dto.items!) {
+      const result = byId.get(item.id);
+      if (!result) continue;
+      item.previewAction = PREVIEW_ACTION[result.action];
+      item.previewNote = previewNote(result);
+      item.canSeparate = !!result.canSeparate;
+      item.keepSeparate = item.keepSeparate && result.action === "created";
+    }
+  }
+  return dto;
 }
 
 export async function pendingReviewCount(db: DB, userId: string): Promise<number> {
@@ -253,70 +274,102 @@ export const itemPatchSchema = z.object({
   mergeInto: z.union([z.literal("new"), z.string().uuid()]).nullable().optional(),
 });
 
+async function lockPendingBatch(tx: DB, userId: string, batchId: string) {
+  const [batch] = await tx.select().from(importBatches)
+    .where(and(eq(importBatches.id, batchId), eq(importBatches.userId, userId))).for("update");
+  if (!batch) throw new ApiError(404, "Import not found.");
+  if (batch.status !== "pending_review") throw new ApiError(409, "This import was already finished.");
+  return batch;
+}
+
 export async function updateItem(db: DB, userId: string, batchId: string, itemId: string, patch: z.infer<typeof itemPatchSchema>) {
-  const [item] = await db.select().from(importItems).where(and(eq(importItems.id, itemId), eq(importItems.batchId, batchId), eq(importItems.userId, userId)));
-  if (!item) throw new ApiError(404, "Item not found.");
-  const [b] = await db.select().from(importBatches).where(eq(importBatches.id, batchId));
-  if (b.status !== "pending_review") throw new ApiError(409, "This import was already finished.");
-  const c = { ...(item.candidate as unknown as Candidate & { edited?: boolean; mergeInto?: string | null }) };
-  let edited = false;
-  for (const k of ["title", "type", "dueAt", "lateDueAt", "startAt", "endAt", "allDay", "dateStatus", "dateText"] as const) {
-    if (patch[k] !== undefined) {
-      (c as Record<string, unknown>)[k] = patch[k];
+  await db.transaction(async (tx) => {
+    await lockPendingBatch(tx, userId, batchId);
+    const [item] = await tx.select().from(importItems).where(and(eq(importItems.id, itemId), eq(importItems.batchId, batchId), eq(importItems.userId, userId)));
+    if (!item) throw new ApiError(404, "Item not found.");
+    const c = { ...(item.candidate as unknown as Candidate & { edited?: boolean; originalTitle?: string; mergeInto?: string | null }) };
+    if (patch.title !== undefined && patch.title !== c.title) {
+      c.originalTitle ??= c.title;
+      if (c.originalTitle === patch.title) delete c.originalTitle;
+      c.number = extractNumber(patch.title);
+    }
+    let edited = false;
+    for (const k of ["title", "type", "dueAt", "lateDueAt", "startAt", "endAt", "allDay", "dateStatus", "dateText"] as const) {
+      if (patch[k] !== undefined) {
+        (c as Record<string, unknown>)[k] = patch[k];
+        edited = true;
+      }
+    }
+    if (patch.courseCode !== undefined || patch.courseName !== undefined) {
+      c.course = { ...(c.course ?? {}), ...(patch.courseCode !== undefined && { code: patch.courseCode }), ...(patch.courseName !== undefined && { name: patch.courseName }) };
       edited = true;
     }
-  }
-  if (patch.courseCode !== undefined || patch.courseName !== undefined) {
-    c.course = { ...(c.course ?? {}), code: patch.courseCode ?? c.course?.code ?? null, name: patch.courseName ?? c.course?.name ?? null };
-    edited = true;
-  }
-  if (patch.dueAt) {
-    c.dateStatus = patch.dateStatus ?? "confirmed";
-    c.dateText = patch.dateText ?? null;
-  }
-  if (edited) c.edited = true;
-  if (patch.mergeInto !== undefined) c.mergeInto = patch.mergeInto;
-  const valid = candidateSchema.safeParse(c);
-  if (!valid.success) throw new ApiError(400, `Invalid edit: ${valid.error.issues[0]?.message}`);
-  await db
-    .update(importItems)
-    .set({ candidate: c as unknown as Record<string, unknown>, decision: patch.decision ?? (edited ? "accepted" : item.decision) })
-    .where(eq(importItems.id, itemId));
+    if (patch.dueAt === null && !c.startAt && !c.endAt) {
+      c.dateStatus = patch.dateStatus ?? "tbd";
+      c.dateText = patch.dateText ?? null;
+    } else if (patch.dueAt) {
+      c.dateStatus = patch.dateStatus ?? "confirmed";
+      c.dateText = patch.dateText ?? null;
+    }
+    if (edited) c.edited = true;
+    if (patch.mergeInto !== undefined) c.mergeInto = patch.mergeInto;
+    const valid = candidateSchema.safeParse(c);
+    if (!valid.success) throw new ApiError(400, `Invalid edit: ${valid.error.issues[0]?.message}`);
+    await tx
+      .update(importItems)
+      .set({ candidate: c as unknown as Record<string, unknown>, decision: patch.decision ?? (edited ? "accepted" : item.decision) })
+      .where(eq(importItems.id, itemId));
+  });
 }
 
 export async function setAllDecisions(db: DB, userId: string, batchId: string, decision: "accepted" | "rejected") {
-  await db.update(importItems).set({ decision }).where(and(eq(importItems.batchId, batchId), eq(importItems.userId, userId)));
+  await db.transaction(async (tx) => {
+    await lockPendingBatch(tx, userId, batchId);
+    await tx.update(importItems).set({ decision }).where(and(eq(importItems.batchId, batchId), eq(importItems.userId, userId)));
+  });
 }
 
-export async function commitBatch(db: DB, userId: string, batchId: string) {
-  const [b] = await db.select().from(importBatches).where(and(eq(importBatches.id, batchId), eq(importBatches.userId, userId)));
-  if (!b) throw new ApiError(404, "Import not found.");
-  if (b.status !== "pending_review") throw new ApiError(409, "This import was already finished.");
-  const items = (await db.select().from(importItems).where(and(eq(importItems.batchId, batchId), eq(importItems.userId, userId)))).sort((a, c) => a.position - c.position);
-  const accepted = items.filter((i) => i.decision === "accepted");
+function prepareReview(accepted: ImportItem[]) {
   const forceTaskIds: Record<number, string> = {};
+  const originalTitles: Record<number, string> = {};
   const cands = accepted.map((i, idx) => {
-    const c = i.candidate as unknown as Candidate & { edited?: boolean; mergeInto?: string | null };
+    const c = i.candidate as unknown as Candidate & { edited?: boolean; originalTitle?: string; mergeInto?: string | null };
     if (c.mergeInto) forceTaskIds[idx] = c.mergeInto;
     // The user reviewed it: it is now a confirmed statement.
-    const { edited, mergeInto, ...rest } = c;
+    const { edited, mergeInto, originalTitle, ...rest } = c;
+    if (originalTitle) originalTitles[idx] = originalTitle;
     void mergeInto;
     return { ...rest, confidence: Math.max(rest.confidence, edited ? 0.95 : 0.85), extractor: rest.extractor } as Candidate;
   });
-  const res = cands.length ? await ingestCandidates(db, userId, cands, { importBatchId: batchId, integrationId: b.integrationId, notify: true, bulk: cands.length > 3, forceTaskIds }) : null;
-  await db.transaction(async (txRaw) => {
-    const tx = txRaw as unknown as DB;
-    for (let i = 0; i < accepted.length; i++) {
-      await tx.update(importItems).set({ resultTaskId: res?.results[i]?.taskId ?? null }).where(eq(importItems.id, accepted[i].id));
+  return { cands, forceTaskIds, originalTitles };
+}
+
+export async function commitBatch(db: DB, userId: string, batchId: string) {
+  return db.transaction(async (tx) => {
+    const batch = await lockPendingBatch(tx, userId, batchId);
+    const accepted = await tx.select().from(importItems)
+      .where(and(eq(importItems.batchId, batchId), eq(importItems.userId, userId), eq(importItems.decision, "accepted")))
+      .orderBy(importItems.position);
+    const { cands, forceTaskIds, originalTitles } = prepareReview(accepted);
+    const res = cands.length ? await ingestCandidates(tx, userId, cands, {
+      importBatchId: batchId, integrationId: batch.integrationId, notify: true, bulk: cands.length > 3, forceTaskIds, originalTitles,
+    }) : null;
+    for (const [idx, result] of (res?.results ?? []).entries()) {
+      await tx.update(importItems).set({
+        resultTaskId: result.taskId ?? null,
+        previewTaskId: result.possibleTaskId ?? result.taskId ?? null,
+        previewAction: PREVIEW_ACTION[result.action],
+        previewNote: previewNote(result, true),
+      }).where(eq(importItems.id, accepted[idx].id));
     }
     await tx.update(importBatches).set({ status: "committed", committedAt: new Date() }).where(eq(importBatches.id, batchId));
     // A reviewed web source is trusted for future automatic syncs.
-    if (b.integrationId) {
-      const [integ] = await tx.select().from(integrations).where(eq(integrations.id, b.integrationId));
+    if (batch.integrationId) {
+      const [integ] = await tx.select().from(integrations).where(eq(integrations.id, batch.integrationId));
       if (integ && integ.kind === "web" && !integ.config.reviewed) await tx.update(integrations).set({ config: { ...integ.config, reviewed: true } }).where(eq(integrations.id, integ.id));
     }
+    return { stats: res?.stats ?? null, results: res?.results ?? [] };
   });
-  return { stats: res?.stats ?? null, results: res?.results ?? [] };
 }
 
 export async function discardBatch(db: DB, userId: string, batchId: string) {

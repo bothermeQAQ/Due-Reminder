@@ -266,7 +266,11 @@ export async function createManualTask(db: DB, userId: string, input: z.infer<ty
   });
 }
 
-export const taskPatchSchema = taskInputSchema.partial().extend({ status: z.enum(["open", "done"]).optional(), lifecycle: z.enum(["active", "cancelled"]).optional() });
+export const taskPatchSchema = taskInputSchema.partial().extend({
+  type: z.enum(TASK_TYPES).optional(), // The creation default must not turn edits into type changes.
+  status: z.enum(["open", "done"]).optional(),
+  lifecycle: z.enum(["active", "cancelled"]).optional(),
+});
 
 export async function updateTask(db: DB, userId: string, id: string, patch: z.infer<typeof taskPatchSchema>) {
   const t = await ownedTask(db, userId, id);
