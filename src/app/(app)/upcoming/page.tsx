@@ -1,8 +1,7 @@
 "use client";
-import { DateTime } from "luxon";
 import { useMemo, useState } from "react";
 import { useApi } from "@/lib/api";
-import { eventIso, groupByWeek, isExamLike, termWeeks } from "@/lib/tasks";
+import { groupByWeek, isExamLike, shownFromToday, termWeeks } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO } from "@/lib/types";
 import { Empty, PageTitle, Segmented, Select, Skeleton } from "@/components/ui";
@@ -19,14 +18,12 @@ export default function UpcomingPage() {
 
   const groups = useMemo(() => {
     if (!data) return [];
-    const sod = DateTime.fromMillis(now, { zone: tz }).startOf("day").toISO()!;
     const list = data.filter((t) => {
       if (t.course?.archived) return false;
       if (course !== "all" && (t.course?.id ?? "none") !== course) return false;
       if (kind === "exams" && !isExamLike(t)) return false;
       if (kind === "work" && isExamLike(t)) return false;
-      const at = eventIso(t);
-      return at === null ? true : DateTime.fromISO(at).toISO()! >= sod;
+      return shownFromToday(t, tz, now);
     });
     return groupByWeek(list, tz, now, termWeeks(term, tz)).map((g) => ({ ...g, collapsed: g.key === "nodate" }));
   }, [data, course, kind, tz, now, term]);

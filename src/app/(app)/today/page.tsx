@@ -4,7 +4,7 @@ import { DateTime } from "luxon";
 import { useMemo } from "react";
 import { useApi } from "@/lib/api";
 import { fmtChangeValue, relative } from "@/lib/format";
-import { dueParts, groupByDay } from "@/lib/tasks";
+import { dueParts, eventDateTime, eventIso, groupByDay } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { DashboardDTO } from "@/lib/types";
 import { CourseDot, Empty, LinkButton, PageTitle, Skeleton, StatusLine, cn } from "@/components/ui";
@@ -133,7 +133,7 @@ export default function TodayPage() {
                 <ul className="space-y-2.5">
                   {d.exams.slice(0, 6).map((t) => {
                     const p = dueParts(t, tz, now);
-                    const days = Math.round(DateTime.fromISO(t.startAt ?? t.dueAt!, { zone: tz }).startOf("day").diff(local.startOf("day"), "days").days);
+                    const days = Math.round(eventDateTime(t, eventIso(t)!, tz).startOf("day").diff(local.startOf("day"), "days").days);
                     return (
                       <li key={t.id}>
                         <button type="button" onClick={() => inspector.open(t.id)} className="group block w-full text-left">

@@ -59,9 +59,12 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
     ev.updatePropertyWithValue("dtstamp", icalTime(t.updatedAt));
     const done = isComplete({ status: t.status, submissionStatus: t.submissionStatus });
     ev.updatePropertyWithValue("summary", `${done ? "✓ " : ""}${code ? `${code}: ` : ""}${t.title}`);
-    if (t.allDay && !exam) {
-      const day = icalDate(at, t.timezone || u.timezone);
-      const next = day.clone();
+    // Date-only items (including an exam with a date but no time) are all-day events on their own
+    // calendar day; a multi-day exam window spans its days.
+    if (t.allDay) {
+      const zone = t.timezone || u.timezone;
+      const day = icalDate(at, zone);
+      const next = (exam && t.endAt && t.endAt > at ? icalDate(t.endAt, zone) : day).clone();
       next.adjust(1, 0, 0, 0);
       ev.updatePropertyWithValue("dtstart", day);
       ev.updatePropertyWithValue("dtend", next);

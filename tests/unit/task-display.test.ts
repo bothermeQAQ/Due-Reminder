@@ -19,3 +19,22 @@ describe("date-only deadlines after a time-zone change", () => {
     expect(groupByDay([timed], "Asia/Shanghai", now)[0].key).toBe("2026-12-06");
   });
 });
+
+describe("the Upcoming list's 'from today' cut-off", () => {
+  it("compares moments, not text, when the browser's zone differs from the account's", async () => {
+    const { Settings } = await import("luxon");
+    const { shownFromToday } = await import("../../src/lib/tasks");
+    const previous = Settings.defaultZone;
+    Settings.defaultZone = "America/Los_Angeles"; // the browser's own zone
+    try {
+      const now = Date.parse("2026-12-05T06:00:00Z"); // Dec 5, 3 PM in Tokyo
+      // 1 AM today in Tokyo, which is still Dec 4 in the browser's zone.
+      const early = { ...base, allDay: false, dueAt: "2026-12-04T16:00:00.000Z", dateStatus: "confirmed" } as TaskDTO;
+      expect(shownFromToday(early, "Asia/Tokyo", now)).toBe(true);
+      const yesterday = { ...early, dueAt: "2026-12-04T14:00:00.000Z" } as TaskDTO; // 11 PM Dec 4 in Tokyo
+      expect(shownFromToday(yesterday, "Asia/Tokyo", now)).toBe(false);
+    } finally {
+      Settings.defaultZone = previous;
+    }
+  });
+});

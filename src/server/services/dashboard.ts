@@ -8,13 +8,18 @@ import { getCatalog } from "./catalog";
 import { pendingReviewCount } from "./imports";
 import { courseRef, listPendingConflicts, loadTaskDTOs } from "./tasks";
 import { eventTime, isComplete, isExamLike, isOpen, isOverdue, isStalePast } from "@/lib/task-rules";
+import { eventDateTime, eventIso } from "@/lib/tasks";
 import type { DashboardDTO, TaskDTO } from "@/lib/types";
-
-const at = (t: TaskDTO) => eventTime(t);
 
 export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
   const now = DateTime.now().setZone(user.timezone);
   const nowMs = now.toMillis();
+  // Lists go by the day a task is shown on, the same day its label says ("Today", "Friday"). A
+  // date-only deadline keeps its own calendar day in any time zone (see eventDateTime).
+  const at = (t: TaskDTO) => {
+    const iso = eventIso(t);
+    return iso ? eventDateTime(t, iso, user.timezone).toMillis() : null;
+  };
   // Archived courses are out of every daily view.
   const all = (await loadTaskDTOs(db, user.id)).filter((t) => !t.course?.archived);
   const active = all.filter((t) => t.lifecycle === "active");
@@ -28,7 +33,9 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
     const x = at(t);
     return x !== null && x >= from && x <= to;
   };
-  const today = open.filter((t) => within(t, sod, eod)).sort(byDate);
+  // Also today: a date-only deadline whose day is already over here but not yet where it was set.
+  const stillDue = (t: TaskDTO) => (at(t) ?? Infinity) < sod && (eventTime(t) ?? -Infinity) >= nowMs;
+  const today = open.filter((t) => within(t, sod, eod) || stillDue(t)).sort(byDate);
   const week = open.filter((t) => within(t, eod + 1, in7)).sort(byDate);
   const exams = open.filter((t) => isExamLike(t) && within(t, sod, in30)).sort(byDate);
   const overdue = open.filter((t) => isOverdue(t, nowMs) && (at(t) ?? 0) < sod).sort(byDate);

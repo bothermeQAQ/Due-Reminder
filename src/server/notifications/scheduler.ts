@@ -9,7 +9,8 @@
  *  - Daily digest: once per local day at the user's digest hour.
  *  - Offsets: task override › course override › the user's defaults. Muted or archived courses get none.
  *  - Delivery: pending email/push deliveries are sent with up to 3 attempts (backoff from the last
- *    attempt). A reminder whose task was completed meanwhile is not delivered.
+ *    attempt). Each is re-checked at send time (`staleReason`): nothing goes out for a task completed
+ *    or rescheduled meanwhile, after its deadline, or on a channel/alert the student turned off.
  */
 import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
@@ -46,6 +47,25 @@ export function activeOffset(eventAt: Date, now: Date, offsets: number[]): numbe
   for (const o of sorted) if (until <= o) return o;
   return null;
 }
+
+/** Reminder and overdue alerts name the deadline they were made for; delivery re-checks it. */
+const reminderKey = (taskId: string, offset: number, eventAt: Date) => `reminder:${taskId}:${offset}:${eventAt.toISOString()}`;
+const overdueKey = (taskId: string, dueAt: Date) => `overdue:${taskId}:${dueAt.toISOString()}`;
+
+function keyedDeadline(kind: string, key: string): { at: number; offset: number | null } | null {
+  const parts = key.split(":");
+  if (kind === "reminder" && parts[0] === "reminder" && parts.length >= 4) {
+    const at = Date.parse(parts.slice(3).join(":"));
+    return Number.isNaN(at) ? null : { at, offset: Number(parts[2]) };
+  }
+  if (kind === "overdue" && parts[0] === "overdue" && parts.length >= 3) {
+    const at = Date.parse(parts.slice(2).join(":"));
+    return Number.isNaN(at) ? null : { at, offset: null };
+  }
+  return null;
+}
+
+const isExamRow = (t: { type: string; startAt: Date | null }) => EXAMS.includes(t.type) || (t.type === "quiz" && !!t.startAt);
 
 interface Row {
   task: typeof tasks.$inferSelect;
@@ -95,7 +115,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     if (r.muted || r.archived) continue;
     const t = r.task;
     if (DONE_SUBMISSION.includes(t.submissionStatus)) continue;
-    const isExam = EXAMS.includes(t.type) || (t.type === "quiz" && !!t.startAt);
+    const isExam = isExamRow(t);
     const eventAt = isExam ? t.startAt ?? t.dueAt : t.dueAt;
     if (!eventAt) continue;
     const where = r.courseCode ? ` (${r.courseCode})` : "";
@@ -110,7 +130,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
         title: `${isExam ? "Starts" : "Due"} in ${humanUntil(eventAt.getTime() - now.getTime())}: ${t.title}${where}`,
         body: `${isExam ? "Starts" : "Due"} ${whenText}${t.lateDueAt ? ` · late deadline ${DateTime.fromJSDate(t.lateDueAt, { zone: r.timezone }).toFormat("ccc LLL d, h:mm a")}` : ""}. (${humanOffset(off)} reminder)`,
         url: `/tasks?task=${t.id}`,
-        dedupeKey: `reminder:${t.id}:${off}:${eventAt.toISOString()}`,
+        dedupeKey: reminderKey(t.id, off, eventAt),
       });
       if (created) reminders++;
     }
@@ -124,7 +144,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
           ? `Was due ${whenText}. Late submissions accepted until ${DateTime.fromJSDate(t.lateDueAt!, { zone: r.timezone }).toFormat("ccc LLL d, h:mm a")}.`
           : `Was due ${whenText}. Mark it done if you've submitted it.`,
         url: `/tasks?task=${t.id}`,
-        dedupeKey: `overdue:${t.id}:${t.dueAt.toISOString()}`,
+        dedupeKey: overdueKey(t.id, t.dueAt),
       });
       if (created) overdue++;
     }
@@ -153,20 +173,25 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
       // Archived and muted courses stay out of the digest.
       sql`(${courses.id} IS NULL OR (NOT ${courses.hidden} AND NOT ${courses.muted}))`,
     );
-    const upcoming = await db
-      .select({ title: tasks.title, dueAt: tasks.dueAt, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone })
-      .from(tasks)
-      .leftJoin(courses, eq(courses.id, tasks.courseId))
-      .where(and(open, gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)))
-      .orderBy(tasks.dueAt)
-      .limit(15);
+    // Exams count by their start time (many have no due time at all), everything else by its due time.
+    const upcoming = (
+      await db
+        .select({ title: tasks.title, type: tasks.type, dueAt: tasks.dueAt, startAt: tasks.startAt, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone })
+        .from(tasks)
+        .leftJoin(courses, eq(courses.id, tasks.courseId))
+        .where(and(open, or(and(gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)), and(gt(tasks.startAt, now), lte(tasks.startAt, dayEnd)))))
+    )
+      .map((x) => ({ ...x, at: (isExamRow(x) ? x.startAt ?? x.dueAt : x.dueAt)! }))
+      .filter((x) => x.at && x.at > now && x.at <= dayEnd)
+      .sort((a, b) => a.at.getTime() - b.at.getTime())
+      .slice(0, 15);
     const [{ n: overdueCount }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(tasks)
       .leftJoin(courses, eq(courses.id, tasks.courseId))
       .where(and(open, sql`${tasks.type} NOT IN ('exam','midterm','final')`, lt(tasks.dueAt, now), gt(tasks.dueAt, new Date(now.getTime() - OVERDUE_WINDOW_DAYS * 86400000))));
     if (upcoming.length === 0 && Number(overdueCount) === 0) continue;
-    const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.dueAt!, { zone: x.allDay && x.zone ? x.zone : u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
+    const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.at, { zone: x.allDay && x.zone ? x.zone : u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
     const created = await queueNotification(db, u.userId, {
       kind: "digest",
       title: `Daily digest: ${[upcoming.length ? `${upcoming.length} due in the next 3 days` : "", Number(overdueCount) ? `${overdueCount} overdue` : ""].filter(Boolean).join(", ")}`,
@@ -177,6 +202,43 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
     if (created) sent++;
   }
   return sent;
+}
+
+interface PendingDelivery {
+  d: typeof notificationDeliveries.$inferSelect;
+  n: typeof notifications.$inferSelect;
+  prefs: typeof userSettings.$inferSelect | null;
+  task: { type: string; status: string; submissionStatus: string; lifecycle: string; deletedAt: Date | null; dueAt: Date | null; startAt: Date | null; reminderOffsets: number[] | null } | null;
+  course: { muted: boolean; hidden: boolean; reminderOffsets: number[] | null } | null;
+}
+
+/** Why a queued email/push should no longer go out, or null if it should. */
+export function staleReason({ d, n, prefs, task, course }: PendingDelivery, now: Date): string | null {
+  if (n.kind !== "test") {
+    const channels = prefs?.channels ?? { inApp: true, email: false, push: false };
+    if (d.channel === "email" && !channels.email) return "Email notifications were turned off before this was sent.";
+    if (d.channel === "push" && !channels.push) return "Push notifications were turned off before this was sent.";
+    if (prefs) {
+      if ((n.kind === "change" || n.kind === "conflict") && !prefs.changeAlerts) return "Change alerts were turned off before this was sent.";
+      if (n.kind === "new_task" && !prefs.newTaskAlerts) return "New-task alerts were turned off before this was sent.";
+      if (n.kind === "overdue" && !prefs.overdueAlerts) return "Overdue alerts were turned off before this was sent.";
+      if (n.kind === "digest" && !prefs.digestEnabled) return "The daily digest was turned off before this was sent.";
+    }
+    if (course && (course.muted || course.hidden)) return "The course was muted or archived before this was sent.";
+  }
+  if (n.kind !== "reminder" && n.kind !== "overdue") return null;
+  if (!task) return n.taskId ? "The task was removed before delivery." : null;
+  if (task.status === "done" || DONE_SUBMISSION.includes(task.submissionStatus) || task.lifecycle !== "active" || task.deletedAt) return "The task was completed or removed before delivery.";
+  const keyed = keyedDeadline(n.kind, n.dedupeKey);
+  if (!keyed) return null;
+  const current = n.kind === "reminder" ? (isExamRow(task) ? task.startAt ?? task.dueAt : task.dueAt) : task.dueAt;
+  if (!current || Math.abs(current.getTime() - keyed.at) >= 60_000) return "The deadline changed before this was sent; reminders follow the new date.";
+  if (n.kind === "reminder") {
+    if (current <= now) return "The deadline had already passed when this could be sent.";
+    const offsets = task.reminderOffsets ?? course?.reminderOffsets ?? prefs?.reminderOffsets ?? [];
+    if (keyed.offset !== null && !offsets.includes(keyed.offset)) return "This reminder time was removed before it was sent.";
+  }
+  return null;
 }
 
 /**
@@ -207,25 +269,36 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
   const ids = await claimDeliveries(db, now, limit);
   if (!ids.length) return { sent: 0, failed: 0, skipped: 0 };
   const pending = await db
-    .select({ d: notificationDeliveries, n: notifications, email: users.email, notifyEmail: userSettings.notificationEmail, task: { status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt } })
+    .select({
+      d: notificationDeliveries,
+      n: notifications,
+      email: users.email,
+      prefs: userSettings,
+      task: { type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, reminderOffsets: tasks.reminderOffsets },
+      course: { muted: courses.muted, hidden: courses.hidden, reminderOffsets: courses.reminderOffsets },
+    })
     .from(notificationDeliveries)
     .innerJoin(notifications, eq(notifications.id, notificationDeliveries.notificationId))
     .innerJoin(users, eq(users.id, notificationDeliveries.userId))
     .leftJoin(userSettings, eq(userSettings.userId, notificationDeliveries.userId))
     .leftJoin(tasks, eq(tasks.id, notifications.taskId))
+    .leftJoin(courses, eq(courses.id, tasks.courseId))
     .where(inArray(notificationDeliveries.id, ids));
   let sent = 0;
   let failed = 0;
   let skipped = 0;
-  for (const { d, n, email, notifyEmail, task } of pending) {
+  for (const row of pending) {
+    const { d, n, email, prefs } = row;
     const mark = (status: string, err?: string | null) =>
       db
         .update(notificationDeliveries)
         .set({ status, attempts: d.attempts + 1, lastError: err ?? null, sentAt: status === "sent" ? now : null, lastAttemptAt: now })
         .where(eq(notificationDeliveries.id, d.id));
-    // Don't deliver a late retry of a reminder for something already finished.
-    if ((n.kind === "reminder" || n.kind === "overdue") && task && (task.status === "done" || DONE_SUBMISSION.includes(task.submissionStatus) || task.lifecycle !== "active" || task.deletedAt)) {
-      await db.update(notificationDeliveries).set({ status: "skipped", lastError: "The task was completed or removed before delivery." }).where(eq(notificationDeliveries.id, d.id));
+    // A delivery can wait (retries, a backlog after downtime). Send it only if it is still true and
+    // still wanted: not after the deadline moved, the student turned the channel off, and so on.
+    const stale = staleReason(row, now);
+    if (stale) {
+      await db.update(notificationDeliveries).set({ status: "skipped", lastError: stale }).where(eq(notificationDeliveries.id, d.id));
       skipped++;
       continue;
     }
@@ -236,7 +309,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           skipped++;
           continue;
         }
-        await sendEmail(notifyEmail || email, n.title, n.body, n.url);
+        await sendEmail(prefs?.notificationEmail || email, n.title, n.body, n.url);
         await mark("sent");
         sent++;
       } else if (d.channel === "push") {

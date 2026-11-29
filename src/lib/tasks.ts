@@ -26,6 +26,12 @@ export function eventIso(t: TaskDTO): string | null {
   return isExamLike(t) ? t.startAt ?? t.dueAt : t.dueAt;
 }
 
+/** Shown today or later (by the day it is shown on, in the account's zone). Undated tasks count too. */
+export function shownFromToday(t: TaskDTO, tz: string, now: number): boolean {
+  const at = eventIso(t);
+  return at === null || eventDateTime(t, at, tz).toMillis() >= DateTime.fromMillis(now, { zone: tz }).startOf("day").toMillis();
+}
+
 export function tone(t: TaskDTO, now: number): Tone {
   if (t.lifecycle !== "active") return "inactive";
   if (isComplete(t)) return "done";
