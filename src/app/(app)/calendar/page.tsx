@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DateTime } from "luxon";
 import { useEffect, useMemo, useState } from "react";
 import { useApi } from "@/lib/api";
-import { academicWeek, eventIso, groupByDay, isComplete, isExamLike, termWeeks, tone } from "@/lib/tasks";
+import { academicWeek, eventDateTime, eventIso, groupByDay, isComplete, isExamLike, termWeeks, tone } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO } from "@/lib/types";
 import { Button, IconButton, PageTitle, Segmented, Skeleton, cn } from "@/components/ui";
@@ -74,7 +74,7 @@ export default function CalendarPage() {
       if (t.lifecycle === "cancelled" || t.course?.archived) continue;
       const at = eventIso(t);
       if (!at) continue;
-      const k = DateTime.fromISO(at, { zone: tz }).toISODate()!;
+      const k = eventDateTime(t, at, tz).toISODate()!;
       m.set(k, [...(m.get(k) ?? []), t]);
     }
     for (const list of m.values()) list.sort((a, b) => Number(isExamLike(b)) - Number(isExamLike(a)) || (eventIso(a) ?? "").localeCompare(eventIso(b) ?? ""));

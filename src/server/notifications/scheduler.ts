@@ -99,7 +99,8 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     const eventAt = isExam ? t.startAt ?? t.dueAt : t.dueAt;
     if (!eventAt) continue;
     const where = r.courseCode ? ` (${r.courseCode})` : "";
-    const when = DateTime.fromJSDate(eventAt, { zone: r.timezone });
+    // A date-only deadline is named by its own calendar day (its import zone), not shifted by travel.
+    const when = t.allDay && t.timezone ? DateTime.fromJSDate(eventAt, { zone: t.timezone }) : DateTime.fromJSDate(eventAt, { zone: r.timezone });
     const whenText = t.allDay ? when.toFormat("ccc LLL d") + " (time not specified)" : when.toFormat("ccc LLL d, h:mm a ZZZZ");
     const off = activeOffset(eventAt, now, t.reminderOffsets ?? r.courseOffsets ?? r.offsets ?? []);
     if (off !== null) {
@@ -153,7 +154,7 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
       sql`(${courses.id} IS NULL OR (NOT ${courses.hidden} AND NOT ${courses.muted}))`,
     );
     const upcoming = await db
-      .select({ title: tasks.title, dueAt: tasks.dueAt, code: courses.code, allDay: tasks.allDay })
+      .select({ title: tasks.title, dueAt: tasks.dueAt, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone })
       .from(tasks)
       .leftJoin(courses, eq(courses.id, tasks.courseId))
       .where(and(open, gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)))
@@ -165,7 +166,7 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
       .leftJoin(courses, eq(courses.id, tasks.courseId))
       .where(and(open, sql`${tasks.type} NOT IN ('exam','midterm','final')`, lt(tasks.dueAt, now), gt(tasks.dueAt, new Date(now.getTime() - OVERDUE_WINDOW_DAYS * 86400000))));
     if (upcoming.length === 0 && Number(overdueCount) === 0) continue;
-    const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.dueAt!, { zone: u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
+    const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.dueAt!, { zone: x.allDay && x.zone ? x.zone : u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
     const created = await queueNotification(db, u.userId, {
       kind: "digest",
       title: `Daily digest: ${[upcoming.length ? `${upcoming.length} due in the next 3 days` : "", Number(overdueCount) ? `${overdueCount} overdue` : ""].filter(Boolean).join(", ")}`,

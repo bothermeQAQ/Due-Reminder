@@ -9,6 +9,19 @@ export type Tone = "overdue" | "soon" | "exam" | "normal" | "done" | "past" | "i
 
 const H = 3600_000;
 
+/**
+ * Date-only items (a syllabus "due Dec 5") keep the calendar day they were given in the zone they were
+ * imported in. Shown in the user's current zone as the same day, so changing time zones never moves a
+ * date-only deadline to the neighbouring day.
+ */
+export function eventDateTime(t: Pick<TaskDTO, "allDay" | "timezone">, iso: string, tz: string): DateTime {
+  if (t.allDay && t.timezone && t.timezone !== tz) {
+    const own = DateTime.fromISO(iso, { zone: t.timezone });
+    if (own.isValid) return own.setZone(tz, { keepLocalTime: true });
+  }
+  return DateTime.fromISO(iso, { zone: tz });
+}
+
 export function eventIso(t: TaskDTO): string | null {
   return isExamLike(t) ? t.startAt ?? t.dueAt : t.dueAt;
 }
@@ -65,7 +78,7 @@ export function dueParts(t: TaskDTO, tz: string, now: number): { day: string; ti
     }
     return { day: t.dateText ?? "No date", time: "", noTime: true };
   }
-  const d = DateTime.fromISO(at, { zone: tz });
+  const d = eventDateTime(t, at, tz);
   const today = DateTime.fromMillis(now, { zone: tz }).startOf("day");
   const day = dayName(d, today);
   if (t.allDay) return { day, time: "", noTime: true };
@@ -121,7 +134,7 @@ export function groupByDay(list: TaskDTO[], tz: string, now: number): Group[] {
       nodate.push(t);
       continue;
     }
-    const k = DateTime.fromISO(at, { zone: tz }).toISODate()!;
+    const k = eventDateTime(t, at, tz).toISODate()!;
     m.set(k, [...(m.get(k) ?? []), t]);
   }
   const groups: Group[] = [...m.entries()].map(([k, items]) => {
@@ -169,7 +182,7 @@ export function groupByWeek(list: TaskDTO[], tz: string, now: number, w: TermWee
       nodate.push(t);
       continue;
     }
-    const d = DateTime.fromISO(at, { zone: tz });
+    const d = eventDateTime(t, at, tz);
     const inFinals = !!(w.finalsStart && w.finalsEnd && d >= w.finalsStart.startOf("day") && d <= w.finalsEnd.endOf("day"));
     const start = inFinals ? w.finalsStart!.startOf("day") : w.week1Start ? w.week1Start.startOf("day").plus({ weeks: Math.floor(d.startOf("day").diff(w.week1Start.startOf("day"), "days").days / 7) }) : d.startOf("week");
     const k = `${inFinals ? "F" : "W"}${start.toISODate()}`;

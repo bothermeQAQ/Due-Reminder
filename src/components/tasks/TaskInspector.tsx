@@ -353,7 +353,8 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                       key={`d-${t.id}-${t.dueAt}-${t.allDay}`}
                       label="Due"
                       value={t.dueAt}
-                      tz={tz}
+                      // A date-only deadline is edited on its own calendar day (see eventDateTime).
+                      tz={t.allDay && t.timezone ? t.timezone : tz}
                       allDay={t.allDay}
                       allowClear
                       autoFocus={focusField === "date"}
