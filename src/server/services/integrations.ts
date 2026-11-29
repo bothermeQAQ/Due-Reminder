@@ -38,19 +38,30 @@ import type { IntegrationDTO } from "@/lib/types";
 
 export type IntegrationKind = "canvas_ics" | "canvas_api" | "gmail" | "web";
 
+/** How long one sync may hold its lease. A sync still "syncing" after this was interrupted. */
+export const SYNC_LEASE_MS = 10 * 60 * 1000;
+const INTERRUPTED = "The last sync was interrupted because the server stopped. It will run again shortly.";
+
+/** A "syncing" row whose lease has run out belongs to a sync that died (restart, crash, sleep). */
+export function isInterrupted(i: Pick<Integration, "status" | "lockedUntil">, now = new Date()): boolean {
+  return i.status === "syncing" && (!i.lockedUntil || i.lockedUntil < now);
+}
+
 export function toIntegrationDTO(i: Integration, lastRun?: typeof syncRuns.$inferSelect | null): IntegrationDTO {
   const { feedUrlMasked, ...safeConfig } = i.config as Record<string, unknown> & { feedUrlMasked?: string };
+  const interrupted = isInterrupted(i);
   return {
     id: i.id,
     kind: i.kind,
     label: i.label,
-    status: i.status as IntegrationDTO["status"],
+    // Never show "Syncing now…" for a sync that is no longer running.
+    status: (interrupted ? (i.lastSyncStatus === "error" ? "error" : "connected") : i.status) as IntegrationDTO["status"],
     target: (feedUrlMasked as string) ?? (i.config.baseUrl as string) ?? (i.config.email as string) ?? (i.config.url as string) ?? null,
     config: safeConfig,
     autoSync: i.autoSync,
     lastSyncedAt: i.lastSyncedAt?.toISOString() ?? null,
     lastSyncStatus: i.lastSyncStatus,
-    lastError: i.lastError,
+    lastError: interrupted ? INTERRUPTED : i.lastError,
     nextSyncAt: i.nextSyncAt?.toISOString() ?? null,
     lastRun: lastRun
       ? { status: lastRun.status, stats: lastRun.stats, startedAt: lastRun.startedAt.toISOString(), finishedAt: lastRun.finishedAt?.toISOString() ?? null, error: lastRun.error }
@@ -288,7 +299,7 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
   // Lease: only one sync per integration at a time (safe with multiple workers).
   const [leased] = await db
     .update(integrations)
-    .set({ lockedUntil: new Date(now.getTime() + 10 * 60 * 1000), status: "syncing" })
+    .set({ lockedUntil: new Date(now.getTime() + SYNC_LEASE_MS), status: "syncing" })
     .where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId), or(isNull(integrations.lockedUntil), lt(integrations.lockedUntil, now))))
     .returning();
   if (!leased) return { status: "busy", stats: {}, error: "A sync is already running." };
@@ -470,8 +481,34 @@ async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<Re
   return { ...out, stats: { ...out.stats, messagesMatched: ids.length, messagesProcessed: processed, apiCalls: client.calls }, cursor: { ...integ.cursor, lastSyncEpoch: startedEpoch, lastQuery: q }, secretEnc: newSecret };
 }
 
+/**
+ * Recovery after a restart or crash: a source left in "syncing" with an expired lease goes back to its
+ * previous health, its orphaned run is closed, and it becomes due again (if it syncs automatically).
+ * Without this, the scheduler skipped such sources forever.
+ */
+export async function recoverInterruptedSyncs(db: DB, now = new Date()): Promise<number> {
+  const rows = await db
+    .update(integrations)
+    .set({
+      status: sql`CASE WHEN ${integrations.lastSyncStatus} = 'error' THEN 'error' ELSE 'connected' END`,
+      lockedUntil: null,
+      lastError: INTERRUPTED,
+      // Due now, unless the user turned automatic sync off (then the next manual Sync picks it up).
+      nextSyncAt: sql`CASE WHEN ${integrations.autoSync} AND ${integrations.nextSyncAt} IS NOT NULL THEN least(${integrations.nextSyncAt}, ${now}) ELSE ${integrations.nextSyncAt} END`,
+      updatedAt: now,
+    })
+    .where(and(eq(integrations.status, "syncing"), or(isNull(integrations.lockedUntil), lt(integrations.lockedUntil, now))))
+    .returning({ id: integrations.id });
+  await db
+    .update(syncRuns)
+    .set({ status: "error", error: "Interrupted: the server stopped during this sync.", finishedAt: now })
+    .where(and(eq(syncRuns.status, "running"), lt(syncRuns.startedAt, new Date(now.getTime() - SYNC_LEASE_MS))));
+  return rows.length;
+}
+
 /** Background: sync every integration whose nextSyncAt has passed. */
 export async function runDueSyncs(db: DB, now = new Date(), limit = 10): Promise<number> {
+  await recoverInterruptedSyncs(db, now);
   const due = await db
     .select({ id: integrations.id, userId: integrations.userId })
     .from(integrations)
@@ -479,7 +516,8 @@ export async function runDueSyncs(db: DB, now = new Date(), limit = 10): Promise
     .where(
       and(
         eq(integrations.autoSync, true),
-        inArray(integrations.status, ["connected", "error"]),
+        // A "syncing" row with an expired lease is an interrupted sync, not a running one.
+        or(inArray(integrations.status, ["connected", "error"]), and(eq(integrations.status, "syncing"), lt(integrations.lockedUntil, now))),
         lte(integrations.nextSyncAt, now),
         or(isNull(integrations.lockedUntil), lt(integrations.lockedUntil, now)),
         eq(users.isDemo, false),
