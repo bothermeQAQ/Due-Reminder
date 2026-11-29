@@ -37,6 +37,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // A second build (e.g. to verify while a local server is running from .next) can use its own folder.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Native / heavy server-only packages must not be bundled.
   serverExternalPackages: ["@napi-rs/canvas", "pg", "mailparser", "nodemailer", "web-push", "unpdf", "@electric-sql/pglite"],
   poweredByHeader: false,

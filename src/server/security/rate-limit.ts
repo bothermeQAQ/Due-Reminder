@@ -26,7 +26,7 @@ export async function rateLimit(db: DB, key: string, limit: number, windowSecond
  * so behind N trusted proxies (TRUSTED_PROXY_HOPS, default 1) the client is the N-th entry from the
  * right. The left-most entries are whatever the client sent and can be forged — using them let anyone
  * dodge the login, demo and password-reset limits with a fake header.
- * Deployments must sit behind a proxy that sets X-Forwarded-For (see docs/DEPLOYMENT.md).
+ * Deployments must sit behind a proxy that sets X-Forwarded-For (see docs/SETUP.md, deployment).
  */
 export function clientIp(headers: Headers): string {
   const hops = Math.max(1, Math.floor(Number(process.env.TRUSTED_PROXY_HOPS ?? 1)) || 1);

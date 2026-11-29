@@ -87,7 +87,8 @@ The app is a standard Next.js Node server plus PostgreSQL.
 3. `npm ci && npm run build && npm run db:migrate && npm start` (port 3000), plus a worker (`npm run worker`) or a cron hitting `/api/cron/tick`.
 4. Install `tesseract-ocr` on the host for scanned PDFs (otherwise scanned pages are reported as unreadable).
 5. Add the deployed redirect URI to the Google OAuth client.
-6. Optional reviewer login: `GRADER_EMAIL=… GRADER_PASSWORD=… npm run seed:grader`. This creates a persistent, clearly labelled demo account; run it daily to refresh the sample dates.
+6. Serve it behind a reverse proxy or platform load balancer that sets `X-Forwarded-For` (every common host does). Rate limits key on the address that proxy appends; with more than one proxy in front, set `TRUSTED_PROXY_HOPS` to their number. Exposed directly, clients could choose their own rate-limit bucket.
+7. Optional reviewer login: `GRADER_EMAIL=… GRADER_PASSWORD=… npm run seed:grader`. This creates a persistent, clearly labelled demo account; run it daily to refresh the sample dates.
 
 The Docker image was built and smoke-tested against a separate PostgreSQL container. Wait for database readiness before starting the web service. See [V2.1 verification](V2_STATUS.md).
 
