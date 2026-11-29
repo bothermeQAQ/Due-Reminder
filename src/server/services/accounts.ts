@@ -72,6 +72,20 @@ export async function deleteAllTaskData(db: DB, userId: string) {
     await tx.delete(s.importBatches).where(eq(s.importBatches.userId, userId));
     await tx.delete(s.notifications).where(eq(s.notifications.userId, userId));
     await tx.delete(s.processedMessages).where(eq(s.processedMessages.userId, userId));
+    // Connections stay, but start over: Gmail re-reads its look-back window (its "read up to" point and
+    // read list are gone), and websites go through review again (the old review decisions are gone).
+    const conns = await tx.select().from(s.integrations).where(eq(s.integrations.userId, userId));
+    for (const c of conns) {
+      await tx
+        .update(s.integrations)
+        .set({
+          cursor: {},
+          config: c.kind === "web" ? { ...c.config, reviewed: false } : c.config,
+          nextSyncAt: c.autoSync ? new Date() : c.nextSyncAt,
+          updatedAt: new Date(),
+        })
+        .where(eq(s.integrations.id, c.id));
+    }
   });
 }
 

@@ -343,7 +343,7 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
         kind: "sync_error",
         title: c.auth ? `Reconnect ${leased.label}` : `Sync problem: ${leased.label}`,
         body: c.auth ? `${c.message} Your existing tasks are kept; reconnect to resume updates.` : `${c.message} We'll keep retrying automatically.`,
-        url: "/integrations",
+        url: "/sources",
         dedupeKey: `sync_error:${integrationId}:${c.status}:${DateTime.now().toISODate()}`,
       });
     }

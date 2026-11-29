@@ -199,3 +199,23 @@ describe("Gmail sync (mock Google APIs)", () => {
     expect(again.cursor.lastSyncEpoch).toBe(orig.cursor.lastSyncEpoch);
   });
 });
+
+describe("Delete all tasks, then sync again", () => {
+  it("re-reads the Gmail look-back window instead of only newer mail", async () => {
+    const { deleteAllTaskData } = await import("../../src/server/services/accounts");
+    const userId = (await createUser(db)).id;
+    const [{ id }] = await db
+      .insert(s.integrations)
+      .values({ userId, kind: "gmail", label: "Gmail", status: "connected", config: { email: "student@ucsd.edu", filters: { ...DEFAULT_GMAIL_FILTERS, courses: ["DSC 190", "MATH 18"] } }, secretEnc: encryptJson({ accessToken: "expired", refreshToken: "refresh-1", expiresAt: Date.now() - 1000 }) })
+      .returning();
+    await runSync(db, id, userId, "manual");
+    const before = (await db.select().from(s.tasks).where(eq(s.tasks.userId, userId))).length;
+    expect(before).toBeGreaterThan(0);
+    await deleteAllTaskData(db, userId);
+    const [reset] = await db.select().from(s.integrations).where(eq(s.integrations.id, id));
+    expect(reset.cursor).toEqual({});
+    const r = await runSync(db, id, userId, "manual");
+    expect(r.stats.messagesProcessed).toBe(3);
+    expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, userId))).length).toBe(before);
+  });
+});
