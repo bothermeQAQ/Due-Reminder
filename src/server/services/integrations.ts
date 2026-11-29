@@ -522,7 +522,10 @@ async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<Re
   }
   // Tasks first, then the "processed" marks: if the server stops in between, the next run reads the
   // same emails again, which is harmless (imports are idempotent). The reverse order lost emails.
-  const out = await applyResult(db, user, integ, { candidates, warnings }, `Gmail sync ${DateTime.now().setZone(ctx.tz).toFormat("LLL d, h:mm a")}`, { bulk: firstSync });
+  // The initial read of the look-back window can take several runs; all of them are the "first import"
+  // (one summary alert, not one per email), until the cursor first advances.
+  const initialBacklog = firstSync || typeof integ.cursor.lastSyncEpoch !== "number";
+  const out = await applyResult(db, user, integ, { candidates, warnings }, `Gmail sync ${DateTime.now().setZone(ctx.tz).toFormat("LLL d, h:mm a")}`, { bulk: initialBacklog });
   if (processedRows.length) await db.insert(processedMessages).values(processedRows).onConflictDoNothing();
   const complete = !truncated && remaining === 0;
   if (remaining > 0) out.warnings.push(`${remaining} more matching email${remaining === 1 ? "" : "s"} will be read on the next sync.`);
