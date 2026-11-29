@@ -1,4 +1,4 @@
 import next from "eslint-config-next";
 
-const config = [...next, { ignores: [".next/**", "node_modules/**", "drizzle/**", "public/**", "coverage/**"] }];
+const config = [...next, { ignores: [".next/**", ".next-verify/**", "node_modules/**", "drizzle/**", "public/**", "coverage/**"] }];
 export default config;
