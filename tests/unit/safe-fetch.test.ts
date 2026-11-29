@@ -27,3 +27,25 @@ describe("SSRF protection", () => {
     expect(r.url.protocol).toBe("https:");
   });
 });
+
+import { clientIp } from "../../src/server/security/rate-limit";
+
+describe("client address for rate limits", () => {
+  const h = (xff?: string, real?: string) => new Headers({ ...(xff ? { "x-forwarded-for": xff } : {}), ...(real ? { "x-real-ip": real } : {}) });
+  it("uses the address appended by the trusted proxy, not one the client forged", () => {
+    expect(clientIp(h("1.2.3.4, 203.0.113.9"))).toBe("203.0.113.9");
+    expect(clientIp(h("203.0.113.9"))).toBe("203.0.113.9");
+  });
+  it("honours TRUSTED_PROXY_HOPS for chains of proxies", () => {
+    process.env.TRUSTED_PROXY_HOPS = "2";
+    try {
+      expect(clientIp(h("forged, 203.0.113.9, 10.0.0.2"))).toBe("203.0.113.9");
+    } finally {
+      delete process.env.TRUSTED_PROXY_HOPS;
+    }
+  });
+  it("falls back to X-Real-IP, then a single local bucket", () => {
+    expect(clientIp(h(undefined, "198.51.100.7"))).toBe("198.51.100.7");
+    expect(clientIp(h())).toBe("local");
+  });
+});

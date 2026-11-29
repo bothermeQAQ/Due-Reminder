@@ -21,6 +21,19 @@ export async function rateLimit(db: DB, key: string, limit: number, windowSecond
   if (row.count > limit) throw new ApiError(429, "Too many requests — please wait a moment and try again.", "rate_limited");
 }
 
+/**
+ * The client address for rate limiting. Each proxy *appends* the address it saw to X-Forwarded-For,
+ * so behind N trusted proxies (TRUSTED_PROXY_HOPS, default 1) the client is the N-th entry from the
+ * right. The left-most entries are whatever the client sent and can be forged — using them let anyone
+ * dodge the login, demo and password-reset limits with a fake header.
+ * Deployments must sit behind a proxy that sets X-Forwarded-For (see docs/DEPLOYMENT.md).
+ */
 export function clientIp(headers: Headers): string {
-  return (headers.get("x-forwarded-for")?.split(",")[0] ?? headers.get("x-real-ip") ?? "local").trim().slice(0, 64);
+  const hops = Math.max(1, Math.floor(Number(process.env.TRUSTED_PROXY_HOPS ?? 1)) || 1);
+  const chain = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const ip = chain.length ? chain[Math.max(0, chain.length - hops)] : headers.get("x-real-ip") ?? "local";
+  return ip.trim().slice(0, 64);
 }
