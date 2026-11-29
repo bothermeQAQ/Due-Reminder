@@ -6,7 +6,7 @@
 import { and, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
-import { integrations, oauthStates, processedMessages, syncRuns, taskSources, tasks, users, type Integration, type User } from "../db/schema";
+import { integrations, oauthStates, processedMessages, syncRuns, taskSources, tasks, userSettings, users, type Integration, type User } from "../db/schema";
 import { ApiError } from "../errors";
 import { decryptJson, encryptJson, maskUrl, randomToken } from "../security/crypto";
 import { UnsafeUrlError } from "../security/safe-fetch";
@@ -31,8 +31,11 @@ import { extractFromEmail, parseRawEmail } from "../adapters/email";
 import { extractFromDocuments, fetchSource } from "../adapters/web";
 import { findMissing, markMissingAsRemoved } from "../engine/ingest";
 
-/** When a snapshot suddenly drops many items, wait for this much confirmation before removing them. */
-const MASS_REMOVAL = { minItems: 5, confirmations: 3, minHours: 6 };
+/**
+ * When a snapshot suddenly drops many items (5+, or 2+ that are over a quarter of what it had), wait
+ * for this much confirmation before removing them.
+ */
+const MASS_REMOVAL = { minItems: 5, share: 0.25, confirmations: 3, minHours: 6 };
 import { queueNotification } from "../notifications/queue";
 import type { AdapterResult, Candidate } from "../core/types";
 import { routeCandidates } from "./imports";
@@ -257,6 +260,8 @@ export async function disconnectIntegration(db: DB, userId: string, id: string, 
   let deletedTasks = 0;
   await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
+    // Lock the row first: a sync writing right now finishes before this, or (lease gone) writes nothing.
+    await tx.select({ id: integrations.id }).from(integrations).where(eq(integrations.id, id)).for("update");
     if (deleteData) {
       const srcs = await tx.select({ id: taskSources.id, taskId: taskSources.taskId }).from(taskSources).where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, id)));
       if (srcs.length) {
@@ -306,13 +311,16 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
     .where(and(eq(integrations.id, integrationId), eq(integrations.userId, userId), or(isNull(integrations.lockedUntil), lt(integrations.lockedUntil, now))))
     .returning();
   if (!leased) return { status: "busy", stats: {}, error: "A sync is already running." };
+  // The lease time is this run's fencing token: every write below only happens while it still holds it.
+  const lease = leased.lockedUntil!;
+  const ours = and(eq(integrations.id, integrationId), eq(integrations.lockedUntil, lease));
   const [run] = await db.insert(syncRuns).values({ userId, integrationId, trigger, status: "running" }).returning();
   const [user] = await db.select().from(users).where(eq(users.id, userId));
   const ctx = await userContext(db, user);
   try {
     const out = await syncByKind(db, user, leased, ctx, trigger);
     const interval = Math.max(15, ctx.settings.syncIntervalMinutes || 60);
-    await db
+    const done = await db
       .update(integrations)
       .set({
         status: "connected",
@@ -326,18 +334,28 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
         secretEnc: out.secretEnc ?? leased.secretEnc,
         updatedAt: new Date(),
       })
-      .where(eq(integrations.id, integrationId));
+      .where(ours)
+      .returning({ id: integrations.id });
+    if (!done.length) throw new LeaseLostError();
     await db.update(syncRuns).set({ status: "ok", stats: out.stats, finishedAt: new Date() }).where(eq(syncRuns.id, run.id));
     return { status: "ok", stats: out.stats, batchId: out.batchId, warnings: out.warnings };
   } catch (e) {
+    if (e instanceof LeaseLostError) {
+      // A newer sync owns this source now; its status is the true one. Only close this run's record.
+      await db.update(syncRuns).set({ status: "error", error: e.message, finishedAt: new Date() }).where(and(eq(syncRuns.id, run.id), eq(syncRuns.status, "running")));
+      return { status: "busy", stats: {}, error: e.message };
+    }
     const c = classify(e);
     const failures = leased.consecutiveFailures + 1;
     const backoffMin = Math.min(24 * 60, 15 * 2 ** Math.min(failures, 6));
-    await db
+    const failed = await db
       .update(integrations)
-      .set({ status: c.status, lastSyncStatus: "error", lastError: c.message, consecutiveFailures: failures, lockedUntil: null, nextSyncAt: c.auth ? null : new Date(Date.now() + backoffMin * 60 * 1000), updatedAt: new Date() })
-      .where(eq(integrations.id, integrationId));
+      // Retry with backoff, unless it needs the student (reconnect) or they sync manually.
+      .set({ status: c.status, lastSyncStatus: "error", lastError: c.message, consecutiveFailures: failures, lockedUntil: null, nextSyncAt: c.auth || ctx.settings.syncIntervalMinutes === 0 ? null : new Date(Date.now() + backoffMin * 60 * 1000), updatedAt: new Date() })
+      .where(ours)
+      .returning({ id: integrations.id });
     await db.update(syncRuns).set({ status: "error", error: c.message, finishedAt: new Date() }).where(eq(syncRuns.id, run.id));
+    if (!failed.length) return { status: "busy", stats: {}, error: c.message };
     if (c.auth || failures === 3) {
       await queueNotification(db, userId, {
         kind: "sync_error",
@@ -361,53 +379,83 @@ interface KindOutput {
   secretEnc?: string;
 }
 
-async function applyResult(db: DB, user: User, integ: Integration, r: AdapterResult, label: string, opts: { bulk: boolean; forceReview?: boolean }): Promise<KindOutput> {
-  const sourceType = r.candidates[0]?.sourceType ?? (integ.kind === "web" ? "web" : integ.kind === "gmail" ? "gmail" : (integ.kind as "canvas_ics"));
-  const routed = await routeCandidates(db, user.id, r.candidates, { integrationId: integ.id, sourceType, label, bulk: opts.bulk, forceReview: opts.forceReview });
-  let removed = 0;
-  const warnings = [...r.warnings];
-  let cursor: Record<string, unknown> | undefined;
-  if (r.snapshotIds && !opts.forceReview) {
-    const args = { integrationId: integ.id, sourceType, seenExternalIds: r.snapshotIds, window: r.snapshotWindow };
-    const { missing, tracked } = await findMissing(db, user.id, args);
-    // A sudden large drop (an empty or truncated feed during Canvas maintenance) is not trusted on
-    // one sync: everything would be marked removed and an alert sent per task. It is applied only
-    // once the same drop has been seen on several syncs over several hours.
-    const suspicious = missing.length >= MASS_REMOVAL.minItems && missing.length > tracked * 0.5;
-    const pending = integ.cursor.pendingRemoval as { count: number; since: string; seen: number } | undefined;
-    const now = Date.now();
-    if (suspicious) {
-      const same = pending && pending.count === missing.length;
-      const seen = same ? pending.seen + 1 : 1;
-      const since = same ? pending.since : new Date(now).toISOString();
-      if (seen >= MASS_REMOVAL.confirmations && now - Date.parse(since) >= MASS_REMOVAL.minHours * 3600_000) {
-        removed = await markMissingAsRemoved(db, user.id, { ...args, notify: true });
-        cursor = { ...integ.cursor, pendingRemoval: undefined };
-      } else {
-        warnings.push(`${missing.length} of ${tracked} items are suddenly missing from this source. Nothing was removed; if they were really deleted, they’ll be marked removed after it stays that way for a few hours.`);
-        cursor = { ...integ.cursor, pendingRemoval: { count: missing.length, since, seen } };
-      }
-    } else {
-      removed = await markMissingAsRemoved(db, user.id, { ...args, notify: true });
-      if (pending) cursor = { ...integ.cursor, pendingRemoval: undefined };
-    }
+/**
+ * Inside the write transaction: lock this source's row and check the sync still holds its lease.
+ * A sync that outlived its lease (it was recovered, and a newer sync may already have written) must
+ * not write its older view of the source over the newer one.
+ */
+async function assertLease(tx: DB, integrationId: string, lease: Date) {
+  const [row] = await tx.select({ id: integrations.id }).from(integrations).where(and(eq(integrations.id, integrationId), eq(integrations.lockedUntil, lease))).for("update");
+  if (!row) throw new LeaseLostError();
+}
+
+class LeaseLostError extends Error {
+  constructor() {
+    super("This sync took too long and was replaced by a newer one; its results were discarded.");
   }
-  return {
-    stats: { found: r.candidates.length, applied: routed.applied, created: routed.created, updated: routed.updated, conflicts: routed.conflicts, toReview: routed.review, removed },
-    warnings,
-    batchId: routed.batchId,
-    cursor,
-  };
+}
+
+interface PendingRemoval {
+  /** Items missing from every sync since `since`. */
+  ids: string[];
+  since: string;
+  seen: number;
+}
+
+async function applyResult(db: DB, user: User, integ: Integration, r: AdapterResult, label: string, opts: { bulk: boolean; forceReview?: boolean; lease: Date; alsoWrite?: (tx: DB) => Promise<void> }): Promise<KindOutput> {
+  const sourceType = r.candidates[0]?.sourceType ?? (integ.kind === "web" ? "web" : integ.kind === "gmail" ? "gmail" : (integ.kind as "canvas_ics"));
+  // Everything this sync writes happens in one transaction that holds the source's lease.
+  return db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    await assertLease(tx, integ.id, opts.lease);
+    const routed = await routeCandidates(tx, user.id, r.candidates, { integrationId: integ.id, sourceType, label, bulk: opts.bulk, forceReview: opts.forceReview });
+    let removed = 0;
+    const warnings = [...r.warnings];
+    let cursor: Record<string, unknown> | undefined;
+    if (r.snapshotIds && !opts.forceReview) {
+      const args = { integrationId: integ.id, sourceType, seenExternalIds: r.snapshotIds, window: r.snapshotWindow };
+      const { missing, tracked } = await findMissing(tx, user.id, args);
+      // A sudden large drop (an empty, truncated or partial feed during Canvas maintenance) is not
+      // trusted on one sync. Only items missing from *every* sync over several hours are removed, so a
+      // feed that returns a different partial list each time never removes something it still shows.
+      const suspicious = missing.length >= MASS_REMOVAL.minItems || (missing.length >= 2 && missing.length > tracked * MASS_REMOVAL.share);
+      const pending = integ.cursor.pendingRemoval as PendingRemoval | undefined;
+      const now = Date.now();
+      if (suspicious) {
+        const missingNow = missing.map((m) => m.externalId);
+        const still = Array.isArray(pending?.ids) ? pending.ids.filter((id) => missingNow.includes(id)) : [];
+        const next: PendingRemoval = still.length ? { ids: still, since: pending!.since, seen: pending!.seen + 1 } : { ids: missingNow, since: new Date(now).toISOString(), seen: 1 };
+        if (next.seen >= MASS_REMOVAL.confirmations && now - Date.parse(next.since) >= MASS_REMOVAL.minHours * 3600_000) {
+          removed = await markMissingAsRemoved(tx, user.id, { ...args, notify: true, only: next.ids });
+          cursor = { ...integ.cursor, pendingRemoval: undefined };
+        } else {
+          warnings.push(`${missing.length} of ${tracked} items are suddenly missing from this source. Nothing was removed; if they were really deleted, they’ll be marked removed after it stays that way for a few hours.`);
+          cursor = { ...integ.cursor, pendingRemoval: next };
+        }
+      } else {
+        removed = await markMissingAsRemoved(tx, user.id, { ...args, notify: true });
+        if (pending) cursor = { ...integ.cursor, pendingRemoval: undefined };
+      }
+    }
+    await opts.alsoWrite?.(tx);
+    return {
+      stats: { found: r.candidates.length, applied: routed.applied, created: routed.created, updated: routed.updated, conflicts: routed.conflicts, toReview: routed.review, removed },
+      warnings,
+      batchId: routed.batchId,
+      cursor,
+    };
+  });
 }
 
 async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<ReturnType<typeof userContext>>, trigger: string): Promise<KindOutput> {
   const firstSync = !integ.lastSyncedAt;
+  const lease = integ.lockedUntil!;
   if (integ.kind === "canvas_ics") {
     const secret = decryptJson<{ url: string }>(integ.secretEnc);
     if (!secret?.url) throw new ConfigError("Feed URL missing — reconnect the calendar feed.");
     const body = await fetchIcsFeed(secret.url);
     const r = parseIcs(body, { timezone: ctx.tz, courseTimezone: ctx.term?.timezone, includeAllEvents: !!integ.config.includeAllEvents });
-    return applyResult(db, user, integ, r, integ.label, { bulk: firstSync });
+    return applyResult(db, user, integ, r, integ.label, { bulk: firstSync, lease });
   }
   if (integ.kind === "canvas_api") {
     const baseUrl = integ.config.baseUrl as string;
@@ -432,10 +480,10 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
       onUnauthorized: refresh,
     });
     const r = await syncCanvasApi(client, baseUrl, { timezone: ctx.tz, term: ctx.term });
-    const out = await applyResult(db, user, integ, r, integ.label, { bulk: firstSync });
+    const out = await applyResult(db, user, integ, r, integ.label, { bulk: firstSync, lease });
     return { ...out, secretEnc: newSecret };
   }
-  if (integ.kind === "gmail") return syncGmail(db, user, integ, ctx, firstSync);
+  if (integ.kind === "gmail") return syncGmail(db, user, integ, ctx, firstSync, lease);
   if (integ.kind === "web") {
     const url = integ.config.url as string;
     const course = (integ.config.course as { code?: string; name?: string } | null) ?? null;
@@ -452,13 +500,13 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
         : "No deadlines found during this sync. Previously imported tasks were kept. Check whether the course schedule is still visible without signing in.");
     }
     if (!r.candidates.length || src.warnings.length) delete r.snapshotIds;
-    const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed });
+    const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed, lease });
     return { ...out, stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs }, cursor: { ...(out.cursor ?? integ.cursor), hashes, detected: r.detected } };
   }
   throw new ConfigError(`Unknown integration kind ${integ.kind}`);
 }
 
-async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<ReturnType<typeof userContext>>, firstSync: boolean): Promise<KindOutput> {
+async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<ReturnType<typeof userContext>>, firstSync: boolean, lease: Date): Promise<KindOutput> {
   const cfg = googleOAuthConfig();
   if (!cfg) throw new ConfigError("Gmail OAuth is not configured on this server.");
   let tokens = decryptJson<GmailTokens>(integ.secretEnc);
@@ -520,13 +568,18 @@ async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<Re
       processedRows.push({ userId: user.id, integrationId: integ.id, messageId: m.id, threadId: m.threadId, classification: "unreadable", itemsFound: 0 });
     }
   }
-  // Tasks first, then the "processed" marks: if the server stops in between, the next run reads the
-  // same emails again, which is harmless (imports are idempotent). The reverse order lost emails.
+  // The tasks and the "processed" marks are written together (one transaction): an email is never
+  // marked read without its tasks, and a sync that lost its lease writes neither.
   // The initial read of the look-back window can take several runs; all of them are the "first import"
   // (one summary alert, not one per email), until the cursor first advances.
   const initialBacklog = firstSync || typeof integ.cursor.lastSyncEpoch !== "number";
-  const out = await applyResult(db, user, integ, { candidates, warnings }, `Gmail sync ${DateTime.now().setZone(ctx.tz).toFormat("LLL d, h:mm a")}`, { bulk: initialBacklog });
-  if (processedRows.length) await db.insert(processedMessages).values(processedRows).onConflictDoNothing();
+  const out = await applyResult(db, user, integ, { candidates, warnings }, `Gmail sync ${DateTime.now().setZone(ctx.tz).toFormat("LLL d, h:mm a")}`, {
+    bulk: initialBacklog,
+    lease,
+    alsoWrite: async (tx) => {
+      if (processedRows.length) await tx.insert(processedMessages).values(processedRows).onConflictDoNothing();
+    },
+  });
   const complete = !truncated && remaining === 0;
   if (remaining > 0) out.warnings.push(`${remaining} more matching email${remaining === 1 ? "" : "s"} will be read on the next sync.`);
   if (truncated) out.warnings.push(`More than ${maxList} emails match your Gmail filters, so older ones aren't read yet. Narrow the senders or course codes in Filters.`);
@@ -553,8 +606,10 @@ export async function recoverInterruptedSyncs(db: DB, now = new Date()): Promise
       status: sql`CASE WHEN ${integrations.lastSyncStatus} = 'error' THEN 'error' ELSE 'connected' END`,
       lockedUntil: null,
       lastError: INTERRUPTED,
-      // Due now, unless the user turned automatic sync off (then the next manual Sync picks it up).
-      nextSyncAt: sql`CASE WHEN ${integrations.autoSync} AND ${integrations.nextSyncAt} IS NOT NULL THEN least(${integrations.nextSyncAt}, ${now}) ELSE ${integrations.nextSyncAt} END`,
+      // Due now, unless the student syncs this source (or everything) manually; then the next manual
+      // Sync picks it up. A source interrupted during its very first sync has no schedule yet: it
+      // gets one here too, or it would never be retried.
+      nextSyncAt: sql`CASE WHEN ${integrations.autoSync} AND NOT EXISTS (SELECT 1 FROM ${userSettings} WHERE ${userSettings.userId} = ${integrations.userId} AND ${userSettings.syncIntervalMinutes} = 0) THEN least(coalesce(${integrations.nextSyncAt}, ${now}), ${now}) ELSE NULL END`,
       updatedAt: now,
     })
     .where(and(eq(integrations.status, "syncing"), or(isNull(integrations.lockedUntil), lt(integrations.lockedUntil, now))))

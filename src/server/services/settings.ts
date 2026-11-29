@@ -1,6 +1,6 @@
 /** Settings, academic terms and courses. */
 import { randomBytes } from "node:crypto";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import type { DB } from "../db/client";
@@ -117,7 +117,7 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
       await db
         .update(integrations)
         .set({ nextSyncAt: sql`least(coalesce(${integrations.lastSyncedAt}, now()) + make_interval(mins => ${patch.syncIntervalMinutes}), ${next})` })
-        .where(and(auto, sql`${integrations.kind} <> 'gradescope'`, isNotNull(integrations.lastSyncedAt)));
+        .where(and(auto, sql`${integrations.kind} <> 'gradescope'`));
     }
   }
 }

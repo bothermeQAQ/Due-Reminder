@@ -16,7 +16,7 @@ import { importBatches, importItems, integrations, userSettings, type ImportBatc
 import { ApiError } from "../errors";
 import { extractNumber } from "../core/normalize";
 import { candidateSchema, DATE_STATUSES, TASK_TYPES, type Candidate, type SourceType } from "../core/types";
-import { ingestCandidates, previewCandidates, type IngestItemResult } from "../engine/ingest";
+import { ingestCandidates, previewCandidates, type IngestItemResult, type SourceDates } from "../engine/ingest";
 import type { ImportBatchDTO, ImportItemDTO } from "@/lib/types";
 
 const PREVIEW_ACTION: Record<string, string> = {
@@ -30,6 +30,13 @@ const PREVIEW_ACTION: Record<string, string> = {
   skipped_no_match: "skip",
   invalid: "invalid",
 };
+
+/** The dates a student can correct in review. */
+const DATE_FIELDS = ["dueAt", "startAt", "lateDueAt"] as const;
+type ReviewCandidate = Candidate & { edited?: boolean; originalTitle?: string; mergeInto?: string | null; sourceDates?: SourceDates };
+
+const sameValue = (a: string | null | undefined, b: string | null | undefined) =>
+  (!a && !b) || (!!a && !!b && Math.abs(Date.parse(a) - Date.parse(b)) < 60_000);
 
 function previewNote(p: IngestItemResult, committed = false): string | null {
   const target = p.matchedTitle ?? p.title;
@@ -232,8 +239,8 @@ export async function getBatch(db: DB, userId: string, id: string): Promise<Impo
   if (b.status === "pending_review") {
     // Replay the selected rows in commit order. An edit to one row can change a later match.
     const selected = items.filter((i) => i.decision === "accepted");
-    const { cands, forceTaskIds, originalTitles } = prepareReview(selected);
-    const results = selected.length ? await previewCandidates(db, userId, cands, { integrationId: b.integrationId, forceTaskIds, originalTitles }) : [];
+    const { cands, forceTaskIds, originalTitles, sourceDates } = prepareReview(selected);
+    const results = selected.length ? await previewCandidates(db, userId, cands, { integrationId: b.integrationId, forceTaskIds, originalTitles, sourceDates }) : [];
     const byId = new Map(selected.map((item, i) => [item.id, results[i]]));
     for (const item of dto.items!) {
       const result = byId.get(item.id);
@@ -287,7 +294,13 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
     await lockPendingBatch(tx, userId, batchId);
     const [item] = await tx.select().from(importItems).where(and(eq(importItems.id, itemId), eq(importItems.batchId, batchId), eq(importItems.userId, userId)));
     if (!item) throw new ApiError(404, "Item not found.");
-    const c = { ...(item.candidate as unknown as Candidate & { edited?: boolean; originalTitle?: string; mergeInto?: string | null }) };
+    const c = { ...(item.candidate as unknown as ReviewCandidate) };
+    // Remember what the source itself said before the first date edit. The source is recorded as
+    // having said that (so an unchanged page doesn't "change" the date back), and the student's
+    // date is theirs: a later real change at the source becomes a question, not an overwrite.
+    if (DATE_FIELDS.some((k) => patch[k] !== undefined && !sameValue(patch[k], c[k]))) {
+      c.sourceDates ??= { dueAt: c.dueAt ?? null, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
+    }
     if (patch.title !== undefined && patch.title !== c.title) {
       c.originalTitle ??= c.title;
       if (c.originalTitle === patch.title) delete c.originalTitle;
@@ -332,16 +345,18 @@ export async function setAllDecisions(db: DB, userId: string, batchId: string, d
 function prepareReview(accepted: ImportItem[]) {
   const forceTaskIds: Record<number, string> = {};
   const originalTitles: Record<number, string> = {};
+  const sourceDates: Record<number, SourceDates> = {};
   const cands = accepted.map((i, idx) => {
-    const c = i.candidate as unknown as Candidate & { edited?: boolean; originalTitle?: string; mergeInto?: string | null };
+    const c = i.candidate as unknown as ReviewCandidate;
     if (c.mergeInto) forceTaskIds[idx] = c.mergeInto;
     // The user reviewed it: it is now a confirmed statement.
-    const { edited, mergeInto, originalTitle, ...rest } = c;
+    const { edited, mergeInto, originalTitle, sourceDates: original, ...rest } = c;
     if (originalTitle) originalTitles[idx] = originalTitle;
+    if (original && DATE_FIELDS.some((k) => !sameValue(original[k], rest[k]))) sourceDates[idx] = original;
     void mergeInto;
     return { ...rest, confidence: Math.max(rest.confidence, edited ? 0.95 : 0.85), extractor: rest.extractor } as Candidate;
   });
-  return { cands, forceTaskIds, originalTitles };
+  return { cands, forceTaskIds, originalTitles, sourceDates };
 }
 
 export async function commitBatch(db: DB, userId: string, batchId: string) {
@@ -350,9 +365,9 @@ export async function commitBatch(db: DB, userId: string, batchId: string) {
     const accepted = await tx.select().from(importItems)
       .where(and(eq(importItems.batchId, batchId), eq(importItems.userId, userId), eq(importItems.decision, "accepted")))
       .orderBy(importItems.position);
-    const { cands, forceTaskIds, originalTitles } = prepareReview(accepted);
+    const { cands, forceTaskIds, originalTitles, sourceDates } = prepareReview(accepted);
     const res = cands.length ? await ingestCandidates(tx, userId, cands, {
-      importBatchId: batchId, integrationId: batch.integrationId, notify: true, bulk: cands.length > 3, forceTaskIds, originalTitles,
+      importBatchId: batchId, integrationId: batch.integrationId, notify: true, bulk: cands.length > 3, forceTaskIds, originalTitles, sourceDates,
     }) : null;
     for (const [idx, result] of (res?.results ?? []).entries()) {
       await tx.update(importItems).set({

@@ -19,6 +19,37 @@ import { deliverPending, generateReminders } from "../../src/server/notification
 import { resetEmailTransport } from "../../src/server/notifications/channels";
 import { createBatch, commitBatch } from "../../src/server/services/imports";
 import { acquireLease, tick } from "../../src/server/jobs/tick";
+import { addWebSource, recoverInterruptedSyncs, runSync } from "../../src/server/services/integrations";
+import { deleteAllTaskData } from "../../src/server/services/accounts";
+import { startMockServer } from "../helpers/mock-server";
+
+/** A course page whose next response can be held back, to keep one sync in flight. */
+async function slowPage(html: () => string) {
+  let hold: { entered: () => void; gate: Promise<void> } | null = null;
+  const srv = await startMockServer(async (_req, res) => {
+    const body = html();
+    if (hold) {
+      const h = hold;
+      hold = null;
+      h.entered();
+      await h.gate;
+    }
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(body);
+  });
+  return {
+    srv,
+    /** The next request waits until `release()`; `entered` resolves once it has arrived. */
+    holdNext() {
+      let entered!: () => void;
+      let release!: () => void;
+      const arrived = new Promise<void>((r) => { entered = r; });
+      const gate = new Promise<void>((r) => { release = r; });
+      hold = { entered, gate };
+      return { arrived, release };
+    },
+  };
+}
 
 const adminUrl = process.env.PG_TEST_ADMIN_URL ?? "postgres://localhost:5432/postgres";
 const dbName = `due_reminder_test_${process.pid}_${Date.now().toString(36)}`;
@@ -142,5 +173,53 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
     const before = mails.length;
     await tick(b.db, new Date(now.getTime() + 1000), { skipSyncs: true }).catch(() => undefined);
     expect(mails.length).toBe(before); // nothing new to send
+  });
+
+  it("a sync that outlived its lease can't overwrite the newer sync made by another instance", async () => {
+    process.env.DR_TEST_ALLOW_PRIVATE = "1";
+    const [u] = await a.db.insert(s.users).values({ email: "lease-race@example.edu", timezone: "America/Los_Angeles" }).returning();
+    await a.db.insert(s.userSettings).values({ userId: u.id });
+    let day = "12";
+    const page = await slowPage(() => `<p>Homework 1 due December ${day}, 2026 at 5pm.</p>`);
+    try {
+      const { integration, batchId } = await addWebSource(a.db, u, `${page.srv.url}/course`);
+      await commitBatch(a.db, u.id, batchId!);
+      const due = async () => (await a.db.select().from(s.tasks).where(eq(s.tasks.userId, u.id)))[0].dueAt!.toISOString();
+
+      day = "13";
+      const held = page.holdNext();
+      const old = runSync(a.db, integration.id, u.id, "manual"); // instance A, stuck fetching
+      await held.arrived;
+      expect(await recoverInterruptedSyncs(b.db, new Date(Date.now() + 11 * 60_000))).toBe(1);
+      day = "14";
+      expect((await runSync(b.db, integration.id, u.id, "auto")).status).toBe("ok"); // instance B
+      held.release();
+      expect((await old).status).toBe("busy");
+      expect(await due()).toBe("2026-12-15T01:00:00.000Z");
+    } finally {
+      await page.srv.close();
+    }
+  });
+
+  it("'Delete all tasks' on one instance while another is syncing leaves nothing behind", async () => {
+    process.env.DR_TEST_ALLOW_PRIVATE = "1";
+    const [u] = await a.db.insert(s.users).values({ email: "reset-race@example.edu", timezone: "America/Los_Angeles" }).returning();
+    await a.db.insert(s.userSettings).values({ userId: u.id });
+    const page = await slowPage(() => "<p>Homework 1 due December 12, 2026 at 5pm.</p><p>Homework 2 due December 14, 2026 at 5pm.</p>");
+    try {
+      const { integration, batchId } = await addWebSource(a.db, u, `${page.srv.url}/course`);
+      await commitBatch(a.db, u.id, batchId!);
+      const held = page.holdNext();
+      const inFlight = runSync(a.db, integration.id, u.id, "manual");
+      await held.arrived;
+      await deleteAllTaskData(b.db, u.id);
+      held.release();
+      expect((await inFlight).status).not.toBe("ok");
+      expect(await a.db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).toHaveLength(0);
+      const [i] = await a.db.select().from(s.integrations).where(eq(s.integrations.id, integration.id));
+      expect(i.cursor).toEqual({});
+    } finally {
+      await page.srv.close();
+    }
   });
 });

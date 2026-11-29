@@ -67,25 +67,33 @@ export async function deleteAccount(db: DB, userId: string) {
 export async function deleteAllTaskData(db: DB, userId: string) {
   await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
-    await tx.delete(s.tasks).where(eq(s.tasks.userId, userId));
-    await tx.delete(s.courses).where(eq(s.courses.userId, userId));
-    await tx.delete(s.importBatches).where(eq(s.importBatches.userId, userId));
-    await tx.delete(s.notifications).where(eq(s.notifications.userId, userId));
-    await tx.delete(s.processedMessages).where(eq(s.processedMessages.userId, userId));
     // Connections stay, but start over: Gmail re-reads its look-back window (its "read up to" point and
     // read list are gone), and websites go through review again (the old review decisions are gone).
-    const conns = await tx.select().from(s.integrations).where(eq(s.integrations.userId, userId));
+    // This runs first and takes each connection's row lock: a sync writing right now finishes before
+    // the deletion (so its tasks are deleted too), and one still fetching loses its lease and writes
+    // nothing, instead of bringing back tasks or its old "read up to" point afterwards.
+    const conns = await tx.select().from(s.integrations).where(eq(s.integrations.userId, userId)).for("update");
+    const [settings] = await tx.select({ interval: s.userSettings.syncIntervalMinutes }).from(s.userSettings).where(eq(s.userSettings.userId, userId));
+    // "Sync manually" (interval 0) stays manual: the next Sync the student presses starts over.
+    const automatic = (settings?.interval ?? 60) > 0;
     for (const c of conns) {
       await tx
         .update(s.integrations)
         .set({
           cursor: {},
           config: c.kind === "web" ? { ...c.config, reviewed: false } : c.config,
-          nextSyncAt: c.autoSync ? new Date() : c.nextSyncAt,
+          status: c.status === "syncing" ? (c.lastSyncStatus === "error" ? "error" : "connected") : c.status,
+          lockedUntil: null,
+          nextSyncAt: c.autoSync && automatic ? new Date() : null,
           updatedAt: new Date(),
         })
         .where(eq(s.integrations.id, c.id));
     }
+    await tx.delete(s.tasks).where(eq(s.tasks.userId, userId));
+    await tx.delete(s.courses).where(eq(s.courses.userId, userId));
+    await tx.delete(s.importBatches).where(eq(s.importBatches.userId, userId));
+    await tx.delete(s.notifications).where(eq(s.notifications.userId, userId));
+    await tx.delete(s.processedMessages).where(eq(s.processedMessages.userId, userId));
   });
 }
 

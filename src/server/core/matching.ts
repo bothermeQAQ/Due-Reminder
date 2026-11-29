@@ -179,9 +179,18 @@ export function decideDueChange(input: {
   observationChanged: boolean;
   owner: DueOwner | null;
   lockedByUser: boolean;
+  /** The source explicitly reports "no due date" now (e.g. Canvas due_at: null), not just "unknown". */
+  clearsDate?: boolean;
 }): DueDecision {
   const { currentDueAt, incomingDueAt } = input;
-  if (!incomingDueAt) return { action: "ignore", reason: "incoming item has no concrete date" };
+  if (!incomingDueAt) {
+    // A platform that set this deadline and now says there is none (the instructor removed it).
+    // Keeping the old date would keep reminding the student about a deadline that no longer exists.
+    if (input.clearsDate && currentDueAt && input.observationChanged && input.sameSourceAsOwner && STRUCTURED_SOURCES.includes(input.incomingSource)) {
+      return input.lockedByUser ? { action: "ignore", reason: "you set this deadline yourself" } : { action: "apply", reason: "the platform removed the due date" };
+    }
+    return { action: "ignore", reason: "incoming item has no concrete date" };
+  }
   if (currentDueAt && Math.abs(currentDueAt.getTime() - incomingDueAt.getTime()) < 60_000) return { action: "ignore", reason: "same date" };
   if (!input.observationChanged) return { action: "ignore", reason: "source repeated a value it already reported" };
   if (input.lockedByUser) return { action: "conflict", reason: "you edited this deadline manually" };

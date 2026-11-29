@@ -54,6 +54,16 @@ export interface IngestOptions {
   originalTitles?: Record<number, string>;
   /** Import review: user chose to merge candidate i into this task. */
   forceTaskIds?: Record<number, string | "new">;
+  /** Import review: the student corrected candidate i's dates; this is what the source itself said. */
+  sourceDates?: Record<number, SourceDates>;
+}
+
+export interface SourceDates {
+  dueAt: string | null;
+  startAt: string | null;
+  lateDueAt: string | null;
+  releaseAt: string | null;
+  dateStatus: string;
 }
 
 export interface IngestStats {
@@ -179,6 +189,8 @@ async function ingestWithin(tx: DB, userId: string, input: Candidate[], opts: In
       });
       state.userNamedTasks.add(res.taskId);
     }
+    const said = opts.sourceDates?.[i];
+    if (said && res.taskId) await keepReviewedDates(tx, c, said, res.taskId, state);
     results.push(res);
     switch (res.action) {
       case "created":
@@ -301,6 +313,27 @@ async function ingestOne(
   if (changes.cancelled) return { action: "cancelled", taskId: task.id, title: task.title, changes: changes.applied };
   if (changes.applied.length) return { action: "updated", canSeparate, matchedTitle, taskId: task.id, title: task.title, changes: changes.applied, note: matchNote };
   return { action: existingSource ? "unchanged" : "linked", canSeparate, matchedTitle, taskId: task.id, title: task.title, note: matchNote };
+}
+
+/**
+ * The student corrected this item's date in import review. Record that the source said its own date
+ * (so the unchanged page doesn't "change" it back on the next sync), and treat the student's date like
+ * a manual edit: a real change at the source later becomes a conflict to confirm, not an overwrite.
+ */
+async function keepReviewedDates(tx: DB, c: Candidate, said: SourceDates, taskId: string, state: State) {
+  const source = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId));
+  if (source && source.taskId === taskId) {
+    const patch = { observedDueAt: d(said.dueAt), observedLateDueAt: d(said.lateDueAt), observedReleaseAt: d(said.releaseAt), observedDateStatus: said.dateStatus };
+    await tx.update(taskSources).set(patch).where(eq(taskSources.id, source.id));
+    Object.assign(source, patch);
+  }
+  const task = state.tasks.find((t) => t.id === taskId);
+  const dueEdited = !sameInstant(d(said.dueAt), d(c.dueAt)) || !sameInstant(d(said.startAt), d(c.startAt));
+  // Only when the task now carries the student's date (not when it became a conflict with another source).
+  if (task && dueEdited && !task.dueLockedByUser && sameInstant(task.dueAt, d(c.dueAt))) {
+    await tx.update(tasks).set({ dueLockedByUser: true }).where(eq(tasks.id, taskId));
+    task.dueLockedByUser = true;
+  }
 }
 
 async function insertSource(tx: DB, userId: string, taskId: string, c: Candidate, opts: IngestOptions, now: Date, state: State): Promise<TaskSource> {
@@ -517,8 +550,27 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     observationChanged,
     owner: owner ? { sourceType: owner.sourceType as SourceType, evidenceAt: owner.evidenceAt, isManual: owner.sourceType === "manual" } : null,
     lockedByUser: task.dueLockedByUser,
+    clearsDate: !c.dueAt && !c.startAt && c.dateStatus === "tbd",
   });
-  if (decision.action === "apply" && incomingDue) {
+  if (decision.action === "apply" && !incomingDue && task.dueAt) {
+    const old = task.dueAt;
+    patch.dueAt = null;
+    patch.dateStatus = "tbd";
+    patch.dateText = c.dateText ?? null;
+    if (!c.lateDueAt && source.observedLateDueAt) patch.lateDueAt = null;
+    await recordChange(tx, userId, task, "due_at", old.toISOString(), null, source, c, now);
+    out.applied.push(`due date removed (was ${fmtDue(old, tz, task.allDay)})`);
+    if (opts.notify && task.status !== "done") {
+      await queueNotification(tx, userId, {
+        kind: "change",
+        taskId: task.id,
+        title: `Due date removed: ${task.title}`,
+        body: `${SOURCE_LABELS[c.sourceType]} no longer lists a due date (it was ${fmtDue(old, tz, task.allDay)}). Reminders are paused until a date is set.`,
+        url: `/tasks?task=${task.id}`,
+        dedupeKey: `cleared:${task.id}:${old.toISOString()}`,
+      });
+    }
+  } else if (decision.action === "apply" && incomingDue) {
     const old = task.dueAt;
     patch.dueAt = incomingDue;
     patch.dueSourceId = source.id;
@@ -637,10 +689,11 @@ export async function findMissing(
 export async function markMissingAsRemoved(
   db: DB,
   userId: string,
-  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date }; notify: boolean; now?: Date },
+  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date }; notify: boolean; now?: Date; only?: string[] },
 ): Promise<number> {
   const now = args.now ?? new Date();
-  const { missing } = await findMissing(db, userId, args);
+  const only = args.only ? new Set(args.only) : null;
+  const missing = (await findMissing(db, userId, args)).missing.filter((m) => !only || only.has(m.externalId));
   if (missing.length === 0) return 0;
   await db.update(taskSources).set({ removedAt: now }).where(inArray(taskSources.id, missing.map((m) => m.id)));
   let removed = 0;
