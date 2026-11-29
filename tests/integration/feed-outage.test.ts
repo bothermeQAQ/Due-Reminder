@@ -13,7 +13,7 @@ let db: DB;
 let close: () => Promise<void>;
 let srv: Awaited<ReturnType<typeof startMockServer>>;
 let websiteAvailable = true;
-let mode: "ok" | "down" | "reset" = "ok";
+let mode: "ok" | "down" | "reset" | "empty" = "ok";
 
 beforeAll(async () => {
   process.env.DR_TEST_ALLOW_PRIVATE = "1";
@@ -29,6 +29,11 @@ beforeAll(async () => {
     if (mode === "down") {
       res.writeHead(503);
       return res.end("Service Unavailable");
+    }
+    if (mode === "empty") {
+      // What a Canvas maintenance window can look like: a valid calendar with no events.
+      res.writeHead(200, { "content-type": "text/calendar" });
+      return res.end("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Instructure//Canvas//EN\r\nX-WR-CALNAME:Canvas\r\nEND:VCALENDAR\r\n");
     }
     if (mode === "reset") {
       res.writeHead(404);
@@ -73,6 +78,55 @@ describe("Canvas feed outage and reset (scenario 9)", () => {
     await runSync(db, integ.id, userId, "auto");
     [i] = await db.select().from(s.integrations).where(eq(s.integrations.id, integ.id));
     expect(i.status).toBe("authorization_required");
+  });
+});
+
+describe("Canvas feed that suddenly comes back empty (HTTP 200)", () => {
+  it("removes nothing on one bad sync, and only removes after the drop is confirmed over hours", async () => {
+    const userId = (await createUser(db)).id;
+    const [integ] = await db.insert(s.integrations).values({ userId, kind: "canvas_ics", label: "Canvas", status: "connected", secretEnc: encryptJson({ url: `${srv.url}/feeds/calendars/user_y.ics` }) }).returning();
+    mode = "ok";
+    await runSync(db, integ.id, userId, "manual");
+    const active = async () => (await db.select().from(s.tasks).where(eq(s.tasks.userId, userId))).filter((t) => t.lifecycle === "active").length;
+    const before = await active();
+    expect(before).toBeGreaterThanOrEqual(5);
+    const removalAlerts = async () => (await db.select().from(s.notifications).where(eq(s.notifications.userId, userId))).filter((n) => n.title.startsWith("Removed at source")).length;
+
+    mode = "empty";
+    try {
+      for (let i = 0; i < 3; i++) {
+        const r = await runSync(db, integ.id, userId, "auto");
+        expect(r.status).toBe("ok");
+        expect(r.stats.removed).toBe(0);
+      }
+      expect(await active()).toBe(before);
+      expect(await removalAlerts()).toBe(0);
+      let [i] = await db.select().from(s.integrations).where(eq(s.integrations.id, integ.id));
+      expect(i.lastError).toMatch(/suddenly missing/);
+      // Same drop, still there hours later → now it's believed.
+      const pending = i.cursor.pendingRemoval as { count: number; since: string; seen: number };
+      await db.update(s.integrations).set({ cursor: { ...i.cursor, pendingRemoval: { ...pending, since: new Date(Date.now() - 7 * 3600_000).toISOString() } } }).where(eq(s.integrations.id, integ.id));
+      const r = await runSync(db, integ.id, userId, "auto");
+      expect(r.stats.removed).toBeGreaterThanOrEqual(5);
+      [i] = await db.select().from(s.integrations).where(eq(s.integrations.id, integ.id));
+      expect(i.cursor.pendingRemoval).toBeUndefined();
+    } finally {
+      mode = "ok";
+    }
+  });
+
+  it("a feed that recovers before confirmation clears the pending removal", async () => {
+    const userId = (await createUser(db)).id;
+    const [integ] = await db.insert(s.integrations).values({ userId, kind: "canvas_ics", label: "Canvas", status: "connected", secretEnc: encryptJson({ url: `${srv.url}/feeds/calendars/user_z.ics` }) }).returning();
+    mode = "ok";
+    await runSync(db, integ.id, userId, "manual");
+    mode = "empty";
+    await runSync(db, integ.id, userId, "auto");
+    mode = "ok";
+    await runSync(db, integ.id, userId, "auto");
+    const [i] = await db.select().from(s.integrations).where(eq(s.integrations.id, integ.id));
+    expect(i.cursor.pendingRemoval).toBeUndefined();
+    expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, userId))).every((t) => t.lifecycle === "active")).toBe(true);
   });
 });
 

@@ -29,7 +29,10 @@ import {
 } from "../adapters/gmail";
 import { extractFromEmail, parseRawEmail } from "../adapters/email";
 import { extractFromDocuments, fetchSource } from "../adapters/web";
-import { markMissingAsRemoved } from "../engine/ingest";
+import { findMissing, markMissingAsRemoved } from "../engine/ingest";
+
+/** When a snapshot suddenly drops many items, wait for this much confirmation before removing them. */
+const MASS_REMOVAL = { minItems: 5, confirmations: 3, minHours: 6 };
 import { queueNotification } from "../notifications/queue";
 import type { AdapterResult, Candidate } from "../core/types";
 import { routeCandidates } from "./imports";
@@ -362,13 +365,38 @@ async function applyResult(db: DB, user: User, integ: Integration, r: AdapterRes
   const sourceType = r.candidates[0]?.sourceType ?? (integ.kind === "web" ? "web" : integ.kind === "gmail" ? "gmail" : (integ.kind as "canvas_ics"));
   const routed = await routeCandidates(db, user.id, r.candidates, { integrationId: integ.id, sourceType, label, bulk: opts.bulk, forceReview: opts.forceReview });
   let removed = 0;
+  const warnings = [...r.warnings];
+  let cursor: Record<string, unknown> | undefined;
   if (r.snapshotIds && !opts.forceReview) {
-    removed = await markMissingAsRemoved(db, user.id, { integrationId: integ.id, sourceType, seenExternalIds: r.snapshotIds, window: r.snapshotWindow, notify: true });
+    const args = { integrationId: integ.id, sourceType, seenExternalIds: r.snapshotIds, window: r.snapshotWindow };
+    const { missing, tracked } = await findMissing(db, user.id, args);
+    // A sudden large drop (an empty or truncated feed during Canvas maintenance) is not trusted on
+    // one sync: everything would be marked removed and an alert sent per task. It is applied only
+    // once the same drop has been seen on several syncs over several hours.
+    const suspicious = missing.length >= MASS_REMOVAL.minItems && missing.length > tracked * 0.5;
+    const pending = integ.cursor.pendingRemoval as { count: number; since: string; seen: number } | undefined;
+    const now = Date.now();
+    if (suspicious) {
+      const same = pending && pending.count === missing.length;
+      const seen = same ? pending.seen + 1 : 1;
+      const since = same ? pending.since : new Date(now).toISOString();
+      if (seen >= MASS_REMOVAL.confirmations && now - Date.parse(since) >= MASS_REMOVAL.minHours * 3600_000) {
+        removed = await markMissingAsRemoved(db, user.id, { ...args, notify: true });
+        cursor = { ...integ.cursor, pendingRemoval: undefined };
+      } else {
+        warnings.push(`${missing.length} of ${tracked} items are suddenly missing from this source. Nothing was removed; if they were really deleted, they’ll be marked removed after it stays that way for a few hours.`);
+        cursor = { ...integ.cursor, pendingRemoval: { count: missing.length, since, seen } };
+      }
+    } else {
+      removed = await markMissingAsRemoved(db, user.id, { ...args, notify: true });
+      if (pending) cursor = { ...integ.cursor, pendingRemoval: undefined };
+    }
   }
   return {
     stats: { found: r.candidates.length, applied: routed.applied, created: routed.created, updated: routed.updated, conflicts: routed.conflicts, toReview: routed.review, removed },
-    warnings: r.warnings,
+    warnings,
     batchId: routed.batchId,
+    cursor,
   };
 }
 
@@ -425,7 +453,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     }
     if (!r.candidates.length || src.warnings.length) delete r.snapshotIds;
     const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed });
-    return { ...out, stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs }, cursor: { ...integ.cursor, hashes, detected: r.detected } };
+    return { ...out, stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs }, cursor: { ...(out.cursor ?? integ.cursor), hashes, detected: r.detected } };
   }
   throw new ConfigError(`Unknown integration kind ${integ.kind}`);
 }

@@ -613,27 +613,34 @@ async function saveTask(tx: DB, task: Task, patch: Partial<Task>, now: Date) {
  * contain. Items previously seen from this integration but now missing are marked removed — but
  * only inside the window the snapshot actually covers (Canvas ICS drops items older than 30 days).
  */
+/** Sources of this integration that the latest snapshot no longer contains (within its window). */
+export async function findMissing(
+  db: DB,
+  userId: string,
+  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date } },
+): Promise<{ missing: Array<typeof taskSources.$inferSelect>; tracked: number }> {
+  const rows = await db
+    .select()
+    .from(taskSources)
+    .where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, args.integrationId), eq(taskSources.sourceType, args.sourceType), isNull(taskSources.removedAt)));
+  const seen = new Set(args.seenExternalIds);
+  const inWindow = rows.filter((r) => {
+    if (!args.window) return true;
+    const at = r.observedDueAt;
+    if (!at) return false;
+    // Allow a 1-day margin at the edges of the feed window.
+    return !(at.getTime() < args.window.start.getTime() + 86_400_000 || at.getTime() > args.window.end.getTime() - 86_400_000);
+  });
+  return { missing: inWindow.filter((r) => !seen.has(r.externalId)), tracked: inWindow.length };
+}
+
 export async function markMissingAsRemoved(
   db: DB,
   userId: string,
   args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date }; notify: boolean; now?: Date },
 ): Promise<number> {
   const now = args.now ?? new Date();
-  const rows = await db
-    .select()
-    .from(taskSources)
-    .where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, args.integrationId), eq(taskSources.sourceType, args.sourceType), isNull(taskSources.removedAt)));
-  const seen = new Set(args.seenExternalIds);
-  const missing = rows.filter((r) => {
-    if (seen.has(r.externalId)) return false;
-    if (args.window) {
-      const at = r.observedDueAt;
-      if (!at) return false;
-      // Allow a 1-day margin at the edges of the feed window.
-      if (at.getTime() < args.window.start.getTime() + 86_400_000 || at.getTime() > args.window.end.getTime() - 86_400_000) return false;
-    }
-    return true;
-  });
+  const { missing } = await findMissing(db, userId, args);
   if (missing.length === 0) return 0;
   await db.update(taskSources).set({ removedAt: now }).where(inArray(taskSources.id, missing.map((m) => m.id)));
   let removed = 0;
