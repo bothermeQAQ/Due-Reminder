@@ -1,20 +1,26 @@
 /**
- * Academic term presets. UCSD dates verified against the official
+ * Published term calendars, offered only to students who say they attend that school (no account
+ * starts with any school's calendar). UCSD dates verified against the official
  * "Academic and Administrative Calendar 2026–2027" (blink.ucsd.edu, last updated 2026-10-07).
- * Other schools: users create a custom term (start/end, week-1 Monday, finals window).
+ * Everyone else enters their own term dates (start/end, when week 1 begins, an optional finals window).
  */
 import { DateTime } from "luxon";
+import { matchesSchool } from "@/lib/school";
 import type { TermInfo } from "./types";
 
 export interface TermPreset extends TermInfo {
   id: string;
   school: string;
+  /** Names a student might type for this school. */
+  schools: string[];
 }
+
+const UCSD = { school: "UC San Diego", schools: ["UC San Diego", "UCSD", "University of California, San Diego"] };
 
 export const TERM_PRESETS: TermPreset[] = [
   {
     id: "ucsd-fa26",
-    school: "UC San Diego",
+    ...UCSD,
     name: "Fall 2026",
     startDate: "2026-09-21", // quarter begins (Mon); instruction begins Thu Sep 24 (Week 0)
     endDate: "2026-12-12",
@@ -25,7 +31,7 @@ export const TERM_PRESETS: TermPreset[] = [
   },
   {
     id: "ucsd-wi27",
-    school: "UC San Diego",
+    ...UCSD,
     name: "Winter 2027",
     startDate: "2027-01-04",
     endDate: "2027-03-20",
@@ -36,7 +42,7 @@ export const TERM_PRESETS: TermPreset[] = [
   },
   {
     id: "ucsd-sp27",
-    school: "UC San Diego",
+    ...UCSD,
     name: "Spring 2027",
     startDate: "2027-03-24",
     endDate: "2027-06-11",
@@ -67,10 +73,9 @@ export function presetByName(name: string): TermPreset | undefined {
   return TERM_PRESETS.find((p) => p.name.toLowerCase() === name.toLowerCase());
 }
 
-/** The preset covering `now`, else the next upcoming one. */
-export function currentPreset(now: DateTime = DateTime.now()): TermPreset | undefined {
-  const d = now.toISODate()!;
-  return TERM_PRESETS.find((p) => p.startDate <= d && d <= p.endDate) ?? TERM_PRESETS.find((p) => p.startDate > d);
+/** Published calendars for the school the student named (none when they named no school). */
+export function presetsForSchool(school: string | null | undefined): TermPreset[] {
+  return TERM_PRESETS.filter((p) => matchesSchool(p.schools, school));
 }
 
 export function weekOfDate(date: DateTime, term: TermInfo): number | null {

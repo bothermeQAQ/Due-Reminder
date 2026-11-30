@@ -125,7 +125,7 @@ function CanvasConnect({ disabledReason }: { disabledReason?: string }) {
       <Field label="Calendar Feed link" hint="Private to you. It’s stored encrypted and never shown again; anyone with the link can read your Canvas calendar, so don’t share it.">
         {(id) => (
           <div className="flex gap-2">
-            <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://canvas.ucsd.edu/feeds/calendars/user_….ics" autoComplete="off" spellCheck={false} disabled={!!disabledReason} />
+            <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/feeds/calendars/user_….ics" autoComplete="off" spellCheck={false} disabled={!!disabledReason} />
             <Button type="submit" variant="primary" loading={busy} disabled={url.trim().length < 10 || !!disabledReason}>
               Connect
             </Button>
@@ -138,9 +138,10 @@ function CanvasConnect({ disabledReason }: { disabledReason?: string }) {
   );
 }
 
-function CanvasToken() {
+/** `host`: the Canvas address the student's calendar feed already uses, if any. */
+function CanvasToken({ host }: { host?: string }) {
   const toast = useToast();
-  const [base, setBase] = useState("https://canvas.ucsd.edu");
+  const [base, setBase] = useState(host ? `https://${host}` : "");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
@@ -167,9 +168,9 @@ function CanvasToken() {
         The API adds submission status, “available until” dates and announcements. Use it only if your school allows students to create access tokens (Canvas → Account → Settings → “+ New Access Token”). If the button isn’t there, your school has turned it off — the Calendar Feed is enough.
       </p>
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <Field label="Canvas address">{(id) => <Input id={id} value={base} onChange={(e) => setBase(e.target.value)} />}</Field>
+        <Field label="Canvas address">{(id) => <Input id={id} value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://canvas.yourschool.edu" spellCheck={false} />}</Field>
         <Field label="Access token">{(id) => <Input id={id} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />}</Field>
-        <Button type="submit" loading={busy} disabled={token.length < 10}>
+        <Button type="submit" loading={busy} disabled={token.length < 10 || base.trim().length < 8}>
           Connect
         </Button>
       </div>
@@ -225,29 +226,22 @@ export default function SourcesPage() {
             {!canvas!.connections.some((c) => c.kind === "canvas_ics") && (
               <div className="grid gap-6 md:grid-cols-2">
                 <div>
-                  <h3 className="mb-2 text-small font-semibold text-ink">Find your feed link (UC San Diego)</h3>
+                  <h3 className="mb-2 text-small font-semibold text-ink">Find your feed link</h3>
                   <Steps
                     steps={[
-                      <>
-                        Open{" "}
-                        <a href="https://canvas.ucsd.edu/calendar" target="_blank" rel="noreferrer noopener" className="text-accent-text hover:underline">
-                          canvas.ucsd.edu/calendar
-                        </a>{" "}
-                        and sign in as usual (SSO/Duo happen on UCSD’s site, not here).
-                      </>,
-                      <>Make sure all your courses are ticked in the calendar list on the right.</>,
+                      <>Open your school’s Canvas and sign in as usual. Any single sign-on or two-factor step happens on your school’s site, not here.</>,
+                      <>Click “Calendar” in the left menu and make sure all your courses are ticked in the list on the right.</>,
                       <>At the bottom right, click “Calendar Feed”.</>,
                       <>Copy the link that appears (it ends in .ics) and paste it here.</>,
                     ]}
                   />
-                  <p className="mt-2 text-meta text-ink-3">Other schools: the same steps on your school’s Canvas address.</p>
                 </div>
                 <CanvasConnect disabledReason={method(canvas, "canvas_ics")?.available ? undefined : method(canvas, "canvas_ics")?.unavailableReason} />
               </div>
             )}
             {!user.isDemo && (
               <Disclosure summary="Advanced: Canvas API token (optional)">
-                <CanvasToken />
+                <CanvasToken host={canvas!.connections.map((c) => c.config.host).find((h): h is string => typeof h === "string")} />
               </Disclosure>
             )}
             {method(canvas, "canvas_oauth") && !method(canvas, "canvas_oauth")!.available && <p className="mt-3 text-meta text-ink-3">“Sign in with Canvas” needs a developer key from your school’s Canvas admins; none is configured, so it isn’t offered.</p>}

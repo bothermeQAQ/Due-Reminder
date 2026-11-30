@@ -60,7 +60,7 @@ function GmailFiltersForm({ conn, onClose }: { conn: IntegrationDTO; onClose: ()
         {(id) => <Textarea id={id} rows={4} value={senders} onChange={(e) => setSenders(e.target.value)} />}
       </Field>
       <Field label="Course codes" hint="Emails that mention these">
-        {(id) => <Textarea id={id} rows={2} value={courses} onChange={(e) => setCourses(e.target.value)} placeholder="DSC 190" />}
+        {(id) => <Textarea id={id} rows={2} value={courses} onChange={(e) => setCourses(e.target.value)} placeholder="One per line, as your school writes them" />}
       </Field>
       <Field label="Gmail labels" hint="Optional — only these labels">
         {(id) => <Textarea id={id} rows={2} value={labels} onChange={(e) => setLabels(e.target.value)} />}

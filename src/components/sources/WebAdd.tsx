@@ -32,20 +32,9 @@ export function WebAdd({ onBatch, onBusy }: { onBatch?: (id: string) => void; on
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-2 text-small">
-        <span>Fall 2026 course sites</span>
-        {[
-          ["DSC 180A", "https://dsc-capstone.org/2026-27/"],
-          ["DSC 190", "https://github.com/dsc-courses/dsc190-tools-2026-fa"],
-        ].map(([course, address]) => (
-          <Button key={course} type="button" variant="ghost" size="sm" onClick={() => { setUrl(address); setCode(course); }}>
-            {course}
-          </Button>
-        ))}
-      </div>
       <div className="grid gap-2 sm:grid-cols-[1fr_140px_auto] sm:items-end">
-        <Field label="Public page or GitHub repository">{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/dsc-courses/dsc190-tools-2026-fa" spellCheck={false} />}</Field>
-        <Field label="Course (optional)">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} placeholder="DSC 190" />}</Field>
+        <Field label="Public page or GitHub repository">{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://… or https://github.com/…" spellCheck={false} />}</Field>
+        <Field label="Course (optional)">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Course code" />}</Field>
         <Button type="submit" variant="primary" loading={busy} disabled={url.trim().length < 8}>
           Add
         </Button>

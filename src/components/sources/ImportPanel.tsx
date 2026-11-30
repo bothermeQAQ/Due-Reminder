@@ -152,7 +152,7 @@ export function ImportPanel({ defaultKind = "auto", compact, onImported, onBusy 
             aria-label="Text to import"
             placeholder={
               textKind === "email"
-                ? "From: Professor <prof@ucsd.edu>\nDate: Wed, 25 Nov 2026 10:15:00 -0800\nSubject: Assignment 8 extended\n\nAssignment 8 is now due Sunday at 11:59 PM…"
+                ? "From: Instructor <instructor@example.edu>\nDate: Wed, 25 Nov 2026 10:15:00 -0800\nSubject: Assignment 8 extended\n\nAssignment 8 is now due Sunday at 11:59 PM…"
                 : textKind === "gradescope"
                   ? "Select the assignments table on your Gradescope course page, copy it, and paste it here."
                   : "Paste the schedule or deadlines section of the syllabus."
@@ -176,7 +176,7 @@ export function ImportPanel({ defaultKind = "auto", compact, onImported, onBusy 
           </Field>
         )}
         <Field label="Course code" hint="Optional — detected if possible">
-          {(id) => <Input id={id} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} placeholder="DSC 190" />}
+          {(id) => <Input id={id} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} placeholder="As your school writes it" />}
         </Field>
         <Field label="Written on" hint="For “next Friday”, “in two weeks”">
           {(id) => <Input id={id} type="date" value={refDate} onChange={(e) => setRefDate(e.target.value)} />}

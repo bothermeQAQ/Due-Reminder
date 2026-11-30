@@ -4,13 +4,16 @@ import { useMemo, useState, type ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { api, useApi } from "@/lib/api";
 import { COURSE_COLORS } from "@/lib/course-colors";
+import { timeZoneOptions } from "@/lib/format";
 import { useClientValue } from "@/lib/use-client";
-import type { AppUserDTO, CourseDTO, IntegrationCatalogDTO, SettingsDTO, TermDTO } from "@/lib/types";
+import type { AppUserDTO, CourseDTO, IntegrationCatalogDTO, SettingsDTO, TermDTO, TermPresetDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, Logo, Select, Switch, ToastProvider, cn, useToast } from "@/components/ui";
 import { WebAdd } from "@/components/sources/WebAdd";
 import { ImportPanel } from "@/components/sources/ImportPanel";
+import { SchoolPresets, TermForm, presetsFor } from "@/components/app/TermDates";
 
 const STEPS = ["School and term", "Canvas", "Your courses", "Email", "Course materials", "Reminders"] as const;
+const zoneName = (z: string) => z.replace(/_/g, " ");
 
 function Shell({ step, children, onSkipAll, onStep, busy }: { step: number; children: ReactNode; onSkipAll: () => void; onStep: (step: number) => void; busy: boolean }) {
   return (
@@ -70,19 +73,23 @@ function Flow({ initial }: { initial: SettingsDTO }) {
   const toast = useToast();
   const [step, setStep] = useState(0);
   const { data: s, mutate } = useApi<SettingsDTO>("/api/settings", { fallbackData: initial });
-  const { data: terms, mutate: mutateTerms } = useApi<{ terms: TermDTO[]; presets: Array<TermDTO & { id: string; school: string }> }>("/api/terms");
+  const { data: terms, mutate: mutateTerms } = useApi<{ terms: TermDTO[]; presets: TermPresetDTO[] }>("/api/terms");
   const { data: catalog, mutate: mutateCatalog } = useApi<IntegrationCatalogDTO[]>("/api/integrations");
   const { data: courses, mutate: mutateCourses } = useApi<CourseDTO[]>("/api/courses");
-  const [school, setSchool] = useState(initial.school ?? "UC San Diego");
+  const [school, setSchool] = useState(initial.school ?? "");
   const device = useClientValue<string | null>(() => Intl.DateTimeFormat().resolvedOptions().timeZone, null);
-  const [tzChoice, setTz] = useState<string | null>(null);
-  // Suggest the device's zone for a brand-new account still on the default.
-  const tz = tzChoice ?? (device && initial.user.timezone === "America/Los_Angeles" && device !== initial.user.timezone ? device : initial.user.timezone);
+  const [tz, setTz] = useState(initial.user.timezone);
+  const [termForm, setTermForm] = useState(false);
   const [feed, setFeed] = useState("");
   const [imported, setImported] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const zones = useMemo(() => (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [initial.user.timezone], [initial.user.timezone]);
+  const zones = useMemo(() => timeZoneOptions(tz), [tz]);
+  const termAdded = async () => {
+    setTermForm(false);
+    await Promise.all([mutateTerms(), mutate()]);
+    toast("Term added");
+  };
 
   const finish = async () => {
     setBusy(true);
@@ -122,53 +129,52 @@ function Flow({ initial }: { initial: SettingsDTO }) {
     <Shell step={step} onSkipAll={finish} busy={busy} onStep={(i) => { setErr(null); setStep(i); }}>
       {step === 0 && (
         <>
-          <StepTitle title="Where do you study?" sub="This lets “Week 5” and “finals week” in a syllabus turn into real dates, and keeps deadlines in your course’s time zone." />
-          <div className="max-w-md space-y-4">
-            <Field label="School">{(id) => <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} />}</Field>
-            {terms && (
-              <Field label="Current term" hint={terms.terms.length === 0 ? "Pick a term below, or add your school’s dates later in Settings." : undefined}>
-                {(id) => (
-                  <Select id={id} value={s.currentTermId ?? ""} onChange={(e) => patch({ currentTermId: e.target.value || null })}>
-                    <option value="">None yet</option>
-                    {terms.terms.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            )}
-            {terms && terms.presets.filter((p) => !terms.terms.some((t) => t.name === p.name)).length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {terms.presets
-                  .filter((p) => !terms.terms.some((t) => t.name === p.name))
-                  .map((p) => (
-                    <Button
-                      key={p.id}
-                      size="sm"
-                      onClick={async () => {
-                        await api("/api/terms", { method: "POST", json: { presetId: p.id, makeCurrent: true } });
-                        await mutateTerms();
-                        await mutate();
-                      }}
-                    >
-                      Use {p.name}
-                    </Button>
-                  ))}
-              </div>
-            )}
-            <Field label="Your time zone">
+          <StepTitle title="Where do you study?" sub="Everything here is optional and can be changed later in Settings." />
+          <div className="max-w-lg space-y-5">
+            <Field label="School" hint="Optional. Only used to offer your school’s published term dates, if we have them.">
+              {(id) => <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} placeholder="Your school or university" autoComplete="organization" className="max-w-md" />}
+            </Field>
+            <Field label="Your time zone" hint={device && device !== tz ? <>This device is set to {zoneName(device)}. <button type="button" className="text-accent-text hover:underline" onClick={() => setTz(device)}>Use it</button></> : "Times are shown in this zone. Deadlines from a course in another zone keep that course’s time."}>
               {(id) => (
-                <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)}>
+                <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)} className="max-w-md">
                   {zones.map((z) => (
                     <option key={z} value={z}>
-                      {z.replace(/_/g, " ")}
+                      {zoneName(z)}
                     </option>
                   ))}
                 </Select>
               )}
             </Field>
+            {terms && (
+              <section aria-labelledby="term-dates" className="space-y-3 border-t border-line pt-4">
+                <div>
+                  <h2 id="term-dates" className="text-body font-medium text-ink">Term dates</h2>
+                  <p className="mt-1 text-small text-ink-2">Only needed if your syllabi say things like “Week 5” or “during finals week”. Without term dates those items stay “to be announced” instead of being guessed.</p>
+                </div>
+                {terms.terms.length > 0 && (
+                  <Field label="Current term">
+                    {(id) => (
+                      <Select id={id} value={s.currentTermId ?? ""} onChange={(e) => patch({ currentTermId: e.target.value || null })} className="max-w-md">
+                        <option value="">None</option>
+                        {terms.terms.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                )}
+                <SchoolPresets presets={presetsFor(terms.presets, school, terms.terms)} onAdded={termAdded} />
+                {termForm ? (
+                  <TermForm timezone={tz} onAdded={termAdded} onCancel={() => setTermForm(false)} />
+                ) : (
+                  <Button size="sm" onClick={() => setTermForm(true)}>
+                    Enter term dates
+                  </Button>
+                )}
+              </section>
+            )}
           </div>
           <Nav
             busy={busy}
@@ -190,23 +196,19 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 1 && (
         <>
-          <StepTitle title="Connect Canvas" sub="Canvas gives you a private calendar link with every assignment, quiz and exam. Due Reminder checks it in the background — no password, no school approval." />
+          <StepTitle title="Does your school use Canvas?" sub="If it does, Canvas gives you a private calendar link with every assignment, quiz and exam, and Due Reminder checks it in the background — no password, no school approval. If not, skip this step." />
           {canvasConnected ? (
             <p className="text-body text-accent-text">Canvas is connected and the first sync is done.</p>
           ) : (
             <div className="grid gap-6 md:grid-cols-2">
-              <ol className="space-y-2 text-small text-ink-2">
-                <li>
-                  1. Open{" "}
-                  <a href="https://canvas.ucsd.edu/calendar" target="_blank" rel="noreferrer noopener" className="text-accent-text hover:underline">
-                    canvas.ucsd.edu/calendar
-                  </a>{" "}
-                  in another tab (sign in there as usual).
-                </li>
-                <li>2. Bottom right: click “Calendar Feed”.</li>
-                <li>3. Copy the link (it ends in .ics) and paste it here.</li>
-                <li className="text-ink-3">Not at UCSD? Same steps on your school’s Canvas.</li>
-              </ol>
+              <div>
+                <ol className="space-y-2 text-small text-ink-2">
+                  <li>1. Open your school’s Canvas in another tab and sign in there as usual.</li>
+                  <li>2. Click “Calendar” in the left menu, then “Calendar Feed” at the bottom right.</li>
+                  <li>3. Copy the link (it ends in .ics) and paste it here.</li>
+                </ol>
+                <p className="mt-3 text-small text-ink-3">Courses on another platform? There’s no direct connection for it yet. You can add syllabi and course websites in a later step, or add deadlines yourself.</p>
+              </div>
               <form
                 className="space-y-2"
                 onSubmit={async (e) => {
@@ -226,7 +228,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                 }}
               >
                 <Field label="Calendar Feed link" hint="Stored encrypted; never shown again.">
-                  {(id) => <Input id={id} value={feed} onChange={(e) => setFeed(e.target.value)} placeholder="https://canvas.ucsd.edu/feeds/calendars/user_….ics" autoComplete="off" spellCheck={false} />}
+                  {(id) => <Input id={id} value={feed} onChange={(e) => setFeed(e.target.value)} placeholder="https://…/feeds/calendars/user_….ics" autoComplete="off" spellCheck={false} />}
                 </Field>
                 <Button type="submit" variant="primary" loading={busy} disabled={feed.trim().length < 10}>
                   Connect
@@ -279,7 +281,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 3 && (
         <>
-          <StepTitle title="Course emails" sub="Instructors often move deadlines by email. With Gmail connected (read-only), Due Reminder notices extensions and cancellations from course platforms and your course codes — nothing else is read." />
+          <StepTitle title="Course emails" sub="Deadlines sometimes move by email. If your course email arrives in Gmail, Due Reminder can read it (read-only) and notice extensions and cancellations from course platforms and your course codes — nothing else is read." />
           {gmail?.connections.length ? (
             <p className="text-body text-accent-text">Gmail is connected.</p>
           ) : gmailAvailable ? (
@@ -293,8 +295,9 @@ function Flow({ initial }: { initial: SettingsDTO }) {
               Connect Gmail (read-only)
             </Button>
           ) : (
-            <p className="max-w-xl text-small text-ink-2">Gmail isn’t set up on this server yet (it needs a Google OAuth client). You can still import emails as .eml files or paste them in Review at any time.</p>
+            <p className="max-w-xl text-small text-ink-2">Gmail isn’t set up on this server yet (it needs a Google OAuth client).</p>
           )}
+          {(gmail?.connections.length ?? 0) === 0 && <p className="mt-3 max-w-xl text-small text-ink-3">Outlook or another email service? Only Gmail can be connected so far. You can save a course email as an .eml file, or paste it, in Review at any time.</p>}
           <Nav onBack={back} onNext={next} skip={next} />
         </>
       )}
@@ -328,11 +331,11 @@ function Flow({ initial }: { initial: SettingsDTO }) {
               disabled={busy || !s.capabilities.emailConfigured}
               onChange={(v) => saveReminder({ channels: { ...s.channels, email: v } })}
               label="Email reminders"
-              description={s.capabilities.emailConfigured ? `To ${s.user.email}` : "Email isn’t set up on this server."}
+              description={s.capabilities.emailConfigured ? `To ${s.notificationEmail || s.user.email} — another address can be set in Settings.` : "Email isn’t set up on this server."}
             />
-            <Switch disabled={busy} checked={s.digestEnabled} onChange={(v) => saveReminder({ digestEnabled: v })} label="A daily digest" description={`Every morning at ${s.digestHour}:00 with the next three days.`} />
+            <Switch disabled={busy} checked={s.digestEnabled} onChange={(v) => saveReminder({ digestEnabled: v })} label="A daily digest" description={`Every morning at ${s.digestHour}:00 with the next three days. The hour can be changed in Settings.`} />
           </div>
-          <p className="mt-3 text-small text-ink-3">Default timing: 1 week, 3 days, 1 day, 12 hours and 1 hour before. Push notifications for this browser, and per-course timing, are in Settings.</p>
+          <p className="mt-3 text-small text-ink-3">Reminders go out 1 week, 3 days, 1 day, 12 hours and 1 hour before each deadline unless you change it. Timing, per-course timing and push notifications for this browser are in Settings.</p>
           <ErrorText error={err} />
           <Nav busy={busy} onBack={back} onNext={finish} nextLabel={imported.length ? "Review what was imported" : "Go to Today"} />
         </>

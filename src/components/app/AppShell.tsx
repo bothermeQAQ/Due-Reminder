@@ -111,7 +111,7 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
               {c.openCount > 0 && <span className="text-meta text-ink-3 tnum">{c.openCount}</span>}
             </Link>
           ))}
-          {activeCourses.length === 0 && <p className="px-2 py-1 text-small text-ink-3">Courses appear when you connect Canvas or import a syllabus.</p>}
+          {activeCourses.length === 0 && <p className="px-2 py-1 text-small text-ink-3">Courses appear as you add sources or tasks.</p>}
         </div>
       </div>
       <div className="space-y-0.5">

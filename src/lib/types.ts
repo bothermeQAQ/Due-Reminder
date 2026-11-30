@@ -134,6 +134,13 @@ export interface TermDTO {
   timezone: string;
 }
 
+/** A school's published term calendar, offered to students who name that school. */
+export interface TermPresetDTO extends Omit<TermDTO, "id"> {
+  id: string;
+  school: string;
+  schools: string[];
+}
+
 export interface IntegrationDTO {
   id: string;
   kind: string;
@@ -265,7 +272,7 @@ export interface DashboardDTO {
   now: string;
   timezone: string;
   user: { name: string | null; isDemo: boolean };
-  /** week: 0 = week before instruction ("Week 0" at UCSD), 1–10 instruction, null outside the term. */
+  /** week: counted from the term's "week 1 begins" date (0 = days before it, as some schools' "Week 0"), null outside the term. */
   term: { name: string; week: number | null; inFinals: boolean; endDate: string } | null;
   onboarded: boolean;
   counts: { overdue: number; today: number; week: number; exams: number; review: number; conflicts: number; past: number };

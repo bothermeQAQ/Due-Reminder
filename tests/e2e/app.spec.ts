@@ -151,6 +151,12 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/welcome/);
   await expect(page.getByRole("heading", { name: "Where do you study?" })).toBeVisible();
+  // Nothing about the student's school is assumed.
+  await expect(page.getByLabel("School")).toHaveValue("");
+  await expect(page.getByLabel("Current term")).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Does your school use Canvas?" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/UC San Diego|UCSD|canvas\.ucsd\.edu/);
   await page.getByRole("button", { name: "Skip setup" }).click();
   await expect(page).toHaveURL(/\/today/);
   await expect(page.getByText("Nothing due in the next seven days.")).toBeVisible();

@@ -114,7 +114,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
             }
           }}
           aria-label="Add a task"
-          placeholder="Add a task — “HW 5 dsc190 fri 11:59pm”"
+          placeholder="Add a task — “HW 5 fri 11:59pm”"
           className="h-full min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-3 focus:outline-none pointer-coarse:text-body-lg"
           enterKeyHint="done"
         />

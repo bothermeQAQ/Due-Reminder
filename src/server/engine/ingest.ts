@@ -82,13 +82,15 @@ interface State {
   sourcesByTask: Map<string, TaskSource[]>;
   sourceByIdentity: Map<string, TaskSource>;
   isDemo: boolean;
+  /** The student's own zone, for an item whose source gave none. */
+  timezone: string;
   userNamedTasks: Set<string>;
 }
 
 const idKey = (t: string, e: string) => `${t}|${e}`;
 
 async function loadState(db: DB, userId: string): Promise<State> {
-  const [u] = await db.select({ isDemo: users.isDemo }).from(users).where(eq(users.id, userId));
+  const [u] = await db.select({ isDemo: users.isDemo, timezone: users.timezone }).from(users).where(eq(users.id, userId));
   const courseRows = await db.select().from(courses).where(eq(courses.userId, userId));
   const taskRows = await db.select().from(tasks).where(eq(tasks.userId, userId));
   const sourceRows = await db.select().from(taskSources).where(eq(taskSources.userId, userId));
@@ -101,7 +103,7 @@ async function loadState(db: DB, userId: string): Promise<State> {
   }
   const editedTitles = await db.selectDistinct({ id: taskChanges.taskId }).from(taskChanges)
     .where(and(eq(taskChanges.userId, userId), eq(taskChanges.field, "title"), eq(taskChanges.kind, "user")));
-  return { userNamedTasks: new Set(editedTitles.map(row => row.id)), courses: courseRows, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo };
+  return { userNamedTasks: new Set(editedTitles.map(row => row.id)), courses: courseRows, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo, timezone: u?.timezone ?? "UTC" };
 }
 
 function toMatchable(t: Task, sources: TaskSource[]): MatchableTask {
@@ -407,7 +409,7 @@ async function createTask(tx: DB, userId: string, c: Candidate, title: string, c
       endAt: d(c.endAt),
       lateDueAt: d(c.lateDueAt),
       allDay: c.allDay ?? false,
-      timezone: c.timezone ?? "America/Los_Angeles",
+      timezone: c.timezone ?? state.timezone,
       dateStatus: c.dateStatus,
       dateText: c.dateText ?? null,
       submissionStatus: c.submissionStatus ?? "unknown",

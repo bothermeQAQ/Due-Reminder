@@ -6,8 +6,8 @@ import * as s from "../db/schema";
 import { ApiError } from "../errors";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "../auth/password";
 import { decryptJson } from "../security/crypto";
+import { IANAZone } from "luxon";
 import { revokeGoogleToken, type GmailTokens } from "../adapters/gmail";
-import { currentPreset } from "../core/terms";
 
 export const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -24,15 +24,11 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   if (existing.length) throw new ApiError(409, "An account with this email already exists.");
   const [u] = await db
     .insert(s.users)
-    .values({ email: input.email, name: input.name ?? null, passwordHash: await hashPassword(input.password), timezone: input.timezone || "America/Los_Angeles" })
+    // The browser's own zone; UTC only if it sent none we recognise. Setup shows it so it can be changed.
+    .values({ email: input.email, name: input.name ?? null, passwordHash: await hashPassword(input.password), timezone: input.timezone && IANAZone.isValidZone(input.timezone) ? input.timezone : "UTC" })
     .returning();
+  // No school, term or calendar is assumed: the student names their school and term dates in setup.
   await db.insert(s.userSettings).values({ userId: u.id });
-  // Start with the current UCSD quarter preset; users can change or add terms in Settings.
-  const preset = currentPreset();
-  if (preset) {
-    const [t] = await db.insert(s.terms).values({ userId: u.id, name: preset.name, startDate: preset.startDate, endDate: preset.endDate, week1Start: preset.week1Start, finalsStart: preset.finalsStart, finalsEnd: preset.finalsEnd, timezone: preset.timezone }).returning();
-    await db.update(s.userSettings).set({ currentTermId: t.id }).where(eq(s.userSettings.userId, u.id));
-  }
   return u;
 }
 

@@ -166,7 +166,7 @@ export default function CoursePage() {
             {courses.filter((x) => x.id !== course.id).length > 0 && (
               <div>
                 <p className="mb-1.5 text-small font-medium text-ink-2">Merge into another course</p>
-                <p className="mb-2 text-small text-ink-3">If the same course was imported twice under different names (e.g. “DSC190_FA26_A00” and “DSC 190”), move all tasks into one.</p>
+                <p className="mb-2 text-small text-ink-3">If the same course was imported twice under different names (say, Canvas’s long course code and the short code from the syllabus), move all tasks into one.</p>
                 <div className="flex gap-2">
                   <Select aria-label="Merge into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} className="flex-1">
                     <option value="">Choose a course…</option>

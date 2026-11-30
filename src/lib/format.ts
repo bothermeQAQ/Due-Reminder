@@ -96,3 +96,9 @@ export function fmtChangeValue(field: string, v: string | null, tz: string) {
   if (field.endsWith("_at") || /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDate(v, tz);
   return v.replace(/_/g, " ");
 }
+
+/** Every IANA zone this browser knows, always including `current` (some browsers leave out "UTC"). */
+export function timeZoneOptions(current: string): string[] {
+  const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  return all.includes(current) ? all : [current, ...all];
+}

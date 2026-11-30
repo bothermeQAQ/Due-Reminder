@@ -104,7 +104,8 @@ function htmlWithoutQuotes(html: string): string {
     .join("\n");
 }
 
-export function cleanEmailBody(text: string, html: string | null): CleanedBody {
+/** `timezone` reads a forwarded header's date that names no zone ("Wed, Nov 25, 2026 at 10:15 AM"). */
+export function cleanEmailBody(text: string, html: string | null, timezone = "UTC"): CleanedBody {
   let body = text && text.trim().length > 20 ? text : html ? htmlWithoutQuotes(html) : text;
   body = body.replace(/\r\n/g, "\n").replace(/ /g, " ");
   let forwarded: CleanedBody["forwarded"] = null;
@@ -125,7 +126,7 @@ export function cleanEmailBody(text: string, html: string | null): CleanedBody {
     }
     const fwdBody = rest.split("\n").slice(consumed).join("\n");
     const dateStr = hdr.date ?? hdr.sent;
-    const dt = dateStr ? parseLooseDate(dateStr) : null;
+    const dt = dateStr ? parseLooseDate(dateStr, timezone) : null;
     forwarded = { from: hdr.from, date: dt, subject: hdr.subject };
     body = own.length < 200 ? fwdBody : `${own}\n${fwdBody}`;
     break;
@@ -149,12 +150,13 @@ export function cleanEmailBody(text: string, html: string | null): CleanedBody {
   return { latest: latest.replace(/\n{3,}/g, "\n\n").trim(), quotedRemoved, forwarded };
 }
 
-function parseLooseDate(s: string): Date | null {
+function parseLooseDate(s: string, timezone: string): Date | null {
   const cleaned = s.replace(/\s+at\s+/i, " ").replace(/\s*\(.*\)\s*$/, "");
+  // Gmail's "Wed, Nov 25, 2026 at 10:15 AM" names no zone: read it in the student's zone, not the server's.
+  const dt = DateTime.fromFormat(cleaned.trim(), "ccc, LLL d, yyyy h:mm a", { zone: timezone });
+  if (dt.isValid) return dt.toJSDate();
   const d = new Date(cleaned);
-  if (!isNaN(d.getTime())) return d;
-  const dt = DateTime.fromFormat(cleaned.trim(), "ccc, LLL d, yyyy h:mm a", { zone: "America/Los_Angeles" });
-  return dt.isValid ? dt.toJSDate() : null;
+  return isNaN(d.getTime()) ? null : d;
 }
 
 export type EmailClass = "canvas_notification" | "gradescope" | "campuswire" | "instructor" | "other";
@@ -194,7 +196,7 @@ export interface EmailExtraction {
 export function extractFromEmail(e: ParsedEmail, ctx: EmailExtractContext): EmailExtraction {
   const warnings: string[] = [];
   const cls = classifyEmail(e);
-  const cleaned = cleanEmailBody(e.text, e.html);
+  const cleaned = cleanEmailBody(e.text, e.html, ctx.timezone);
   const refDate = cleaned.forwarded?.date ?? e.date ?? ctx.now ?? new Date();
   const reference = DateTime.fromJSDate(refDate, { zone: ctx.timezone });
   const subject = cleaned.forwarded?.subject ?? e.subject;

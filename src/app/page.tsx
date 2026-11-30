@@ -122,7 +122,7 @@ export default async function Home() {
       </main>
 
       <footer className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-8 text-small text-ink-3 sm:px-8">
-        <span>Due Reminder — a student project, made at UC San Diego. Works with any Canvas school.</span>
+        <span>Due Reminder — a student project, made at UC San Diego.</span>
         <span>No tracking, no ads.</span>
       </footer>
     </div>

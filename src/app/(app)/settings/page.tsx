@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
+import { timeZoneOptions } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useClientValue } from "@/lib/use-client";
-import type { SettingsDTO, TermDTO } from "@/lib/types";
+import type { SettingsDTO, TermDTO, TermPresetDTO } from "@/lib/types";
 import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, Note, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
+import { SchoolPresets, TermForm, presetsFor } from "@/components/app/TermDates";
 
 const OFFSETS = [
   { m: 20160, label: "2 weeks" },
@@ -57,7 +59,7 @@ function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
   const [name, setName] = useState(s.user.name ?? "");
   const [pw, setPw] = useState({ current: "", next: "" });
   const [pwErr, setPwErr] = useState<unknown>(null);
-  const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [s.user.timezone];
+  const zones = timeZoneOptions(s.user.timezone);
   const deviceTz = useClientValue<string | null>(() => Intl.DateTimeFormat().resolvedOptions().timeZone, null);
   return (
     <Group id="account" title="Account" description={s.user.isDemo ? "Demo accounts can’t change the password or email." : s.user.email}>
@@ -136,37 +138,31 @@ function Appearance() {
 
 function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> }) {
   const toast = useToast();
-  const { data, mutate } = useApi<{ terms: TermDTO[]; presets: Array<TermDTO & { id: string; school: string }> }>("/api/terms");
+  const { data, mutate } = useApi<{ terms: TermDTO[]; presets: TermPresetDTO[] }>("/api/terms");
   const [school, setSchool] = useState(s.school ?? "");
   const [custom, setCustom] = useState(false);
-  const [form, setForm] = useState({ name: "", startDate: "", endDate: "", week1Start: "", finalsStart: "", finalsEnd: "" });
-  const [err, setErr] = useState<unknown>(null);
-  const add = async (body: Record<string, unknown>) => {
-    try {
-      await api("/api/terms", { method: "POST", json: { ...body, makeCurrent: true } });
-      await mutate();
-      refreshAll();
-      toast("Term added and selected");
-      setCustom(false);
-    } catch (e) {
-      setErr(e);
-    }
+  const added = async () => {
+    setCustom(false);
+    await mutate();
+    refreshAll();
+    toast("Term added and selected");
   };
   const current = data?.terms.find((t) => t.id === s.currentTermId);
-  const unused = data?.presets.filter((p) => !data.terms.some((t) => t.name === p.name)) ?? [];
+  // Offered only for the school the student saved, never by default.
+  const offered = presetsFor(data?.presets, s.school, data?.terms);
   return (
-    <Group id="term" title="School and term" description="“Week 5”, “finals week” and the Upcoming view use the current term’s calendar.">
+    <Group id="term" title="School and term" description="Optional. With term dates, “Week 5” and “finals week” in a syllabus become real dates; without them those items stay “to be announced”.">
       <div className="space-y-4">
         <Field label="School">
           {(id) => (
             <div className="flex gap-2">
-              <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} placeholder="UC San Diego" className="max-w-xs" />
+              <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} placeholder="Your school or university" autoComplete="organization" className="max-w-xs" />
               {school !== (s.school ?? "") && <Button onClick={() => save({ school: school.trim() || null })}>Save</Button>}
             </div>
           )}
         </Field>
-        {data && (
-          <Field label="Current term" hint={current ? `${current.startDate} – ${current.endDate}${current.week1Start ? ` · week 1 starts ${current.week1Start}` : ""}${current.finalsStart ? ` · finals ${current.finalsStart} – ${current.finalsEnd}` : ""}` : undefined}>
+        {data && data.terms.length > 0 && (
+          <Field label="Current term" hint={current ? `${current.startDate} – ${current.endDate}${current.week1Start ? ` · week 1 begins ${current.week1Start}` : ""}${current.finalsStart ? ` · finals ${current.finalsStart} – ${current.finalsEnd}` : ""}` : undefined}>
             {(id) => (
               <Select id={id} value={s.currentTermId ?? ""} onChange={(e) => save({ currentTermId: e.target.value || null }, "Current term changed")} className="max-w-xs">
                 <option value="">None</option>
@@ -179,49 +175,15 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
             )}
           </Field>
         )}
-        <div className="flex flex-wrap gap-2">
-          {unused.map((p) => (
-            <Button key={p.id} size="sm" onClick={() => add({ presetId: p.id })}>
-              Add {p.name}
-            </Button>
-          ))}
-          <Button size="sm" variant="ghost" onClick={() => setCustom((c) => !c)}>
-            Another school’s term…
+        <SchoolPresets presets={offered} onAdded={added} />
+        {custom ? (
+          <TermForm timezone={s.user.timezone} onAdded={added} onCancel={() => setCustom(false)} />
+        ) : (
+          <Button size="sm" onClick={() => setCustom(true)}>
+            Enter term dates…
           </Button>
-        </div>
-        {unused.length > 0 && <p className="text-meta text-ink-3">Switching to a new term keeps your old courses; archive them from each course’s settings when they end.</p>}
-        {custom && (
-          <form
-            className="grid max-w-lg gap-3 sm:grid-cols-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              add({ ...form, week1Start: form.week1Start || null, finalsStart: form.finalsStart || null, finalsEnd: form.finalsEnd || null, timezone: s.user.timezone });
-            }}
-          >
-            <Field label="Name" className="sm:col-span-2">
-              {(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Spring 2027" />}
-            </Field>
-            {(
-              [
-                ["startDate", "First day"],
-                ["endDate", "Last day"],
-                ["week1Start", "Monday of week 1"],
-                ["finalsStart", "Finals start"],
-                ["finalsEnd", "Finals end"],
-              ] as const
-            ).map(([k, l]) => (
-              <Field key={k} label={l}>
-                {(id) => <Input id={id} type="date" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />}
-              </Field>
-            ))}
-            <ErrorText error={err} className="sm:col-span-2" />
-            <div className="sm:col-span-2">
-              <Button type="submit" variant="primary" disabled={!form.name || !form.startDate || !form.endDate}>
-                Add term
-              </Button>
-            </div>
-          </form>
         )}
+        {data && data.terms.length > 0 && <p className="text-meta text-ink-3">Switching to a new term keeps your old courses; archive them from each course’s settings when they end.</p>}
       </div>
     </Group>
   );
