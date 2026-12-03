@@ -130,8 +130,17 @@ final class APIClient: @unchecked Sendable {
         cache.clear()
     }
 
-    func get<T: Decodable>(_ path: String, as: T.Type = T.self) async throws -> T {
-        try await send(path, method: "GET", body: nil)
+    /// `cache: false` keeps a response (such as a full data export) out of the offline copy.
+    func get<T: Decodable>(_ path: String, cache: Bool = true, as: T.Type = T.self) async throws -> T {
+        try await send(path, method: "GET", body: nil, cacheable: cache)
+    }
+
+    /// Nudges a hosted server that sleeps when idle, so it is awake by the time someone signs in.
+    func wake() {
+        let url = baseURL.appending(path: "api/health")
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 90
+        session.dataTask(with: req).resume()
     }
 
     func post<T: Decodable>(_ path: String, _ json: [String: Any?] = [:], timeout: TimeInterval? = nil, as: T.Type = T.self) async throws -> T {
@@ -169,7 +178,7 @@ final class APIClient: @unchecked Sendable {
         return try JSONSerialization.data(withJSONObject: clean)
     }
 
-    private func send<T: Decodable>(_ path: String, method: String, body: Data?, contentType: String = "application/json", timeout: TimeInterval? = nil) async throws -> T {
+    private func send<T: Decodable>(_ path: String, method: String, body: Data?, contentType: String = "application/json", timeout: TimeInterval? = nil, cacheable: Bool = true) async throws -> T {
         let (base, token, version) = lock.withLock { (_baseURL, _token, epoch) }
         guard let url = URL(string: path, relativeTo: base) else { throw APIError(status: 0, message: "Bad address.") }
         var req = URLRequest(url: url)
@@ -181,7 +190,7 @@ final class APIClient: @unchecked Sendable {
             req.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
         if let token { req.setValue("\(Self.cookieName)=\(token)", forHTTPHeaderField: "Cookie") }
-        let cacheKey = method == "GET" ? token.map { "\(base.absoluteString)|\($0)|\(path)" } : nil
+        let cacheKey = method == "GET" && cacheable ? token.map { "\(base.absoluteString)|\($0)|\(path)" } : nil
 
         let data: Data
         let response: URLResponse
@@ -196,8 +205,8 @@ final class APIClient: @unchecked Sendable {
                 return value
             }
             let message = e.code == .timedOut
-                ? "\(base.host() ?? "The server") took too long to answer. Try again."
-                : "Can’t reach \(base.host() ?? "the server"). Check your connection and try again."
+                ? "Due Reminder took too long to answer. Try again."
+                : "Can’t reach Due Reminder. Check your connection and try again."
             throw APIError(status: 0, message: message, offline: true)
         }
         guard let http = response as? HTTPURLResponse else { throw APIError(status: 0, message: "No response.") }
@@ -233,7 +242,7 @@ final class APIClient: @unchecked Sendable {
             #if DEBUG
             print("[api] decode \(T.self) from \(path) failed:", error)
             #endif
-            throw APIError(status: 0, message: "The server sent something this version of the app can’t read. Check for an app update.")
+            throw APIError(status: 0, message: "Due Reminder sent something this version of the app can’t read. Check for an app update.")
         }
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import UserNotifications
 
 struct SettingsView: View {
@@ -13,6 +14,10 @@ struct SettingsView: View {
     @State private var deleting = false
     @State private var addingTerm = false
     @State private var school = ""
+    @State private var changingPassword = false
+    @State private var exporting = false
+    @State private var exportFile: ExportFile?
+    @State private var showExporter = false
 
     private let offsetChoices = [(10080, "1 week before"), (4320, "3 days before"), (1440, "1 day before"), (720, "12 hours before"), (180, "3 hours before"), (60, "1 hour before"), (15, "15 minutes before")]
     private let intervals = [(15, "Every 15 minutes"), (30, "Every 30 minutes"), (60, "Every hour"), (180, "Every 3 hours"), (360, "Every 6 hours"), (0, "Only when I press Sync")]
@@ -49,7 +54,16 @@ struct SettingsView: View {
             Section {
                 Link("Privacy policy", destination: model.serverURL.appending(path: "privacy"))
                 if model.me?.isDemo == false {
-                    Link("Change password or export your data", destination: model.serverURL.appending(path: "settings"))
+                    Button("Change password") { changingPassword = true }
+                    Button {
+                        Task { await export() }
+                    } label: {
+                        HStack {
+                            Text("Export your data")
+                            if exporting { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(exporting)
                 }
                 Button("Sign out") { confirmSignOut = true }
             }
@@ -58,7 +72,7 @@ struct SettingsView: View {
                     Button("Delete account…", role: .destructive) { confirmDelete = true }
                         .disabled(deleting)
                 } footer: {
-                    Text("Deletes your account, tasks, imports and connections from the server. Connected Google access is revoked. This can’t be undone.")
+                    Text("Deletes your account, tasks, imports and connections. Connected Google access is revoked. This can’t be undone.")
                 }
             }
         }
@@ -68,16 +82,32 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .task { await refreshState(); school = model.settings?.school ?? "" }
         .sheet(isPresented: $addingTerm) { TermSheet().environment(model) }
+        .sheet(isPresented: $changingPassword) { ChangePasswordSheet().environment(model) }
+        .fileExporter(isPresented: $showExporter, document: exportFile, contentType: .json, defaultFilename: "due-reminder-export-\(Date().formatted(.iso8601.year().month().day()))") { result in
+            if case .success = result { model.show("Your data was saved") }
+            exportFile = nil
+        }
         .confirmationDialog("Sign out of Due Reminder on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
         } message: {
-            Text("Reminders scheduled on this iPhone are removed. Your tasks stay on the server.")
+            Text("Reminders scheduled on this iPhone are removed. Your tasks stay in your account.")
         }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) { Task { await deleteAccount() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your account, tasks, imports and source connections are deleted from the server for good. Export your data on the web first if you want a copy.")
+            Text("Your account, tasks, imports and source connections are deleted for good. Export your data first if you want a copy.")
+        }
+    }
+
+    private func export() async {
+        exporting = true
+        defer { exporting = false }
+        do {
+            exportFile = ExportFile(data: try await model.exportData())
+            showExporter = true
+        } catch {
+            model.show("Couldn’t export your data. " + model.handle(error))
         }
     }
 
@@ -86,7 +116,7 @@ struct SettingsView: View {
     @ViewBuilder private var account: some View {
         if let me = model.me {
             Section {
-                LabeledContent("Email", value: me.isDemo ? "Demo session" : me.email)
+                LabeledContent("Email", value: me.isDemo ? "Sample workspace" : me.email)
                 LabeledContent("Time zone", value: me.timezone.replacingOccurrences(of: "_", with: " "))
                 let device = TimeZone.current.identifier
                 if device != me.timezone, !me.isDemo {
@@ -94,11 +124,13 @@ struct SettingsView: View {
                         Task { await save(["timezone": device]); model.show("Dates now show in \(device.replacingOccurrences(of: "_", with: " "))") }
                     }
                 }
-                LabeledContent("Server", value: model.api.serverLabel)
+                if SignInView.canChooseServer {
+                    LabeledContent("Server", value: model.api.serverLabel)
+                }
             } header: {
                 Text("Account")
             } footer: {
-                Text("Dates show in your account’s time zone on every device, so a deadline is the same day on the web and on this iPhone.")
+                Text("Dates show in your account’s time zone on every device, so a deadline falls on the same day everywhere.")
             }
         }
     }
@@ -133,7 +165,7 @@ struct SettingsView: View {
                  ? (permission == .denied
                     ? "Notifications are off for Due Reminder in iOS Settings, so nothing can be shown."
                     : "This iPhone schedules them itself, so they arrive with the app closed. \(pending) are scheduled now. Done tasks stop reminding. A course or task can override these defaults.")
-                 : "Turned off on this iPhone. Email and browser reminders from the web app are unchanged.")
+                 : "Turned off on this iPhone. Reminders on your other devices are unchanged.")
         }
     }
 
@@ -272,5 +304,69 @@ struct TermSheet: View {
             await model.changed()
             dismiss()
         } catch { self.error = model.handle(error) }
+    }
+}
+
+/// The JSON export handed to the Files save sheet.
+struct ExportFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.json]
+    let data: Data
+
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+/// Change password inside the app. The server signs out every device, then this one signs back in.
+struct ChangePasswordSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var next = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Current password", text: $current)
+                        .textContentType(.password)
+                    SecureField("New password", text: $next)
+                        .textContentType(.newPassword)
+                } footer: {
+                    Text("At least 10 characters. Other devices are signed out and need the new password.")
+                }
+                if let error {
+                    Text(error).font(.drSmall).foregroundStyle(DR.danger)
+                }
+            }
+            .navigationTitle("Change password")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy { ProgressView() } else {
+                        Button("Save") { Task { await save() } }
+                            .disabled(current.isEmpty || next.count < 10)
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(busy)
+    }
+
+    private func save() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            try await model.changePassword(current: current, next: next)
+            dismiss()
+            model.show("Password changed")
+        } catch {
+            if model.phase == .signedIn { self.error = model.handle(error) } else { dismiss(); model.show(model.handle(error)) }
+        }
     }
 }

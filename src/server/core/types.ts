@@ -63,7 +63,7 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
   web: "Course website",
   github: "GitHub",
   manual: "Added manually",
-  demo: "Demo sample",
+  demo: "Sample",
 };
 
 /** What an email/announcement says about a task. */

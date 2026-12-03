@@ -93,7 +93,7 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
     const [t] = await db.select({ id: terms.id }).from(terms).where(and(eq(terms.id, patch.currentTermId), eq(terms.userId, user.id)));
     if (!t) throw new ApiError(400, "Unknown term.");
   }
-  if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "Demo accounts can't send email.", "demo_restricted");
+  if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
   if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
     throw new ApiError(400, "Enable AI processing first.");
   }

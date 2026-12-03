@@ -32,7 +32,7 @@ export const SOURCE_NAMES: Record<string, string> = {
   web: "Website",
   github: "GitHub",
   manual: "Manual",
-  demo: "Demo sample",
+  demo: "Sample",
 };
 
 export const DATE_STATUS_LABEL: Record<DateStatus, string> = {

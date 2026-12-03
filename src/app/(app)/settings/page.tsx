@@ -62,7 +62,7 @@ function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
   const zones = timeZoneOptions(s.user.timezone);
   const deviceTz = useClientValue<string | null>(() => Intl.DateTimeFormat().resolvedOptions().timeZone, null);
   return (
-    <Group id="account" title="Account" description={s.user.isDemo ? "Demo accounts can’t change the password or email." : s.user.email}>
+    <Group id="account" title="Account" description={s.user.isDemo ? "The sample workspace can’t change the password or email." : s.user.email}>
       <div className="space-y-4">
         <Field label="Name">
           {(id) => (

@@ -32,7 +32,7 @@ export async function listNotifications(db: DB, userId: string, limit = 50): Pro
 export async function sendTestNotification(db: DB, user: User, channel: "in_app" | "email" | "push") {
   if (channel === "email" && !emailConfigured()) throw new ApiError(400, "Email isn't configured on this server (SMTP_* variables). See docs/SETUP.md.");
   if (channel === "push" && !pushConfigured()) throw new ApiError(400, "Web Push isn't configured on this server (VAPID keys).");
-  if (user.isDemo && channel !== "in_app") throw new ApiError(403, "Demo accounts can only test in-app notifications.", "demo_restricted");
+  if (user.isDemo && channel !== "in_app") throw new ApiError(403, "The sample workspace can only test in-app notifications.", "demo_restricted");
   const n = await queueNotification(db, user.id, {
     kind: "test",
     title: `Test notification (${channel.replace("_", "-")})`,
@@ -53,7 +53,7 @@ export const pushSubSchema = z.object({
 });
 
 export async function savePushSubscription(db: DB, user: User, sub: z.infer<typeof pushSubSchema>, ua: string | null) {
-  if (user.isDemo) throw new ApiError(403, "Demo accounts can't enable push.", "demo_restricted");
+  if (user.isDemo) throw new ApiError(403, "The sample workspace can't turn on push.", "demo_restricted");
   if (!supportedPushEndpoint(sub.endpoint)) throw new ApiError(400, "Invalid push endpoint.");
   await db
     .insert(pushSubscriptions)

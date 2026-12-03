@@ -83,7 +83,7 @@ struct SourcesView: View {
 
     private func overall(_ e: CatalogEntry) -> (StatusLine.Tone, String) {
         let list = e.connections
-        if e.status == "configuration_required" && list.isEmpty { return (.off, "Not set up on this server") }
+        if e.status == "configuration_required" && list.isEmpty { return (.off, "Coming soon") }
         if list.isEmpty {
             return ["syllabus", "class_post", "spreadsheet", "gradescope"].contains(e.kind) ? (.info, "Import") : (.off, "Not connected")
         }
@@ -101,7 +101,7 @@ struct SourcesView: View {
         switch c.status {
         case "syncing": return (.info, "Syncing now…")
         case "authorization_required": return (.error, "Needs you to sign in again")
-        case "configuration_required": return c.kind == "web" ? (.warn, "Can’t open this link") : (.off, "Needs setup on the server")
+        case "configuration_required": return c.kind == "web" ? (.warn, "Can’t open this link") : (.off, "Not available right now")
         case "error": return (.error, c.lastSyncedAt != nil ? "Couldn’t sync · last worked \(Relative.ago(c.lastSyncedAt))" : "Couldn’t sync yet")
         default:
             if c.kind == "web", c.config["reviewed"]?.bool != true { return (.info, "Waiting for your first review") }
@@ -162,10 +162,10 @@ struct SourcesView: View {
             Button("Paste the table") { sheet = .paste("gradescope") }.buttonStyle(.drSecondary)
         case "gmail":
             if e.status == "configuration_required" {
-                Text("Gmail needs a Google sign-in client on the server first. You can import .eml files or paste an email meanwhile.")
+                Text("Gmail sync is coming soon. Until then, import .eml files or paste an email.")
                     .font(.drMeta).foregroundStyle(DR.ink3)
             } else if e.connections.isEmpty {
-                Text("Connect Gmail from the web app, where Google’s sign-in runs. It then syncs here too.")
+                Text("Connect Gmail by signing in to Due Reminder in a web browser, where Google’s sign-in runs. It then syncs here too.")
                     .font(.drMeta).foregroundStyle(DR.ink3)
             }
         default: EmptyView()

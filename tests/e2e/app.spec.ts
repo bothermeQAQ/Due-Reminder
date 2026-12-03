@@ -95,7 +95,7 @@ test("selecting several tasks shows a bulk bar; bulk complete can be undone", as
 test("import review: a syllabus is added only after confirmation; vague dates are not invented", async ({ page }) => {
   await startDemo(page);
   await page.goto("/review");
-  await page.getByRole("link", { name: /SAMPLE-demo101-syllabus\.pdf/ }).click();
+  await page.getByRole("link", { name: /SAMPLE-data101-syllabus\.pdf/ }).click();
   await expect(page.getByText("Project Proposal", { exact: true })).toBeVisible();
   await expect(page.getByText(/Week 5/).first()).toBeVisible();
   await page.getByRole("button", { name: /Add \d+ to my tasks/ }).click();

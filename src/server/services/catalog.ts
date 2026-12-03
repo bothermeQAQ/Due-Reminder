@@ -48,9 +48,9 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
       status: worst(canvas),
       statusDetail: canvas.length ? `${canvas.length} connection${canvas.length > 1 ? "s" : ""}` : "Paste your Calendar Feed URL to start (no school approval needed).",
       methods: [
-        { id: "canvas_ics", name: "Calendar Feed URL (recommended)", description: "Canvas → Calendar → Calendar Feed. Private link; stored encrypted. Syncs automatically.", available: !demo, unavailableReason: demo ? "Demo accounts can't connect real accounts — try the sample .ics upload." : undefined, verification: "Implemented · Integration tested · live feed needs your URL" },
+        { id: "canvas_ics", name: "Calendar Feed URL (recommended)", description: "Canvas → Calendar → Calendar Feed. Private link; stored encrypted. Syncs automatically.", available: !demo, unavailableReason: demo ? "The sample workspace can't connect real accounts. Try importing the sample calendar file instead." : undefined, verification: "Implemented · Integration tested · live feed needs your URL" },
         { id: "canvas_ics_upload", name: "Upload .ics file", description: "One-time import of a downloaded calendar file (any calendar app).", available: true, verification: "Implemented · Unit tested" },
-        { id: "canvas_token", name: "REST API with access token", description: "Adds submission status, late (\"until\") dates, announcements and syllabus. Only if your school lets students create tokens (Account → Settings → New Access Token).", available: !demo, unavailableReason: demo ? "Not available in demo." : undefined, verification: "Implemented · Integration tested (mock Canvas) · Awaiting credentials" },
+        { id: "canvas_token", name: "REST API with access token", description: "Adds submission status, late (\"until\") dates, announcements and syllabus. Only if your school lets students create tokens (Account → Settings → New Access Token).", available: !demo, unavailableReason: demo ? "Not available in the sample workspace." : undefined, verification: "Implemented · Integration tested (mock Canvas) · Awaiting credentials" },
         {
           id: "canvas_oauth",
           name: "Sign in with Canvas (OAuth2)",
@@ -91,7 +91,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
           ? `Read-only access to ${gmail[0].config.email ?? "your mailbox"} — only messages matching your filters are read.`
           : "Read-only (gmail.readonly). Only messages matching your senders/courses/labels/time range are fetched.",
       methods: [
-        { id: "gmail_oauth", name: "Connect Gmail (OAuth 2.0)", description: "Google consent screen; you can revoke any time. In Google “Testing” mode the authorization expires after 7 days.", available: !!gmailCfg && !demo, unavailableReason: demo ? "Not available in demo." : gmailCfg ? undefined : "Configuration required (see docs/SETUP.md)", verification: gmailCfg ? "Implemented · Integration tested (mock Gmail API)" : "Implemented · Awaiting credentials" },
+        { id: "gmail_oauth", name: "Connect Gmail (OAuth 2.0)", description: "Google consent screen; you can revoke any time. In Google “Testing” mode the authorization expires after 7 days.", available: !!gmailCfg && !demo, unavailableReason: demo ? "Not available in the sample workspace." : gmailCfg ? undefined : "Configuration required (see docs/SETUP.md)", verification: gmailCfg ? "Implemented · Integration tested (mock Gmail API)" : "Implemented · Awaiting credentials" },
         { id: "eml_upload", name: "Upload .eml files", description: "Gmail → ⋮ → Download message. Parsed with the same engine.", available: true, verification: "Implemented · Unit tested with real-format .eml files" },
         { id: "email_paste", name: "Paste email text", description: "Include the Date: line so relative dates (\"next Friday\") resolve correctly.", available: true, verification: "Implemented · Unit tested" },
       ],

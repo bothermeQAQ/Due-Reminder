@@ -240,15 +240,15 @@ export async function buildSampleFile(id: string, now: Date = new Date()): Promi
       return { body: `Title,Due date,Time,Course\nProject proposal,${day},17:00,DEMO 101\nLab portfolio,TBD,,DEMO 101\n`, contentType: "text/csv", filename: "SAMPLE-course-schedule.csv" };
     }
     case "syllabus.pdf":
-      return { body: await renderSyllabusPdf(sampleSyllabus(term)), contentType: "application/pdf", filename: "SAMPLE-demo101-syllabus.pdf" };
+      return { body: await renderSyllabusPdf(sampleSyllabus(term)), contentType: "application/pdf", filename: "SAMPLE-data101-syllabus.pdf" };
     case "syllabus-scanned.pdf":
-      return { body: await renderScannedSyllabusPdf(sampleSyllabus(term)), contentType: "application/pdf", filename: "SAMPLE-demo101-syllabus-scanned.pdf" };
+      return { body: await renderScannedSyllabusPdf(sampleSyllabus(term)), contentType: "application/pdf", filename: "SAMPLE-data101-syllabus-scanned.pdf" };
     case "canvas-feed.ics":
       return { body: sampleCanvasIcs(term, now), contentType: "text/calendar", filename: "SAMPLE-canvas-feed.ics" };
     case "extension.eml":
       return { body: sampleExtensionEml(term, now), contentType: "message/rfc822", filename: "SAMPLE-extension.eml" };
     case "gradescope.html":
-      return { body: sampleGradescopeHtml(term), contentType: "text/html", filename: "SAMPLE-gradescope-demo101.html" };
+      return { body: sampleGradescopeHtml(term), contentType: "text/html", filename: "SAMPLE-gradescope-data101.html" };
     default:
       return null;
   }

@@ -17,6 +17,15 @@ struct SignInView: View {
 
     private enum Field { case name, email, password }
 
+    /// Release builds talk to the server they were built for; picking another is for development.
+    static var canChooseServer: Bool {
+        #if DEBUG
+        return true
+        #else
+        return APIClient.serverUnconfigured
+        #endif
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -29,7 +38,7 @@ struct SignInView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(creating ? "Create your account" : "Sign in").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink)
-                    Text(creating ? "One account for your phone, iPad and the web." : "Use the same account as the web app.")
+                    Text(creating ? "Keep every class deadline in one place, on iPhone and iPad." : "See what’s due across all your classes.")
                         .font(.drBody).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -96,16 +105,17 @@ struct SignInView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Divider().overlay(DR.line)
-                    Text("The demo uses fictional courses and is deleted automatically.").font(.drSmall).foregroundStyle(DR.ink2)
+                    Text("Want to look around first? Explore a workspace with made-up courses. It’s cleared after a day.").font(.drSmall).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true)
                     Button {
                         Task { await run("demo") { try await model.startDemo() } }
                     } label: {
-                        HStack { if busy == "demo" { ProgressView() }; Text(busy == "demo" ? "Preparing the demo…" : "Try the demo") }
+                        HStack { if busy == "demo" { ProgressView() }; Text(busy == "demo" ? "Setting up sample courses…" : "Explore with sample courses") }
                     }
                     .buttonStyle(.dr(.secondary, full: true))
                     .disabled(busy != nil)
                 }
 
+                if Self.canChooseServer {
                 DisclosureGroup(isExpanded: $showServer) {
                     VStack(alignment: .leading, spacing: 8) {
                         TextField("Server address", text: $server)
@@ -121,6 +131,7 @@ struct SignInView: View {
                     Text("Server · \(model.api.serverLabel)").font(.drSmall).foregroundStyle(DR.ink2)
                 }
                 .tint(DR.ink3)
+                }
 
                 Link("Privacy policy", destination: model.serverURL.appending(path: "privacy"))
                     .font(.drMeta)
@@ -132,6 +143,7 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .task { model.api.wake() }
         .background(DR.bg)
         .onAppear { if server.isEmpty { server = model.serverURL.absoluteString } }
     }

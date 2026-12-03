@@ -101,5 +101,5 @@ export async function readJson<T>(req: NextRequest, schema: ZodType<T>, maxBytes
 }
 
 export function demoGuard(user: User, what: string) {
-  if (user.isDemo) throw new ApiError(403, `Demo accounts can't ${what}. Create a free account to connect your real data.`, "demo_restricted");
+  if (user.isDemo) throw new ApiError(403, `The sample workspace can't ${what}. Create a free account to use your own courses.`, "demo_restricted");
 }

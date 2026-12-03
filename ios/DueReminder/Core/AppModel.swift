@@ -84,6 +84,26 @@ final class AppModel {
         try await didSignIn()
     }
 
+    /// The server signs out every session when the password changes, so this one signs straight back in.
+    func changePassword(current: String, next: String) async throws {
+        guard let email = me?.email else { return }
+        let _: OK = try await api.post("/api/auth/password", ["current": current, "next": next])
+        do {
+            let _: OK = try await api.post("/api/auth/login", ["email": email, "password": next])
+        } catch {
+            endSession()
+            throw APIError(status: 0, message: "Password changed. Sign in again with your new password.")
+        }
+    }
+
+    /// Everything in the account, as pretty-printed JSON, for Settings › Export your data.
+    func exportData() async throws -> Data {
+        let value: JSONValue = try await api.get("/api/privacy/export", cache: false)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(value)
+    }
+
     func startDemo() async throws {
         let _: OK = try await api.post("/api/demo")
         try await didSignIn()
@@ -95,7 +115,7 @@ final class AppModel {
     }
 
     private func didSignIn() async throws {
-        guard api.isSignedIn else { throw APIError(status: 0, message: "The server didn’t start a session. Try again.") }
+        guard api.isSignedIn else { throw APIError(status: 0, message: "Couldn’t sign you in. Try again.") }
         try await loadShared()
         phase = .signedIn
         // Ask once, right after signing in, so reminders can arrive with the app closed.

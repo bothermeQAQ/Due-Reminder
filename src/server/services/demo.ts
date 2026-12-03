@@ -26,7 +26,7 @@ export async function createDemoUser(db: DB, opts: { email?: string; password?: 
     .insert(s.users)
     .values({
       email: opts.email ?? `demo-${randomToken(6).toLowerCase()}@demo.local`,
-      name: "Demo Student",
+      name: "Sample Student",
       passwordHash: opts.password ? await hashPassword(opts.password) : null,
       timezone: DEMO_TZ,
       isDemo: true,
@@ -58,8 +58,8 @@ async function seedDemo(db: DB, u: s.User, term: ReturnType<typeof demoTerm>, te
   await ingestCandidates(db, u.id, ex.candidates, { notify: true });
   // 4. Syllabus PDF sample → left in Import Review so the visitor can try the review flow.
   const pdf = await readPdf(await renderSyllabusPdf(sampleSyllabus(term)));
-  const syl = extractSyllabus(pdf.blocks, { reference: DateTime.fromISO(term.startDate, { zone: DEMO_TZ }), timezone: DEMO_TZ, term, sourceType: "syllabus_pdf", fileLabel: "SAMPLE-demo101-syllabus.pdf" });
-  await createBatch(db, u.id, { sourceType: "syllabus_pdf", label: "Syllabus: SAMPLE-demo101-syllabus.pdf", fileName: "SAMPLE-demo101-syllabus.pdf", referenceDate: new Date(term.startDate), termId, meta: { kind: "syllabus", pages: pdf.pages, demo: true, warnings: syl.warnings }, candidates: syl.candidates });
+  const syl = extractSyllabus(pdf.blocks, { reference: DateTime.fromISO(term.startDate, { zone: DEMO_TZ }), timezone: DEMO_TZ, term, sourceType: "syllabus_pdf", fileLabel: "SAMPLE-data101-syllabus.pdf" });
+  await createBatch(db, u.id, { sourceType: "syllabus_pdf", label: "Syllabus: SAMPLE-data101-syllabus.pdf", fileName: "SAMPLE-data101-syllabus.pdf", referenceDate: new Date(term.startDate), termId, meta: { kind: "syllabus", pages: pdf.pages, demo: true, warnings: syl.warnings }, candidates: syl.candidates });
   // 5. A few manual tasks: one completed, one overdue.
   const manual = [
     { title: "Reading: Chapter 4", type: "reading", dueAt: local.minus({ days: 2 }).set({ hour: 23, minute: 59 }).toJSDate(), status: "open" },
@@ -71,7 +71,7 @@ async function seedDemo(db: DB, u: s.User, term: ReturnType<typeof demoTerm>, te
       .insert(s.tasks)
       .values({ userId: u.id, courseId: c202?.id ?? null, title: m.title, normalizedTitle: m.title.toLowerCase(), type: m.type, dueAt: m.dueAt, timezone: DEMO_TZ, dateStatus: "confirmed", status: m.status, completedAt: m.status === "done" ? now : null, isDemo: true })
       .returning();
-    await db.insert(s.taskSources).values({ userId: u.id, taskId: t.id, sourceType: "demo", externalId: `demo:${t.id}`, sourceLabel: "Demo sample", evidence: "Sample task created for the demo", observedTitle: t.title, observedDueAt: t.dueAt });
+    await db.insert(s.taskSources).values({ userId: u.id, taskId: t.id, sourceType: "demo", externalId: `demo:${t.id}`, sourceLabel: "Sample", evidence: "Sample task", observedTitle: t.title, observedDueAt: t.dueAt });
   }
   // 6. Example in-app notifications (real records, rendered by the real notification center).
   await queueNotification(db, u.id, { kind: "test", title: "Syllabus ready to review", body: "Choose which deadlines to add.", url: "/review", dedupeKey: "demo:welcome" });

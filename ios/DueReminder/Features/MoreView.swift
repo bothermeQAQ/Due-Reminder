@@ -11,8 +11,8 @@ struct MoreView: View {
                 WorkspaceTitle(title: "More")
                 if let me = model.me {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(me.isDemo ? "Demo session" : (me.name ?? me.email)).font(.drBody.weight(.semibold))
-                        Text(me.isDemo ? "Fictional courses, deleted automatically." : me.email).font(.drSmall).foregroundStyle(DR.ink2)
+                        Text(me.isDemo ? "Sample workspace" : (me.name ?? me.email)).font(.drBody.weight(.semibold))
+                        Text(me.isDemo ? "Made-up courses to explore, cleared after a day." : me.email).font(.drSmall).foregroundStyle(DR.ink2)
                     }
                     .padding(.vertical, 4)
                 }
@@ -47,7 +47,6 @@ struct MoreView: View {
                 }
                 Section {
                     NavigationLink { SettingsView() } label: { row("Settings", "gearshape") }
-                    Button { openURL(model.serverURL) } label: { row("Open the web app", "safari") }.tint(DR.ink)
                 }
             }
             .workspaceNavigation("More")

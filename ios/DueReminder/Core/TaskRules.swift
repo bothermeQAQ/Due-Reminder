@@ -299,7 +299,7 @@ enum SourceNames {
         "canvas_ics": "Canvas feed", "canvas_api": "Canvas API", "gradescope_import": "Gradescope page", "gradescope_email": "Gradescope email",
         "gmail": "Gmail", "email_file": "Email file", "email_text": "Pasted email", "schedule_table": "Schedule spreadsheet",
         "class_post": "Class announcement", "syllabus_pdf": "Syllabus PDF", "syllabus_text": "Syllabus text", "web": "Website",
-        "github": "GitHub", "manual": "Manual", "demo": "Demo sample",
+        "github": "GitHub", "manual": "Manual", "demo": "Sample",
     ]
     static func name(_ kind: String?) -> String { kind.flatMap { names[$0] } ?? (kind ?? "Unknown") }
 }

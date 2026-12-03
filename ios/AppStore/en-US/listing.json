@@ -1,17 +1,28 @@
 {
   "name": "Due Reminder",
-  "subtitle": "Coursework in one calendar",
+  "subtitle": "Every class deadline, one list",
   "primaryCategory": "Education",
+  "secondaryCategory": "Productivity",
   "primaryLanguage": "English (U.S.)",
   "version": "1.0",
   "sku": "duereminder-ios-1",
   "bundleId": "app.duereminder.ios",
+  "price": "Free",
+  "ageRating": "4+",
+  "copyright": "2026 Yonghao Wang",
   "supportURL": "https://due-reminder.onrender.com/support",
   "privacyPolicyURL": "https://due-reminder.onrender.com/privacy",
   "marketingURL": "https://due-reminder.onrender.com",
-  "keywords": "homework,assignment,deadline,planner,syllabus,exam,college,university,course,study",
-  "description": "See which assignments are due today and which exams are coming up. Due Reminder brings coursework from different sources into one list and calendar on iPhone, iPad and the web.\n\nConnect a Canvas calendar feed, import a syllabus or spreadsheet, or paste a class announcement. Review the dates Due Reminder finds before adding imported items. Open a task to see its sources and changes, including when two sources disagree.\n\nAdd your own deadlines, mark work done and choose when your device should remind you. Your account keeps your coursework in sync across devices.\n\nChoose Try the demo on the sign-in screen to explore a workspace with fictional courses.",
-  "promotionalText": "Keep track of assignments, exams and changed deadlines across your classes. See where each date came from.",
-  "reviewNotes": "On the sign-in screen, tap Try the demo to open a fresh workspace with fictional course data. No school credentials are needed. Open Today and tap a task title to inspect its sources, or open Calendar to browse deadlines. For a new personal account, use Create an account. Account deletion is under More > Settings > Delete account.",
-  "supportEmail": "bothermeqaq@gmail.com"
+  "keywords": "homework,assignment,deadline,planner,syllabus,exam,college,university,course,study,student,class",
+  "promotionalText": "Assignments, quizzes and exams from all your classes in one list and calendar. When a deadline moves, you see what changed and where it came from.",
+  "description": "Due Reminder puts every assignment, quiz and exam from all your classes into one list and calendar, so you always know what's due next.\n\nBRING YOUR COURSES IN\n• Connect your Canvas calendar feed to bring in assignments and due dates.\n• Import a syllabus PDF, a schedule spreadsheet or a calendar file, or paste a class announcement.\n• Link a course website or a shared Google Sheet, and Due Reminder checks it for changes.\n• Review the dates it finds before anything is added to your list.\n\nSEE WHAT CHANGED\nWhen a deadline moves, Due Reminder shows the old and new date and where the change came from. Open any task to see its sources, its history, and any place where two sources disagree.\n\nPLAN YOUR WEEK\n• Today shows what's overdue, what's due today, what's coming up and which exams are ahead.\n• Browse by Upcoming, Calendar (month, week or agenda) or Tasks, with search and course filters.\n• Add your own tasks in plain English, like \"Lab 3 for STAT 202 Friday 5pm\".\n\nREMINDERS ON YOUR PHONE\nYour iPhone schedules reminders itself, so they arrive even when the app is closed. Pick reminder times for a single task or for everything, and mark work done right from the notification.\n\nONE ACCOUNT, EVERY DEVICE\nYour tasks stay in sync across iPhone, iPad and the web app. The pages you opened last stay readable offline.\n\nPRIVATE BY DESIGN\nNo ads, no tracking and no analytics. Due Reminder never asks for your school password. Export your data from the web app, and delete your account at any time right in the app.\n\nTap Try the demo on the sign-in screen to explore a workspace with sample courses. No account needed.",
+  "whatsNew": "First release.",
+  "reviewNotes": "No account or school credentials are needed. On the sign-in screen, tap \"Try the demo\" to open a fresh workspace with fictional course data (it is deleted automatically after 24 hours).\n\nThings to try: open Today and tap a task to see its sources and history; open Calendar to browse deadlines; tap + to add a task such as \"Lab 3 for STAT 202 Friday 5pm\"; swipe a task to mark it done. Reminders are local notifications scheduled on the device.\n\nTo test a personal account, tap \"Create an account\" with any email address. Account deletion is under More > Settings > Delete account.\n\nThe server runs on a hosting plan that sleeps when idle, so the very first request after a quiet period can take up to a minute while it wakes. After that the app responds normally.",
+  "supportEmail": "bothermeqaq@gmail.com",
+  "appPrivacy": {
+    "tracking": false,
+    "dataLinkedToUser": ["Email Address", "Name", "User ID", "Emails or Text Messages", "Other User Content"],
+    "purpose": "App Functionality"
+  },
+  "availability": "All countries and regions except China mainland (needs separate AIGC and security filings)"
 }
