@@ -159,13 +159,21 @@ function parseLooseDate(s: string, timezone: string): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-export type EmailClass = "canvas_notification" | "gradescope" | "campuswire" | "instructor" | "other";
+export type EmailClass = "canvas_notification" | "gradescope" | "class_forum" | "instructor" | "other";
+
+/** Class forums that email their posts. Notifications come from these domains or their subdomains. */
+const FORUMS: Array<[RegExp, string]> = [
+  [/(^|[@.])edstem\.org$/, "Ed Discussion"],
+  [/(^|[@.])piazza\.com$/, "Piazza"],
+  [/(^|[@.])campuswire\.com$/, "Campuswire"],
+];
+export const forumName = (address: string) => FORUMS.find(([re]) => re.test(address.toLowerCase()))?.[1] ?? null;
 
 export function classifyEmail(e: Pick<ParsedEmail, "from" | "subject">): EmailClass {
   const f = e.from.address;
   if (/instructure\.com$/.test(f) || /^(Assignment (Created|Due Date Changed|Changed|Due Date Override Changed)|Recent Canvas Notifications)\b/i.test(e.subject)) return "canvas_notification";
   if (/gradescope(email)?\.com$/.test(f) || /gradescope/i.test(e.subject)) return "gradescope";
-  if (/campuswire\.com$/.test(f)) return "campuswire";
+  if (forumName(f)) return "class_forum";
   if (/\.edu$/.test(f)) return "instructor";
   return "other";
 }
@@ -202,11 +210,11 @@ export function extractFromEmail(e: ParsedEmail, ctx: EmailExtractContext): Emai
   const subject = cleaned.forwarded?.subject ?? e.subject;
   const fullText = `${subject}\n${cleaned.latest}`;
   const intent = detectIntent(fullText);
-  const evidenceLocationBase = { subject: e.subject, from: e.from.address, date: e.date?.toISOString(), messageId: e.messageId ?? undefined };
+  const evidenceLocationBase = { subject: e.subject, from: e.from.address, date: e.date?.toISOString(), messageId: e.messageId ?? undefined, ...(cls === "class_forum" ? { forum: forumName(e.from.address) } : {}) };
   const common = {
     sourceType: ctx.sourceType,
     sourceUrl: ctx.sourceUrl ?? null,
-    sourceLabel: `Email: ${e.subject || "(no subject)"}`.slice(0, 200),
+    sourceLabel: `${cls === "class_forum" ? `${forumName(e.from.address)} email` : "Email"}: ${e.subject || "(no subject)"}`.slice(0, 200),
     evidenceAt: toIso(reference),
   } as const;
   let candidates: Candidate[] = [];
@@ -292,13 +300,15 @@ export function extractFromEmail(e: ParsedEmail, ctx: EmailExtractContext): Emai
     evidenceAt: common.evidenceAt,
     mode: "message",
     intent,
+    perItemIntent: cls === "class_forum",
     evidenceLocationBase,
   });
   candidates = ex.candidates.map((c) => ({
     ...c,
     crossKeys: canvasLink && ex.candidates.length === 1 ? [`canvas:${canvasLink[1]}:assignment:${canvasLink[3]}`] : c.crossKeys,
-    // Unknown senders are less trustworthy than course staff / platforms.
-    confidence: cls === "other" ? Math.min(c.confidence, 0.6) : c.confidence,
+    // Unknown senders are less trustworthy than course staff / platforms. A forum emails student posts
+    // as well as staff announcements (routeCandidates sends those to Review).
+    confidence: cls === "other" || cls === "class_forum" ? Math.min(c.confidence, 0.6) : c.confidence,
   }));
   if (ctx.monitoredCourses?.length) {
     const allowed = new Set(ctx.monitoredCourses);

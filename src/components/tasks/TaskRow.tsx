@@ -1,14 +1,15 @@
 "use client";
 import { MoreHorizontal } from "lucide-react";
 import { memo } from "react";
-import { CourseDot, IconButton, Menu, cn } from "@/components/ui";
-import { TYPE_LABELS } from "@/lib/format";
-import { dueParts, exceptionNote, isComplete, isSubmitted, tone, TONE_TEXT } from "@/lib/tasks";
+import { IconButton, Menu, cn } from "@/components/ui";
+import { ChangeLine, TaskLine } from "./TaskLine";
+import { fmtChangeValue, TYPE_LABELS } from "@/lib/format";
+import { dueParts, exceptionNote, isComplete, isExamLike, isSubmitted, tone, TONE_TEXT } from "@/lib/tasks";
 import type { TaskDTO } from "@/lib/types";
 import { CheckCircle } from "./CheckCircle";
 
 export interface RowActions {
-  open: (t: TaskDTO) => void;
+  open: (t: TaskDTO, focus?: "history") => void;
   toggle: (t: TaskDTO) => void;
   remove: (t: TaskDTO) => void;
   editDate: (t: TaskDTO) => void;
@@ -25,6 +26,7 @@ export const TaskRow = memo(function TaskRow({
   selected,
   active,
   showCourse = true,
+  inOverdueGroup,
   dateMode = "day",
   onPointerSelect,
 }: {
@@ -37,6 +39,7 @@ export const TaskRow = memo(function TaskRow({
   /** Shown in the inspector right now. */
   active?: boolean;
   showCourse?: boolean;
+  inOverdueGroup?: boolean;
   /** "time": the group already names the day, show only the time. */
   dateMode?: "day" | "time";
   onPointerSelect?: (t: TaskDTO, e: React.MouseEvent) => boolean;
@@ -45,16 +48,17 @@ export const TaskRow = memo(function TaskRow({
   const due = dueParts(t, tz, now);
   const note = exceptionNote(t, tz, now);
   const complete = isComplete(t);
-  const exam = tn === "exam";
+  const change = t.recentChange;
+  const moved = !complete && note?.text.startsWith("Moved from") && change?.from && change.to;
   const right = dateMode === "time" ? due.time || (due.noTime ? "No time" : "") : due.time ? `${due.day} · ${due.time}` : due.day;
   return (
     <li
       data-task-id={t.id}
       data-selected={selected || undefined}
       className={cn(
-        "group/row relative flex cursor-default items-start gap-3 border-b border-line px-2 py-2 pointer-coarse:py-3",
-        selected ? "bg-accent-soft" : active ? "bg-subtle" : "hover:bg-subtle/70",
-        focused && "shadow-[inset_2px_0_0_var(--accent)]",
+        "task-row group/row relative flex cursor-default items-start gap-3 rounded-lg px-2.5 py-2.5 transition-colors pointer-coarse:py-3",
+        selected ? "bg-accent-soft" : active ? "bg-subtle" : "hover:bg-subtle",
+        focused && "shadow-[inset_0_0_0_1.5px_var(--accent-text)]",
       )}
       onClick={(e) => {
         if (onPointerSelect?.(t, e)) return;
@@ -63,46 +67,27 @@ export const TaskRow = memo(function TaskRow({
     >
       {selected && <span className="sr-only">Selected.</span>}
       <CheckCircle task={t} onToggle={() => actions.toggle(t)} className="mt-[1px]" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-3">
-          <p className={cn("min-w-0 flex-1 truncate text-body pointer-coarse:text-body-lg", complete ? "text-ink-3 line-through decoration-ink-3/50" : t.lifecycle !== "active" ? "text-ink-3" : "text-ink")}>{t.title}</p>
-          <span className={cn("shrink-0 text-small tnum", complete ? "text-ink-3" : due.noTime && dateMode === "time" ? "text-ink-3" : TONE_TEXT[tn])}>{right}</span>
-        </div>
-        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-ink-3">
-          {showCourse && (
-            <span className="inline-flex shrink-0 items-center gap-1.5">
-              <CourseDot color={t.course?.color} size={7} />
-              <span className="text-ink-2">{t.course?.code ?? "No course"}</span>
-            </span>
-          )}
-          {showCourse && <span aria-hidden>·</span>}
-          <span className={cn("shrink-0", exam && !complete && "text-exam")}>{TYPE_LABELS[t.type]}</span>
-          {isSubmitted(t) && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="shrink-0 text-accent-text">{t.submissionStatus === "graded" ? "Graded" : t.submissionStatus === "excused" ? "Excused" : "Submitted"}</span>
-            </>
-          )}
-          {!complete && t.submissionStatus === "missing" && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="shrink-0 text-danger">Marked missing</span>
-            </>
-          )}
-          {note && !complete && (
-            <>
-              <span aria-hidden>·</span>
-              <span className={cn("truncate", NOTE_TONE[note.tone])}>{note.text}</span>
-            </>
-          )}
-          {t.isDemo && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="shrink-0">sample</span>
-            </>
-          )}
-        </p>
-      </div>
+      <TaskLine
+        title={<button type="button" className="text-left hover:underline">{t.title}</button>} exam={isExamLike(t) && !complete ? TYPE_LABELS[t.type] : undefined}
+        course={showCourse ? (t.course ?? undefined) : undefined}
+        due={right} dueClass={due.noTime && dateMode === "time" ? "text-ink-3" : TONE_TEXT[tn]}
+        done={complete} muted={t.lifecycle !== "active"}
+      >
+        {isSubmitted(t) && <span className="text-meta text-leaf">{t.submissionStatus === "graded" ? "Graded" : t.submissionStatus === "excused" ? "Excused" : "Submitted"}</span>}
+        {!complete && t.submissionStatus === "missing" && <span className="text-meta text-danger">Marked missing</span>}
+        {note && !complete && !(inOverdueGroup && note.text === "Overdue") && (
+          <div className="mt-1 text-meta">
+            {moved && change ? (
+              <button type="button" aria-label={`View deadline history for ${t.title}`} onClick={(e) => {
+                e.stopPropagation();
+                actions.open(t, "history");
+              }}>
+                <ChangeLine before={fmtChangeValue(change.field, change.from, tz)} after={fmtChangeValue(change.field, change.to, tz)} />
+              </button>
+            ) : <span className={NOTE_TONE[note.tone]}>{note.text}</span>}
+          </div>
+        )}
+      </TaskLine>
       <div className="-my-0.5 -mr-1 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:hidden" onClick={(e) => e.stopPropagation()}>
         <Menu
           label={`Actions for ${t.title}`}

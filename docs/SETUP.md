@@ -2,7 +2,7 @@
 
 ## 1. Local development
 
-Requirements: Node 20.11+ (tested on 24), PostgreSQL 14+ (tested on 18), optional `tesseract` 5 for OCR (`brew install tesseract` / `apt install tesseract-ocr`).
+Requirements: Node 22.19+ LTS or Node 24 LTS, PostgreSQL 14+ (tested on 18), optional `tesseract` 5 for OCR (`brew install tesseract` / `apt install tesseract-ocr`).
 
 ```bash
 npm install

@@ -35,7 +35,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
   const { tz, courses } = useAppData();
   const toast = useToast();
   const [text, setText] = useState("");
-  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [parsed, setParsed] = useState<(Parsed & { input: string }) | null>(null);
+  const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
@@ -43,17 +44,19 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
   useEffect(() => {
     const q = text.trim();
     if (q.length < 2) return;
+    let cancelled = false;
     const h = setTimeout(async () => {
       try {
-        setParsed(await api<Parsed>("/api/tasks/parse", { method: "POST", json: { text: q } }));
+        const result = await api<Parsed>("/api/tasks/parse", { method: "POST", json: { text: q } });
+        if (!cancelled) setParsed({ ...result, input: q });
       } catch {
         /* parsing is a preview only */
       }
     }, 160);
-    return () => clearTimeout(h);
+    return () => { cancelled = true; clearTimeout(h); };
   }, [text]);
 
-  const current = text.trim().length >= 2 && parsed && parsed.text ? parsed : null;
+  const current = text.trim().length >= 2 && parsed?.input === text.trim() ? parsed : null;
   const courseId = current?.courseId ?? (current?.unknownCourseCode ? null : defaultCourseId ?? null);
   const course = courses.find((c) => c.id === courseId);
 
@@ -99,9 +102,9 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
           e.preventDefault();
           submit();
         }}
-        className={cn("flex items-center gap-2.5 rounded-control border border-line-strong bg-surface px-2.5 transition-colors focus-within:border-accent", compact ? "h-9" : "h-10 pointer-coarse:h-12")}
+        className={cn("flex items-center gap-2.5 rounded-lg bg-subtle px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-accent-text", compact ? "h-9" : "h-12")}
       >
-        <Plus className="h-4 w-4 shrink-0 text-ink-3" aria-hidden />
+        <Plus className="h-4 w-4 shrink-0 text-accent-text" aria-hidden />
         <input
           ref={input}
           value={text}
@@ -114,7 +117,9 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
             }
           }}
           aria-label="Add a task"
-          placeholder="Add a task — “HW 5 fri 11:59pm”"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={focused ? "e.g. HW 5 Friday at 5pm" : "Add a task"}
           className="h-full min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-3 focus:outline-none pointer-coarse:text-body-lg"
           enterKeyHint="done"
         />

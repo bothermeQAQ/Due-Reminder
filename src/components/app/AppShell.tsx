@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, CalendarDays, CalendarRange, Inbox, ListTodo, Menu as MenuIcon, Plus, Search, Settings, Sun, Waypoints, type LucideIcon } from "lucide-react";
+import { Bell, Inbox, Menu as MenuIcon, Plus, Search, Settings, Waypoints, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SWRConfig } from "swr";
 import { api } from "@/lib/api";
 import type { AppUserDTO } from "@/lib/types";
 import { CourseDot, Dialog, IconButton, Kbd, Logo, LogoMark, ToastProvider, cn, useFocusTrap } from "@/components/ui";
+import { AgendaIcon, type AgendaDestination } from "@/components/ui/AgendaIcon";
 import { AppDataProvider, useAppData } from "./AppData";
 import { CommandPalette } from "./CommandPalette";
 import { InspectorProvider } from "./Inspector";
@@ -15,7 +16,8 @@ import { QuickAdd } from "./QuickAdd";
 interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  destination?: AgendaDestination;
   count?: number;
   tone?: "danger";
 }
@@ -43,12 +45,13 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
   const Icon = item.icon;
   return (
     <Link
+      data-destination={item.destination}
       href={item.href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={cn("flex h-8 items-center gap-2.5 rounded-control px-2 text-body transition-colors", active ? "bg-accent-soft font-medium text-accent-text" : "text-ink-2 hover:bg-subtle hover:text-ink")}
+      className={cn("flex h-9 items-center gap-2.5 rounded-control px-2.5 text-body transition-colors", active ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2 hover:bg-subtle hover:text-ink")}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", active ? "text-accent-text" : "text-ink-3")} aria-hidden strokeWidth={1.75} />
+      {item.destination ? <AgendaIcon destination={item.destination} className="nav-glyph" /> : Icon && <Icon className="size-[18px] shrink-0 text-ink-3" aria-hidden strokeWidth={1.7} />}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {!!item.count && <span className={cn("text-meta tnum", item.tone === "danger" ? "font-medium text-danger" : "text-ink-3")}>{item.count}</span>}
     </Link>
@@ -59,10 +62,10 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
   const pathname = usePathname();
   const { summary, activeCourses, user } = useAppData();
   const main: NavItem[] = [
-    { href: "/today", label: "Today", icon: Sun, count: (summary?.today ?? 0) + (summary?.overdue ?? 0), tone: summary?.overdue ? "danger" : undefined },
-    { href: "/upcoming", label: "Upcoming", icon: CalendarRange },
-    { href: "/calendar", label: "Calendar", icon: CalendarDays },
-    { href: "/tasks", label: "All tasks", icon: ListTodo },
+    { href: "/today", label: "Today", destination: "today", count: (summary?.today ?? 0) + (summary?.overdue ?? 0), tone: summary?.overdue ? "danger" : undefined },
+    { href: "/upcoming", label: "Upcoming", destination: "upcoming" },
+    { href: "/calendar", label: "Calendar", destination: "calendar" },
+    { href: "/tasks", label: "All tasks", destination: "tasks" },
   ];
   const lower: NavItem[] = [
     { href: "/review", label: "Review", icon: Inbox, count: (summary?.review ?? 0) + (summary?.conflicts ?? 0) },
@@ -72,17 +75,17 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
   ];
   const at = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   return (
-    <nav aria-label="Main" className="flex h-full flex-col gap-5 px-3 pb-4 pt-4">
+    <nav aria-label="Main" className="flex h-full flex-col gap-5 px-4 pb-4 pt-6">
       <Link href="/today" onClick={onNavigate} className="flex h-8 items-center px-2" aria-label="Due Reminder — Today">
         <Logo />
       </Link>
       <div className="flex gap-1.5">
-        <button type="button" onClick={onSearch} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control border border-line bg-surface px-2 text-small text-ink-3 hover:border-line-strong">
+        <button type="button" onClick={onSearch} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-2.5 text-small text-ink-2 transition-colors hover:bg-subtle">
           <Search className="h-3.5 w-3.5" aria-hidden />
           <span className="flex-1 text-left">Search</span>
           <Kbd>⌘K</Kbd>
         </button>
-        <IconButton label="Add a task (N)" onClick={onAdd} className="border border-line bg-surface">
+        <IconButton label="Add a task (N)" onClick={onAdd} className="rounded-xl bg-surface hover:bg-subtle">
           <Plus className="h-4 w-4" />
         </IconButton>
       </div>
@@ -100,7 +103,7 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
               href={`/courses/${c.id}`}
               onClick={onNavigate}
               aria-current={at(`/courses/${c.id}`) ? "page" : undefined}
-              className={cn("flex h-8 items-center gap-2.5 rounded-control px-2 text-body", at(`/courses/${c.id}`) ? "bg-accent-soft font-medium text-accent-text" : "text-ink-2 hover:bg-subtle hover:text-ink")}
+              className={cn("flex h-9 items-center gap-2.5 rounded-control px-2.5 text-body", at(`/courses/${c.id}`) ? "bg-surface font-semibold text-ink shadow-sm" : "text-ink-2 hover:bg-subtle hover:text-ink")}
             >
               <span className="grid w-4 place-items-center">
                 <CourseDot color={c.color} />
@@ -120,8 +123,8 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
         ))}
       </div>
       <div className="flex items-center gap-2 border-t border-line px-2 pt-3 text-meta text-ink-3">
-        <span className="min-w-0 flex-1 truncate" title={user.email}>
-          {user.isDemo ? "Demo account" : user.name || user.email}
+        <span className="min-w-0 flex-1 truncate" title={user.isDemo ? undefined : user.email}>
+          {user.isDemo ? "" : user.name || user.email}
         </span>
         <button
           type="button"
@@ -142,23 +145,21 @@ function MobileTabs({ onMore }: { onMore: () => void }) {
   const pathname = usePathname();
   const { summary } = useAppData();
   const tabs: NavItem[] = [
-    { href: "/today", label: "Today", icon: Sun, count: (summary?.today ?? 0) + (summary?.overdue ?? 0) },
-    { href: "/upcoming", label: "Upcoming", icon: CalendarRange },
-    { href: "/calendar", label: "Calendar", icon: CalendarDays },
-    { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/today", label: "Today", destination: "today" },
+    { href: "/upcoming", label: "Upcoming", destination: "upcoming" },
+    { href: "/calendar", label: "Calendar", destination: "calendar" },
+    { href: "/tasks", label: "Tasks", destination: "tasks" },
   ];
   const attention = (summary?.review ?? 0) + (summary?.conflicts ?? 0) + (summary?.sourceProblems.length ?? 0) + (summary?.unread ?? 0);
   return (
-    <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sidebar/95 backdrop-blur-sm lg:hidden">
+    <nav aria-label="Main" className="mobile-tabs pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sidebar lg:hidden">
       <div className="mx-auto grid h-14 max-w-lg grid-cols-5">
         {tabs.map((t) => {
           const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
-          const Icon = t.icon;
           return (
-            <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={cn("relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium", active ? "text-accent-text" : "text-ink-3")}>
-              <Icon className="h-5 w-5" strokeWidth={active ? 2 : 1.75} aria-hidden />
+            <Link key={t.href} data-destination={t.destination} href={t.href} aria-current={active ? "page" : undefined} className={cn("relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium", active ? "text-accent-text" : "text-ink-3")}>
+              {t.destination && <AgendaIcon destination={t.destination} className="nav-glyph" />}
               {t.label}
-              {!!t.count && <span className="absolute right-[22%] top-1.5 min-w-4 rounded-full bg-ink px-1 text-center text-[10px] leading-4 text-canvas tnum">{t.count}</span>}
             </Link>
           );
         })}
@@ -200,19 +201,24 @@ function MoreSheet({ open, onClose, onSearch, onAdd }: { open: boolean; onClose:
 function DemoBar() {
   const { user } = useAppData();
   if (!user.isDemo) return null;
+  const until = user.demoExpiresAt ? new Date(user.demoExpiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
   return (
-    <div className="border-b border-line bg-warn-soft px-4 py-1.5 text-center text-small text-ink">
-      You’re in the demo: everything here is sample data for fictional DEMO courses{user.demoExpiresAt ? ` and is deleted ${new Date(user.demoExpiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}.{" "}
-      <Link href="/signup" className="font-medium text-accent-text underline underline-offset-2">
-        Create an account
-      </Link>{" "}
-      to connect your own courses.
+    <div data-demo-banner className="flex items-center gap-3 text-small">
+      <details className="session-info relative">
+        <summary className="w-fit cursor-pointer whitespace-nowrap py-1 font-medium text-ink-2">Demo session</summary>
+        <div className="absolute left-0 top-full z-30 mt-2 w-52 rounded-control border border-line bg-surface p-3 text-small text-ink shadow-pop">
+          <p>Fictional courses. {until ? `This workspace is deleted ${until}.` : "This workspace is available for practice."}</p>
+          <Link href="/signup" className="mt-2 inline-block font-medium text-accent-text hover:underline sm:hidden">Create account</Link>
+        </div>
+      </details>
+      <Link href="/signup" className="hidden whitespace-nowrap font-medium text-accent-text hover:underline sm:inline">Create account</Link>
     </div>
   );
 }
 
 function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const { user } = useAppData();
   const [palette, setPalette] = useState(false);
   const [adding, setAdding] = useState(false);
   const [help, setHelp] = useState(false);
@@ -260,21 +266,21 @@ function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
-      <DemoBar />
       <div className="flex">
-        <aside className="sticky top-0 hidden h-dvh w-[236px] shrink-0 border-r border-line bg-sidebar lg:block">
+        <aside className="sticky top-0 hidden h-dvh w-[228px] shrink-0 bg-sidebar lg:block">
           <Sidebar onSearch={() => setPalette(true)} onAdd={openAdd} />
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-line bg-canvas/95 px-4 backdrop-blur-sm lg:hidden">
-            <Link href="/today" aria-label="Due Reminder — Today" className="text-ink">
-              <LogoMark size={20} />
+          <header className={cn("sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-line bg-canvas px-4 lg:static lg:h-9 lg:bg-sidebar lg:px-10", !user.isDemo && "lg:hidden")}>
+            <Link href="/today" aria-label="Due Reminder — Today" className="text-ink lg:hidden">
+              <LogoMark size={26} />
             </Link>
+            <DemoBar />
             <div className="flex-1" />
-            <IconButton label="Search" onClick={() => setPalette(true)}>
+            <IconButton className="lg:hidden" label="Search" onClick={() => setPalette(true)}>
               <Search className="h-[18px] w-[18px]" />
             </IconButton>
-            <IconButton label="Add a task" onClick={openAdd}>
+            <IconButton className="lg:hidden" label="Add a task" onClick={openAdd}>
               <Plus className="h-5 w-5" />
             </IconButton>
           </header>
@@ -286,7 +292,7 @@ function Shell({ children }: { children: ReactNode }) {
       <MobileTabs onMore={() => setMore(true)} />
       <MoreSheet open={more} onClose={() => setMore(false)} onSearch={() => setPalette(true)} onAdd={openAdd} />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onQuickAdd={openAdd} onShortcuts={openHelp} />
-      <Dialog open={adding} onClose={() => setAdding(false)} title="Add a task" description="Type it the way you’d say it. Course codes, weekdays, dates, times and “week 6 tue” are understood.">
+      <Dialog open={adding} onClose={() => setAdding(false)} title="Add a task">
         <QuickAdd autoFocus onAdded={() => setAdding(false)} className="pb-2" />
       </Dialog>
       <Dialog open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts" size="sm">

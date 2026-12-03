@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, refreshAll } from "@/lib/api";
 import { Button, ErrorText, Field, Input, useToast } from "@/components/ui";
 
-export function WebAdd({ onBatch, onBusy }: { onBatch?: (id: string) => void; onBusy?: (busy: boolean) => void }) {
+export function WebAdd({ sheet, onBatch, onBusy }: { sheet?: boolean; onBatch?: (id: string) => void; onBusy?: (busy: boolean) => void }) {
   const toast = useToast();
   const [url, setUrl] = useState("");
   const [code, setCode] = useState("");
@@ -18,10 +18,10 @@ export function WebAdd({ onBatch, onBusy }: { onBatch?: (id: string) => void; on
         onBusy?.(true);
         setErr(null);
         try {
-          const r = await api<{ batchId: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null } });
+          const r = await api<{ batchId: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null, ...(sheet ? { sheet: true } : {}) } });
           setUrl("");
           await refreshAll();
-          toast(r.batchId ? "Page read — review what was found" : "Added. No deadlines found on it yet.");
+          toast(r.batchId ? `${sheet ? "Sheet" : "Page"} read — review what was found` : "Added. No deadlines found on it yet.");
           if (r.batchId && onBatch) onBatch(r.batchId);
           else if (r.batchId) window.location.assign(`/review/${r.batchId}`);
         } catch (e2) {
@@ -33,7 +33,7 @@ export function WebAdd({ onBatch, onBusy }: { onBatch?: (id: string) => void; on
       }}
     >
       <div className="grid gap-2 sm:grid-cols-[1fr_140px_auto] sm:items-end">
-        <Field label="Public page or GitHub repository">{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://… or https://github.com/…" spellCheck={false} />}</Field>
+        <Field label={sheet ? "Shared Google Sheet or CSV link" : "Public page or GitHub repository"}>{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={sheet ? "https://docs.google.com/spreadsheets/d/…" : "https://… or https://github.com/…"} spellCheck={false} />}</Field>
         <Field label="Course (optional)">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Course code" />}</Field>
         <Button type="submit" variant="primary" loading={busy} disabled={url.trim().length < 8}>
           Add

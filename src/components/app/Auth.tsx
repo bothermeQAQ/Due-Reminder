@@ -14,7 +14,7 @@ export function AuthLayout({ title, sub, children, footer }: { title: string; su
       </header>
       <main className="flex flex-1 items-start justify-center px-5 pb-16 pt-[10vh]">
         <div className="w-full max-w-[360px]">
-          <h1 className="font-serif text-[28px] font-semibold leading-tight text-ink">{title}</h1>
+          <h1 className="tracking-tight text-[30px] font-semibold leading-tight text-ink">{title}</h1>
           {sub && <p className="mt-2 text-body text-ink-2">{sub}</p>}
           <div className="mt-7">{children}</div>
           {footer && <div className="mt-6 border-t border-line pt-4 text-small text-ink-3">{footer}</div>}

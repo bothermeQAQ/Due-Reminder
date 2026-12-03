@@ -142,7 +142,9 @@ export async function routeCandidates(
     candidates.forEach((c, i) => {
       const p = preview[i];
       const known = ["updated", "unchanged", "linked", "cancelled", "conflict", "skipped_deleted"].includes(p.action);
-      if ((c.sourceType === "web" || c.sourceType === "github") && p.canSeparate) review.push(c);
+      if ((c.sourceType === "web" || c.sourceType === "github" || c.sourceType === "schedule_table") && p.canSeparate) review.push(c);
+      // Forum emails carry student posts too: a student's guess must never move a deadline on its own.
+      else if (c.evidenceLocation?.forum && p.action !== "unchanged") review.push(c);
       else if (c.extractor === "structured" || c.confidence >= threshold) auto.push(c);
       else if (known && (c.confidence >= 0.6 || p.action === "unchanged")) auto.push(c);
       else if (p.action === "skipped_no_match" || p.action === "invalid") return;

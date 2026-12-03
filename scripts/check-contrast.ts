@@ -28,6 +28,20 @@ const text = ["ink", "ink-2", "ink-3", "accent-text", "danger", "warn", "exam"];
 const surfaces = ["bg", "bg-sidebar", "surface", "surface-2"];
 const pairs: Array<[string, string, number]> = [
   ...text.flatMap((t) => surfaces.map((s) => [t, s, 4.5] as [string, string, number])),
+  ...["ink", "ink-3", "exam", "danger"].flatMap(fg =>
+    ["mist", "sage", "rose", "wisteria", "reed", "water"].map(hue => [fg, `course-${hue}`, 4.5] as [string, string, number])
+  ),
+  ["brand-ink", "bg", 4.5],
+  ["action-ink", "action-wash", 4.5],
+  ["action-ink", "action-hover", 4.5],
+  ["metadata", "surface", 4.5],
+  ["leaf", "leaf-soft", 4.5],
+  ["leaf-ink", "leaf", 4.5],
+  ["border-control", "surface-2", 3],
+  ["accent-text", "bg", 3],
+  ["ink", "button-hover", 4.5],
+  ["ink-2", "warn-soft", 4.5],
+  ["accent-ink", "accent-hover", 4.5],
   ["accent-ink", "accent", 4.5],
   ["accent-text", "accent-soft", 4.5],
   ["danger", "danger-soft", 4.5],

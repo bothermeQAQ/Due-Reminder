@@ -8,14 +8,15 @@ import type { ConflictDTO, ImportBatchDTO } from "@/lib/types";
 import { Button, Empty, PageTitle, SectionHeading, Skeleton, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { useInspector } from "@/components/app/Inspector";
-import { ImportPanel, type ImportKind } from "@/components/sources/ImportPanel";
+import { isImportKind } from "@/lib/import-kinds";
+import { ImportPanel } from "@/components/sources/ImportPanel";
 
 function ReviewInner() {
   const sp = useSearchParams();
   const { tz } = useAppData();
   const inspector = useInspector();
   const toast = useToast();
-  const kind = (sp.get("import") ?? "") as ImportKind | "1" | "";
+  const kind = sp.get("import") ?? "";
   const [showImport, setShowImport] = useState(!!kind);
   const { data: batches, error } = useApi<ImportBatchDTO[]>("/api/imports");
   const { data: conflicts } = useApi<ConflictDTO[]>("/api/conflicts");
@@ -37,11 +38,11 @@ function ReviewInner() {
     <div className="mx-auto max-w-[760px]">
       <PageTitle
         title="Review"
-        sub="Imports wait here until you confirm them. Disagreements between sources wait for your decision."
+        sub="Imported tasks are added after you confirm them."
         actions={
           !showImport && (
             <Button variant="primary" onClick={() => setShowImport(true)}>
-              Import a file
+              Import deadlines
             </Button>
           )
         }
@@ -49,7 +50,7 @@ function ReviewInner() {
       {showImport && (
         <section className="mb-10 border-b border-line pb-8">
           <h2 className="mb-3 text-body font-semibold text-ink">Import</h2>
-          <ImportPanel defaultKind={kind && kind !== "1" ? kind : "auto"} />
+          <ImportPanel key={kind} defaultKind={isImportKind(kind) ? kind : "auto"} pasteFirst={sp.get("paste") === "1"} />
         </section>
       )}
       {error && <p className="text-danger">{(error as Error).message}</p>}
@@ -128,7 +129,7 @@ function ReviewInner() {
               </ul>
             </section>
           )}
-          {batches.length === 0 && !showImport && <Empty action={<Button onClick={() => setShowImport(true)}>Import a syllabus</Button>}>Imports you make — syllabi, emails, saved Gradescope pages — appear here for review.</Empty>}
+          {batches.length === 0 && !showImport && <Empty action={<Button onClick={() => setShowImport(true)}>Import a syllabus</Button>}>Your imported deadlines appear here for review.</Empty>}
         </>
       )}
     </div>

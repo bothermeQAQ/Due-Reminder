@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, importBatches, taskChanges, tasks, type User } from "../db/schema";
@@ -47,30 +47,34 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
   const needsDate = open.filter((t) => at(t) === null).slice(0, 20);
 
   const since = new Date(Date.now() - 14 * 86400000);
-  const changes = await db
-    .select({ c: taskChanges, title: tasks.title, course: courses })
+  const latest = db
+    .selectDistinctOn([taskChanges.taskId, taskChanges.field], { id: taskChanges.id })
     .from(taskChanges)
     .innerJoin(tasks, eq(tasks.id, taskChanges.taskId))
+    .where(and(eq(taskChanges.userId, user.id), inArray(taskChanges.field, ["due_at", "late_due_at", "lifecycle"]), gt(taskChanges.changedAt, since), isNull(tasks.deletedAt)))
+    .orderBy(taskChanges.taskId, taskChanges.field, desc(taskChanges.changedAt), desc(taskChanges.id))
+    .as("latest_changes");
+  const changes = await db
+    .select({ c: taskChanges, title: tasks.title, course: courses })
+    .from(latest)
+    .innerJoin(taskChanges, eq(taskChanges.id, latest.id))
+    .innerJoin(tasks, eq(tasks.id, taskChanges.taskId))
     .leftJoin(courses, eq(courses.id, tasks.courseId))
-    .where(and(eq(taskChanges.userId, user.id), gt(taskChanges.changedAt, since), isNull(tasks.deletedAt)))
     .orderBy(desc(taskChanges.changedAt))
-    .limit(30);
-  const recentChanges = changes
-    .filter((r) => ["due_at", "late_due_at", "lifecycle"].includes(r.c.field))
-    .slice(0, 10)
-    .map((r) => ({
-      id: r.c.id,
-      field: r.c.field,
-      oldValue: r.c.oldValue,
-      newValue: r.c.newValue,
-      kind: r.c.kind,
-      sourceType: r.c.sourceType,
-      evidence: r.c.evidence,
-      changedAt: r.c.changedAt.toISOString(),
-      taskId: r.c.taskId,
-      taskTitle: r.title,
-      course: courseRef(r.course),
-    }));
+    .limit(10);
+  const recentChanges = changes.map((r) => ({
+    id: r.c.id,
+    field: r.c.field,
+    oldValue: r.c.oldValue,
+    newValue: r.c.newValue,
+    kind: r.c.kind,
+    sourceType: r.c.sourceType,
+    evidence: r.c.evidence,
+    changedAt: r.c.changedAt.toISOString(),
+    taskId: r.c.taskId,
+    taskTitle: r.title,
+    course: courseRef(r.course),
+  }));
   const catalog = await getCatalog(db, user);
   const ctx = await userContext(db, user);
   let term: DashboardDTO["term"] = null;

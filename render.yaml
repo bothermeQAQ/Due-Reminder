@@ -1,0 +1,29 @@
+# Teacher preview. Free databases expire after 30 days.
+services:
+  - type: web
+    name: due-reminder
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    dockerCommand: /bin/sh -c 'export APP_URL="${APP_URL:-$RENDER_EXTERNAL_URL}"; npm run db:migrate && exec npm start'
+    envVars:
+      - key: PRIVACY_CONTACT
+        value: bothermeqaq@gmail.com
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: due-reminder-db
+          property: connectionString
+      # Supply a new 32-byte, base64-encoded secret in the Render dashboard.
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: ENABLE_INPROCESS_SCHEDULER
+        value: "true"
+
+databases:
+  - name: due-reminder-db
+    plan: free
+    region: oregon
+    ipAllowList: []

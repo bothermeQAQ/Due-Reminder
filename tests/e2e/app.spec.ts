@@ -12,12 +12,16 @@ const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1200) < 768;
 
 test("Today answers what's overdue, due today and coming up — with exams and changes in the margin", async ({ page }) => {
   await startDemo(page);
-  await expect(page.getByText("You’re in the demo")).toBeVisible();
+  const session = page.locator("summary").filter({ hasText: "Demo session" });
+  await expect(session).toBeVisible();
+  await session.click();
+  await expect(page.getByText(/This workspace is deleted/)).toBeVisible();
+  await session.click();
   await expect(page.getByRole("region", { name: "Overdue" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Today" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Exams ahead" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Changed this week" })).toBeVisible();
-  await expect(page.getByText(/imported items? waiting for you/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent changes" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Review [0-9]+ imported items?/ })).toBeVisible();
   // No analytics tiles, no greeting.
   await expect(page.getByText(/Good (morning|afternoon|evening)|Working late/)).toHaveCount(0);
 });
@@ -65,7 +69,7 @@ test("quick add understands course, day and time before saving", async ({ page }
   await page.goto("/upcoming");
   const input = page.getByRole("textbox", { name: "Add a task" }).first();
   await input.fill("Essay draft demo101 tomorrow 5pm");
-  await expect(page.getByText("DEMO 101", { exact: true }).last()).toBeVisible();
+  await expect(page.getByText("DATA 101", { exact: true }).last()).toBeVisible();
   await expect(page.getByText(/, 5:00 PM/).last()).toBeVisible();
   await input.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Added “Essay draft”" })).toBeVisible();
@@ -134,14 +138,21 @@ test("calendar never scrolls sideways; selecting a day lists its deadlines", asy
   await expect(page.locator("li[data-task-id]").first()).toBeVisible();
 });
 
-test("appearance can be switched to dark and stays dark after reload", async ({ page }) => {
+test("daylight is the default and both explicit dark and system preferences persist", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await startDemo(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.goto("/settings#appearance");
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("radio", { name: "Match system" }).click();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Match system" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("a new account goes through onboarding, which can be skipped", async ({ page }) => {
@@ -159,7 +170,35 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
   await expect(page.locator("body")).not.toContainText(/UC San Diego|UCSD|canvas\.ucsd\.edu/);
   await page.getByRole("button", { name: "Skip setup" }).click();
   await expect(page).toHaveURL(/\/today/);
-  await expect(page.getByText("Nothing due in the next seven days.")).toBeVisible();
+  // A new account has no sources yet, so the empty Today says so instead of implying nothing is due.
+  await expect(page.getByText("No deadlines to show yet. Connect a source or add a task.")).toBeVisible();
+});
+
+test("the landing preview is the real task row: checking a sample task works without an account", async ({ page }) => {
+  await page.goto("/");
+  const preview = page.getByRole("region", { name: "Interactive sample workspace" });
+  await expect(preview.getByText("Deadline moved")).toBeVisible();
+  await preview.getByRole("button", { name: "Mark “Homework 10” done" }).click();
+  await expect(preview.getByRole("button", { name: "Mark “Homework 10” not done" })).toBeVisible();
+  await expect(preview.getByRole("region", { name: "Done recently" })).toContainText("Homework 10");
+});
+
+test("landing and Today never scroll sideways on a 320px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Try the demo" }).first().click();
+  await expect(page.locator("li[data-task-id]").first()).toBeVisible();
+  const title = "Comprehensive examination in statistical methods and the interpretation of environmental field observations";
+  const origin = new URL(page.url()).origin;
+  const added = await page.request.post("/api/tasks", {
+    headers: { Origin: origin },
+    data: { title, type: "exam", dueAt: new Date(Date.now() + 2 * 86400000).toISOString() },
+  });
+  expect(added.ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator("li[data-task-id]").getByRole("button", { name: title, exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("signed-out users are sent to sign in; old URLs redirect", async ({ page }) => {
@@ -168,4 +207,31 @@ test("signed-out users are sent to sign in; old URLs redirect", async ({ page })
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+});
+
+test("shared sources lead from the tree to spreadsheet and announcement review", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Shared updates" }).click();
+  await expect(page.getByRole("img", { name: /Class post, Spreadsheet, Email/ })).toBeVisible();
+  await startDemo(page);
+  await page.goto("/sources");
+  await page.getByRole("link", { name: "Paste cells" }).click();
+  await page.getByRole("button", { name: "Try sample cells" }).click();
+  await expect(page.getByRole("textbox", { name: "Text to import" })).toHaveValue(/Project proposal/);
+  await page.getByRole("textbox", { name: "Text to import" }).fill("Title\tDue date\tCourse\nLab 47\t2027-03-12\tBIO 101");
+  await page.getByRole("button", { name: "Find deadlines" }).click();
+  await expect(page.getByText(/Row 2 · Lab 47/)).toBeVisible();
+  await page.getByRole("button", { name: /Add 1 to my tasks/ }).click();
+  await expect(page).toHaveURL(/\/upcoming/);
+  await page.goto("/sources");
+  await page.getByRole("link", { name: "Paste an announcement" }).click();
+  await page.getByLabel("Posted in").selectOption("Piazza");
+  await page.getByLabel("Course code").fill("BIO 101");
+  await page.getByRole("textbox", { name: "Text to import" }).fill("Lab 47 is extended to tomorrow at 5 pm.");
+  const find = page.getByRole("button", { name: "Find deadlines" });
+  await expect(find).toBeDisabled();
+  await page.getByLabel("Posted on").fill("2027-03-14");
+  await find.click();
+  await expect(page.getByRole("heading", { name: "Piazza announcement" })).toBeVisible();
+  await expect(page.getByText("Updates a task you have")).toBeVisible();
 });

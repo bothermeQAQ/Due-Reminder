@@ -166,7 +166,7 @@ export interface IntegrationMethodDTO {
 }
 
 export interface IntegrationCatalogDTO {
-  kind: "canvas" | "gradescope" | "gmail" | "syllabus" | "web";
+  kind: "canvas" | "gradescope" | "gmail" | "syllabus" | "web" | "spreadsheet" | "class_post";
   name: string;
   summary: string;
   status: IntegrationStatus;

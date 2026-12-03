@@ -48,6 +48,8 @@ export interface ExtractContext extends DateContext {
   mode: "document" | "message";
   /** Intent of the whole message (message mode). */
   intent?: Intent;
+  /** A forum post can cancel one item and extend another: read the intent of each item on its own. */
+  perItemIntent?: boolean;
   evidenceLocationBase?: Record<string, unknown>;
 }
 
@@ -524,17 +526,20 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     }
     for (const part of parts) {
       if (!part.title) continue;
-      const changeMsgCtx = ctx.mode === "message" && ctx.intent !== undefined && ["extension", "change", "cancellation"].includes(ctx.intent);
+      // A single forum post can cancel a quiz and extend a different assignment.
+      const perItem = ctx.sourceType === "class_post" || !!ctx.perItemIntent;
+      const itemContext = perItem ? { ...ctx, intent: detectIntent(part.text) } : ctx;
+      const changeMsgCtx = ctx.mode === "message" && itemContext.intent !== undefined && ["extension", "change", "cancellation"].includes(itemContext.intent);
       if (NON_DEADLINE.test(part.text) && !DEADLINE_WORDS.test(part.text) && !(changeMsgCtx && CHANGE_WORDS.test(part.text)) && !dueColumn) continue;
       if (/\blecture\b/i.test(part.title)) continue;
       const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
-      const intentful = ctx.mode === "message" && ctx.intent === "cancellation";
+      const intentful = ctx.mode === "message" && itemContext.intent === "cancellation";
       // In tables the row date applies; otherwise a date must appear in this part (or the whole segment when single).
       // Under a day line ("Fri Oct 10"), only an item that *starts* the line takes that day ("HW 1 due …",
       // "QUIZ 1 Quiz 1 covers…"); a topic list that merely mentions "midterm exam scores" does not.
       const row = dayHeader ? (part.titleIndex <= 12 || /\b(due|deadline)\b/i.test(part.text) ? inheritedRow : null) : inheritedRow;
-      const fromPart = resolveDates(part.text, type, ctx, { week: weekCtx, rowDate: row, dueColumn, titleIndex: part.titleIndex });
-      const resolved = fromPart ?? (parts.length === 1 ? null : resolveDates(segment, type, ctx, { week: weekCtx, rowDate: row, dueColumn }));
+      const fromPart = resolveDates(part.text, type, itemContext, { week: weekCtx, rowDate: row, dueColumn, titleIndex: part.titleIndex });
+      const resolved = fromPart ?? (parts.length === 1 || perItem ? null : resolveDates(segment, type, itemContext, { week: weekCtx, rowDate: row, dueColumn }));
       const evidenceText = fromPart || parts.length === 1 ? part.text : segment;
       if (part.weak && !dueColumn && !intentful) {
         // Prose mentions ("now you're working on a Python project…") are not deadlines unless the
@@ -561,7 +566,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       let confidence = resolved?.confidence ?? 0.6;
       if (!extractNumber(part.title) && !/final|midterm|project/i.test(part.title)) confidence -= 0.05;
       if (part.title === ctx.defaultTitle) confidence -= 0.05;
-      const changeMsg = ctx.mode === "message" && (ctx.intent === "extension" || ctx.intent === "change" || ctx.intent === "cancellation");
+      const changeMsg = ctx.mode === "message" && (itemContext.intent === "extension" || itemContext.intent === "change" || itemContext.intent === "cancellation");
       if (!DEADLINE_WORDS.test(part.text) && !EXAM_TYPES.includes(type) && !changeMsg && !dueColumn) confidence -= 0.1;
       if (count > 1) confidence -= 0.1;
       const evidence = evidenceText.trim().slice(0, 400);
@@ -583,7 +588,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         dateText: resolved?.dateText ?? null,
         previousDueAt: toIso(resolved?.previousDueAt ?? null),
         inheritTime: resolved?.inheritTime,
-        intent: ctx.mode === "message" ? ctx.intent : undefined,
+        intent: ctx.mode === "message" ? itemContext.intent : undefined,
         evidence,
         evidenceLocation: { ...(ctx.evidenceLocationBase ?? {}), ...(block.page ? { page: block.page } : {}) },
         evidenceAt: ctx.evidenceAt ?? null,

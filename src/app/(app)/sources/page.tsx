@@ -9,14 +9,15 @@ import { useNow } from "@/lib/use-now";
 import type { IntegrationCatalogDTO, IntegrationDTO, TaskDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, LinkButton, Note, PageTitle, Skeleton, StatusLine, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
+import { SourceIcon } from "@/components/ui/SourceIcon";
 import { WebAdd } from "@/components/sources/WebAdd";
 import { Connection } from "@/components/sources/Connection";
 
 function Section({ id, title, state, children }: { id: string; title: string; state: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-20 border-b border-line py-8 first:pt-0 last:border-0">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-serif text-[20px] font-semibold text-ink">{title}</h2>
+    <section id={id} className="scroll-mt-20 border-b border-line py-6 first:pt-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="flex items-center gap-3 text-[20px] font-semibold tracking-tight text-ink"><SourceIcon source={id === "web" ? "github" : id} />{title}</h2>
         <div>{state}</div>
       </div>
       {children}
@@ -52,6 +53,9 @@ function overall(list: IntegrationDTO[]): { tone: "ok" | "warn" | "error" | "off
   if (!list.length) return { tone: "off", text: "Not connected" };
   if (list.some((c) => c.status === "authorization_required")) return { tone: "error", text: "Needs you to sign in again" };
   if (list.some((c) => c.status === "error")) return { tone: "error", text: "A connection is failing" };
+  if (list.some(c => c.status === "syncing")) return { tone: "info", text: "Syncing" };
+  if (list.some(c => c.status === "configuration_required" && c.kind === "web")) return { tone: "warn", text: list.length === 1 ? "Can’t open the link" : "A link can’t be opened" };
+  if (list.some(c => c.status !== "connected" || !c.lastSyncedAt)) return { tone: "off", text: "Waiting for sync" };
   return { tone: "ok", text: list.length === 1 ? "Working" : `${list.length} connections working` };
 }
 
@@ -198,6 +202,8 @@ export default function SourcesPage() {
   const canvas = get("canvas");
   const gmail = get("gmail");
   const web = get("web");
+  const sheets = get("spreadsheet")?.connections ?? [];
+  const sites = web?.connections ?? [];
   const gradescope = get("gradescope");
   const syllabus = get("syllabus");
   const method = (c: IntegrationCatalogDTO | undefined, id: string) => c?.methods.find((m) => m.id === id);
@@ -208,13 +214,13 @@ export default function SourcesPage() {
   return (
     <div className="mx-auto max-w-[760px]">
       <Flash />
-      <PageTitle title="Sources" sub="Where your deadlines come from. Each source says in plain words whether it’s working." />
+      <PageTitle title="Sources" />
       {error && <p className="text-danger">{(error as Error).message}</p>}
       {!catalog && !error && <Skeleton rows={6} />}
       {catalog && (
         <>
           <Section id="canvas" title="Canvas" state={<Overall list={canvas!.connections} />}>
-            <p className="mb-4 text-small text-ink-2">Assignments, quizzes and exam events from every course, kept in sync automatically. Uses Canvas’s own Calendar Feed — no school approval and no password needed.</p>
+            <p className="mb-4 text-small text-ink-2">Sync assignments, quizzes and exams with your private Canvas calendar feed. Your password and two-factor authentication stay with your school.</p>
             {canvas!.connections.length > 0 && (
               <ul className="mb-2 border-y border-line">
                 {canvas!.connections.map((c) => (
@@ -224,20 +230,16 @@ export default function SourcesPage() {
             )}
             {canvas!.connections.some((c) => c.kind === "canvas_ics") && <CanvasFeedReport tz={tz} />}
             {!canvas!.connections.some((c) => c.kind === "canvas_ics") && (
-              <div className="grid gap-6 md:grid-cols-2">
-                <div>
-                  <h3 className="mb-2 text-small font-semibold text-ink">Find your feed link</h3>
-                  <Steps
-                    steps={[
-                      <>Open your school’s Canvas and sign in as usual. Any single sign-on or two-factor step happens on your school’s site, not here.</>,
-                      <>Click “Calendar” in the left menu and make sure all your courses are ticked in the list on the right.</>,
-                      <>At the bottom right, click “Calendar Feed”.</>,
-                      <>Copy the link that appears (it ends in .ics) and paste it here.</>,
-                    ]}
-                  />
-                </div>
+              <>
                 <CanvasConnect disabledReason={method(canvas, "canvas_ics")?.available ? undefined : method(canvas, "canvas_ics")?.unavailableReason} />
-              </div>
+                <Disclosure summary="Where to find the feed link">
+                  <Steps steps={[
+                    <>Sign in to your school’s Canvas and open Calendar.</>,
+                    <>Select your courses in the sidebar, then open Calendar Feed.</>,
+                    <>Copy the .ics link and paste it above.</>,
+                  ]} />
+                </Disclosure>
+              </>
             )}
             {!user.isDemo && (
               <Disclosure summary="Advanced: Canvas API token (optional)">
@@ -248,8 +250,9 @@ export default function SourcesPage() {
           </Section>
 
           <Section id="gradescope" title="Gradescope" state={<StatusLine tone="info">Import only</StatusLine>}>
-            <p className="mb-3 text-small text-ink-2">Gradescope has no API for students, and Due Reminder won’t log in with your password. These routes are allowed and work today:</p>
-            <ul className="mb-4 space-y-2 text-small">
+            <p className="mb-3 text-small text-ink-2">Gradescope has no API for students. Import a saved course page or use Canvas and Gmail. Your Gradescope password stays with Gradescope.</p>
+            <Disclosure summary="Import options">
+              <ul className="mb-4 space-y-2 text-small">
               <li>
                 <span className="font-medium text-ink">Through Canvas — automatic.</span> <span className="text-ink-2">Gradescope assignments your instructor linked in Canvas already arrive with the Canvas feed.</span>
               </li>
@@ -259,8 +262,9 @@ export default function SourcesPage() {
               <li>
                 <span className="font-medium text-ink">Save your course page — one minute.</span> <span className="text-ink-2">Open the course on gradescope.com, press ⌘S (Mac) or Ctrl+S, choose “Webpage, HTML only”, then import the file. You get release, due and late-due dates and your submission status.</span>
               </li>
-            </ul>
-            <div className="flex flex-wrap gap-2">
+              </ul>
+            </Disclosure>
+            <div className="mt-3 flex flex-wrap gap-2">
               <LinkButton href="/review?import=gradescope" variant="primary">
                 Import a saved page
               </LinkButton>
@@ -274,7 +278,7 @@ export default function SourcesPage() {
             title="Gmail"
             state={gmail!.status === "configuration_required" ? <StatusLine tone="off">Not set up on this server</StatusLine> : <Overall list={gmail!.connections} />}
           >
-            <p className="mb-4 text-small text-ink-2">Catches extensions, cancellations and room changes announced by email. Read-only; only messages from course platforms and your course codes are fetched, and email text never leaves this server.</p>
+            <p className="mb-4 text-small text-ink-2">Catches extensions, cancellations and room changes announced by email. Read-only; only messages from course platforms (Canvas, Gradescope, Ed Discussion, Piazza) and your course codes are fetched, and email text never leaves this server.</p>
             {gmail!.connections.length > 0 && (
               <ul className="mb-2 border-y border-line">
                 {gmail!.connections.map((c) => (
@@ -298,12 +302,36 @@ export default function SourcesPage() {
               ) : (
                 <p className="text-small text-ink-3">{method(gmail, "gmail_oauth")?.unavailableReason}</p>
               ))}
-            <p className="mt-3 text-meta text-ink-3">While the Google app is in “Testing” mode, Google ends the authorization after 7 days; Due Reminder will then say “Needs you to sign in again”.</p>
+            {(gmail!.connections.length > 0 || method(gmail, "gmail_oauth")?.available) && <Disclosure summary="When Gmail needs reconnection"><p className="text-small text-ink-2">For Google apps in testing, access expires after seven days. Reconnect here to resume syncing.</p></Disclosure>}
+          </Section>
+
+          <Section id="class-posts" title="Class announcements" state={<StatusLine tone="info">{gmail!.connections.length ? "From Gmail, or paste" : "Paste to import"}</StatusLine>}>
+            <p className="mb-3 text-small text-ink-2">
+              With Gmail connected, notification emails from Ed Discussion and Piazza are checked with your other course mail. Forum emails include student posts, so what they find always waits in Review. You can also paste a post from Ed, Piazza or Teams with the day it was posted.
+            </p>
+            <LinkButton href="/review?import=class_post" variant="primary">Paste an announcement</LinkButton>
+          </Section>
+          <Section id="spreadsheets" title="Schedule spreadsheets" state={sheets.length ? <Overall list={sheets} /> : <StatusLine tone="info">Import or link</StatusLine>}>
+            <p className="mb-4 text-small text-ink-2">
+              Link a Google Sheet shared as “Anyone with the link” and it is checked for edits like a course website. The first read goes to Review. You can also upload a CSV or TSV, or paste copied cells. Include the title and due date columns.
+            </p>
+            {sheets.length > 0 && (
+              <ul className="mb-5 border-y border-line">
+                {sheets.map((c) => (
+                  <Connection key={c.id} conn={c} tz={tz} />
+                ))}
+              </ul>
+            )}
+            <WebAdd sheet />
+            <div className="mt-4 flex flex-wrap gap-2">
+              <LinkButton href="/review?import=spreadsheet">Import a file</LinkButton>
+              <LinkButton href="/review?import=spreadsheet&paste=1">Paste cells</LinkButton>
+            </div>
           </Section>
 
           <Section id="syllabus" title="Syllabi" state={<StatusLine tone="info">Import only</StatusLine>}>
             <p className="mb-4 text-small text-ink-2">
-              Upload a syllabus PDF (scanned ones too) or paste the schedule. Every item found is shown with the sentence it came from, and nothing is added until you confirm. “Week 5” uses your term calendar; dates the syllabus doesn’t give stay “to be announced” instead of being guessed.
+              Upload a PDF or paste the schedule. Review each deadline beside the original sentence before adding it. Unannounced dates stay open.
             </p>
             <div className="flex flex-wrap gap-2">
               <LinkButton href="/review?import=syllabus" variant="primary">
@@ -313,11 +341,11 @@ export default function SourcesPage() {
             <p className="mt-3 text-meta text-ink-3">{syllabus?.statusDetail.replace("Import-only source · ", "")}</p>
           </Section>
 
-          <Section id="web" title="Course websites and GitHub" state={web!.connections.length ? <Overall list={web!.connections} /> : <StatusLine tone="off">None added</StatusLine>}>
+          <Section id="web" title="Course websites and GitHub" state={sites.length ? <Overall list={sites} /> : <StatusLine tone="off">None added</StatusLine>}>
             <p className="mb-4 text-small text-ink-2">Public course pages and repositories are checked for changes. The first read goes to Review; after that, changes sync automatically and moved dates are flagged.</p>
-            {web!.connections.length > 0 && (
+            {sites.length > 0 && (
               <ul className={cn("mb-5 border-y border-line")}>
-                {web!.connections.map((c) => (
+                {sites.map((c) => (
                   <Connection key={c.id} conn={c} tz={tz} />
                 ))}
               </ul>

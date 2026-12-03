@@ -25,6 +25,8 @@ export const SOURCE_NAMES: Record<string, string> = {
   gmail: "Gmail",
   email_file: "Email file",
   email_text: "Pasted email",
+  schedule_table: "Schedule spreadsheet",
+  class_post: "Class announcement",
   syllabus_pdf: "Syllabus PDF",
   syllabus_text: "Syllabus text",
   web: "Website",
@@ -68,6 +70,7 @@ export function relative(iso: string | null | undefined): string {
   const m = Math.round(abs / 60000);
   const h = Math.round(abs / 3600000);
   const d = Math.round(abs / 86400000);
+  if (m < 1) return "just now";
   const s = m < 60 ? `${m} min` : h < 36 ? `${h} h` : `${d} days`;
   return ms >= 0 ? `in ${s}` : `${s} ago`;
 }

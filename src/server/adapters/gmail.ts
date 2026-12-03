@@ -122,7 +122,7 @@ export interface GmailFilters {
 }
 
 export const DEFAULT_GMAIL_FILTERS: GmailFilters = {
-  senders: ["instructure.com", "gradescope.com", "gradescopemail.com", "campuswire.com"],
+  senders: ["instructure.com", "gradescope.com", "gradescopemail.com", "edstem.org", "piazza.com", "campuswire.com"],
   courses: [],
   labels: [],
   lookbackDays: 30,

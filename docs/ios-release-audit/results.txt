@@ -1,0 +1,46 @@
+Due Reminder 1.0 (1) — 2026-12-02
+Xcode 26.3 / iOS 26.2 simulator
+
+archive.log
+/Users/botherme/Desktop/Due_Reminder/ios/DueReminder.xcodeproj: error: Signing for "DueReminder" requires a development team. Select a development team in the Signing & Capabilities editor. (in target 'DueReminder' from project 'DueReminder')
+** ARCHIVE FAILED **
+
+unsigned.log
+** ARCHIVE SUCCEEDED **
+
+debug.log
+** BUILD SUCCEEDED **
+
+release-sim.log
+** BUILD SUCCEEDED **
+
+unit.log
+Test Files  26 passed (26)
+Tests  214 passed (214)
+
+web-e2e2.log
+2 skipped
+28 passed (17.0s)
+
+planner.log
+open feed contained archived course true
+archived planned 1
+seconds until trigger 31 planned 1
+seconds until trigger 20 planned 0
+
+exam-range.txt
+exam present in week of start False; in week of due True
+
+phone
+[selftest] DONE all passed
+AUDIT calendar after_next=false after_reload=true
+AUDIT normal account deletion returned to signed out
+AUDIT manual signup form passed
+AUDIT OS notification Audit delivered before=1 after=1
+
+pad
+[selftest] DONE all passed
+AUDIT calendar after_next=false after_reload=true
+AUDIT normal account deletion returned to signed out
+AUDIT manual signup form passed
+AUDIT OS notification Audit delivered before=1 after=1

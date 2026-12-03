@@ -1,7 +1,8 @@
 "use client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DateTime } from "luxon";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { coursePigment, courseSurface } from "@/lib/course-colors";
 import { useApi } from "@/lib/api";
 import { academicWeek, eventDateTime, eventIso, groupByDay, isComplete, isExamLike, termWeeks, tone } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
@@ -22,12 +23,17 @@ function itemClass(t: TaskDTO, now: number) {
   return "text-ink";
 }
 
+function courseStyle(t: TaskDTO): CSSProperties {
+  const pigment = coursePigment(t.course?.color);
+  return { "--event-pigment": pigment, "--event-surface": courseSurface(pigment) } as CSSProperties;
+}
+
 function dotColor(t: TaskDTO, now: number) {
   const tn = tone(t, now);
   if (tn === "overdue") return "var(--danger)";
   if (tn === "exam") return "var(--exam)";
   if (tn === "done" || tn === "past" || tn === "inactive") return "var(--line-strong)";
-  return t.course?.color ?? "var(--ink-3)";
+  return coursePigment(t.course?.color);
 }
 
 /** Day marker: exams are small diamonds, so a blue course colour is never mistaken for an exam. */
@@ -84,7 +90,11 @@ export default function CalendarPage() {
   const shift = (dir: number) => {
     const n = view === "month" ? c.plus({ months: dir }).startOf("month") : view === "week" ? c.plus({ weeks: dir }) : c.plus({ weeks: dir * 2 });
     setCursor(n.toISODate()!);
-    setSelected(view === "month" && !(today >= n.startOf("month") && today <= n.endOf("month")) ? n.startOf("month").toISODate()! : n.toISODate()!);
+    setSelected(n.toISODate()!);
+  };
+  const changeView = (next: View) => {
+    setCursor(selected);
+    setView(next);
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -95,9 +105,9 @@ export default function CalendarPage() {
       else if (e.key === "t") {
         setCursor(DateTime.now().setZone(tz).toISODate()!);
         setSelected(DateTime.now().setZone(tz).toISODate()!);
-      } else if (e.key === "m") setView("month");
-      else if (e.key === "w") setView("week");
-      else if (e.key === "a") setView("agenda");
+      } else if (e.key === "m") changeView("month");
+      else if (e.key === "w") changeView("week");
+      else if (e.key === "a") changeView("agenda");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -114,8 +124,8 @@ export default function CalendarPage() {
   for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
 
   const DayAgenda = (
-    <div className="mt-6 lg:mt-0">
-      <h2 className="mb-1 border-b border-line pb-1.5 text-small font-semibold text-ink">
+    <div className="mt-4 lg:mt-0" id="day-agenda" role="region" aria-labelledby="day-agenda-title" tabIndex={-1}>
+      <h2 id="day-agenda-title" aria-live="polite" className="mb-1 border-b border-line pb-1.5 text-small font-semibold text-ink">
         {selDate.hasSame(today, "day") ? "Today" : selDate.toFormat("cccc")}
         <span className="font-normal text-ink-3"> · {selDate.toFormat("LLL d")}</span>
         {academicWeek(selDate, weeks) && <span className="font-normal text-ink-3"> · {academicWeek(selDate, weeks)!.label}</span>}
@@ -135,7 +145,7 @@ export default function CalendarPage() {
               size="sm"
               label="View"
               value={view}
-              onChange={setView}
+              onChange={changeView}
               options={[
                 { value: "month", label: "Month" },
                 { value: "week", label: "Week" },
@@ -170,8 +180,8 @@ export default function CalendarPage() {
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
           <div>
             {/* Weekday header */}
-            <div className="grid grid-cols-7 md:grid-cols-[28px_repeat(7,minmax(0,1fr))]">
-              <div className="hidden md:block" />
+            <div className="grid grid-cols-7 md:grid-cols-[36px_repeat(7,minmax(0,1fr))]">
+              <div className="hidden pb-1.5 text-center text-meta text-ink-3 md:block">{term && "Wk"}</div>
               {WEEKDAYS.map((w) => (
                 <div key={w} className="pb-1.5 text-center text-meta font-medium text-ink-3 md:text-left md:pl-2">
                   <span className="md:hidden">{w[0]}</span>
@@ -179,13 +189,13 @@ export default function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="border-l border-t border-line md:border-l-0">
+            <div>
               {rows.map((row) => {
                 const wk = academicWeek(row[0], weeks) ?? academicWeek(row[3], weeks);
                 return (
-                  <div key={row[0].toISODate()} className="grid grid-cols-7 md:grid-cols-[28px_repeat(7,minmax(0,1fr))]">
+                  <div key={row[0].toISODate()} className="grid grid-cols-7 md:grid-cols-[36px_repeat(7,minmax(0,1fr))] md:border-t md:border-line">
                     {/* The margin: academic week */}
-                    <div className="hidden border-b border-line pr-1.5 pt-2 text-right text-meta text-ink-3 tnum md:block" title={wk?.label}>
+                    <div className="hidden pt-2 text-center text-meta text-ink-3 tnum md:block" title={wk?.label}>
                       {wk ? (wk.index === 100 ? "F" : wk.index) : ""}
                     </div>
                     {row.map((d) => {
@@ -197,43 +207,37 @@ export default function CalendarPage() {
                       return (
                         <div
                           key={k}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${d.toFormat("cccc LLLL d")}: ${items.length} item${items.length === 1 ? "" : "s"}`}
-                          aria-pressed={isSel}
-                          onClick={() => setSelected(k)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setSelected(k);
-                            }
-                          }}
                           className={cn(
-                            "focus-inset relative min-w-0 cursor-default border-b border-r border-line text-left md:min-h-[112px] md:border-l-0",
+                            "focus-inset relative min-w-0 cursor-default rounded-lg text-left md:rounded-none md:min-h-[112px]",
                             "h-[52px] md:h-auto",
-                            !inMonth && "bg-sidebar/60",
-                            isSel && "md:bg-subtle",
-                            isSel && "max-md:bg-accent-soft",
+                            !inMonth && "md:bg-sidebar/60",
+                            isSel && "bg-accent-soft",
                           )}
                         >
-                          <div className="flex justify-center pt-1.5 md:justify-start md:pl-2">
-                            <span
-                              className={cn(
-                                "grid h-6 min-w-6 place-items-center rounded-full px-1 text-small tnum",
-                                isToday ? "bg-accent font-semibold text-accent-ink" : inMonth ? "text-ink" : "text-ink-3",
-                              )}
-                            >
-                              {d.day}
+                          <button type="button" className="focus-inset block h-full w-full rounded-[inherit] before:absolute before:inset-0 hover:before:bg-ink/[.03] md:h-auto"
+                            aria-label={`${d.toFormat("cccc LLLL d")}: ${items.length} item${items.length === 1 ? "" : "s"}`}
+                            aria-pressed={isSel} aria-current={isToday ? "date" : undefined} aria-controls="day-agenda"
+                            onClick={() => setSelected(k)}>
+                            <span className="pointer-events-none relative flex justify-center pt-1.5 md:justify-start md:pl-2">
+                              <span
+                                className={cn(
+                                  "grid h-6 min-w-6 place-items-center rounded-full px-1 text-small tnum",
+                                  isToday ? "bg-exam font-semibold text-canvas" : isSel ? "font-semibold text-accent-text ring-1 ring-accent-text" : inMonth ? "text-ink" : "text-ink-3",
+                                )}
+                              >
+                                {d.day}
+                              </span>
                             </span>
-                          </div>
-                          {/* Mobile: up to three dots */}
-                          <div className="mt-1 flex justify-center gap-[3px] md:hidden" aria-hidden>
-                            {items.slice(0, 3).map((t) => (
-                              <Marker key={t.id} t={t} now={now} />
-                            ))}
-                          </div>
+                            {/* Mobile: up to three dots */}
+                            <span className="pointer-events-none relative mt-1 flex h-3 items-center justify-center gap-[3px] md:hidden" aria-hidden>
+                              {items.slice(0, 3).map((t) => (
+                                <Marker key={t.id} t={t} now={now} />
+                              ))}
+                              {items.length > 3 && <span className="text-[10px] text-ink-2">+{items.length - 3}</span>}
+                            </span>
+                          </button>
                           {/* Desktop: up to three lines */}
-                          <ul className="hidden space-y-px px-1 pb-1.5 pt-1 md:block">
+                          <ul className="pointer-events-none relative hidden space-y-1 px-1 pb-1.5 pt-1 md:block">
                             {items.slice(0, 3).map((t) => (
                               <li key={t.id}>
                                 <button
@@ -243,16 +247,21 @@ export default function CalendarPage() {
                                     setSelected(k);
                                     inspector.open(t.id);
                                   }}
-                                  title={t.title}
-                                  className={cn("flex w-full items-center gap-1.5 rounded-[4px] px-1 py-[2px] text-left text-meta hover:bg-subtle", itemClass(t, now))}
+                                  title={`${t.title}${timeLabel(t, tz) ? " · " + timeLabel(t, tz) : ""}`}
+                                  style={courseStyle(t)}
+                                  className={cn("calendar-event pointer-events-auto w-full rounded px-1.5 py-1 text-left text-meta leading-tight", itemClass(t, now))}
                                 >
-                                  <span aria-hidden className="h-3 w-[3px] shrink-0 rounded-full" style={{ background: isComplete(t) ? "var(--line-strong)" : t.course?.color ?? "var(--line-strong)" }} />
-                                  <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                                  <span className="shrink-0 text-[11px] opacity-80 tnum">{timeLabel(t, tz)}</span>
+                                  <span className="line-clamp-2 break-words">{t.title}</span>
                                 </button>
                               </li>
                             ))}
-                            {items.length > 3 && <li className="px-1.5 text-meta text-ink-3">+{items.length - 3} more</li>}
+                            {items.length > 3 && <li>
+                              <button type="button" className="pointer-events-auto rounded px-1.5 py-0.5 text-meta text-accent-text hover:underline"
+                                aria-label={`Show all ${items.length} deadlines for ${d.toFormat("LLLL d")}`} aria-controls="day-agenda"
+                                onClick={() => { setSelected(k); document.getElementById("day-agenda")?.focus(); }}>
+                                +{items.length - 3} more
+                              </button>
+                            </li>}
                           </ul>
                         </div>
                       );
@@ -261,9 +270,10 @@ export default function CalendarPage() {
                 );
               })}
             </div>
-            <p className="mt-2 hidden text-meta text-ink-3 md:block">
-              Margin numbers are academic weeks{term ? ` of ${term.name}` : ""} (F = finals). <span className="text-exam">Blue</span> = exam, <span className="text-danger">red</span> = overdue; on phones exams are ◆.
-            </p>
+            <details className="mt-2 text-meta text-ink-3">
+              <summary className="w-fit cursor-pointer py-1">Calendar key</summary>
+              <p className="mt-1">Event tints follow course colors. Violet marks exams. Rose marks overdue tasks. On phones, diamonds mark exams. {term && "Wk shows the academic week. F marks finals."}</p>
+            </details>
           </div>
           {DayAgenda}
         </div>
@@ -272,13 +282,13 @@ export default function CalendarPage() {
       {data && view === "week" && (
         <>
           {/* Desktop: seven columns of due items (deadlines are points in time, not blocks). */}
-          <div className="hidden grid-cols-7 border-l border-t border-line md:grid">
+          <div className="hidden grid-cols-7 gap-1 border-t border-line md:grid">
             {days.map((d) => {
               const k = d.toISODate()!;
               const items = byDay.get(k) ?? [];
               const isToday = d.hasSame(today, "day");
               return (
-                <div key={k} className="min-h-[360px] min-w-0 border-b border-r border-line">
+                <div key={k} className="min-h-[360px] min-w-0 border-b border-line">
                   <div className={cn("border-b border-line px-2 py-2", isToday && "bg-accent-soft")}>
                     <p className={cn("text-meta font-medium", isToday ? "text-accent-text" : "text-ink-3")}>{d.toFormat("ccc")}</p>
                     <p className={cn("text-section font-semibold tnum", isToday ? "text-accent-text" : "text-ink")}>{d.day}</p>
@@ -286,11 +296,11 @@ export default function CalendarPage() {
                   <ul className="space-y-1 p-1.5">
                     {items.map((t) => (
                       <li key={t.id}>
-                        <button type="button" onClick={() => inspector.open(t.id)} className={cn("block w-full rounded-control border border-line px-2 py-1.5 text-left hover:bg-subtle", tone(t, now) === "exam" && "border-exam/30 bg-exam-soft")}>
+                        <button type="button" onClick={() => inspector.open(t.id)} style={courseStyle(t)} className="calendar-event block w-full rounded-control px-2 py-1.5 text-left">
                           <span className={cn("block text-meta tnum", tone(t, now) === "exam" ? "text-exam" : tone(t, now) === "overdue" ? "text-danger" : "text-ink-3")}>{t.allDay ? "no time" : timeLabel(t, tz) || "11:59 PM"}</span>
                           <span className={cn("line-clamp-2 text-small", isComplete(t) ? "text-ink-3 line-through" : "text-ink")}>{t.title}</span>
                           <span className="mt-0.5 flex items-center gap-1 text-meta text-ink-3">
-                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: t.course?.color ?? "var(--line-strong)" }} aria-hidden />
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: coursePigment(t.course?.color) }} aria-hidden />
                             {t.course?.code ?? "—"}
                           </span>
                         </button>
@@ -310,13 +320,14 @@ export default function CalendarPage() {
                 const isSel = k === selected;
                 const isToday = d.hasSame(today, "day");
                 return (
-                  <button key={k} type="button" aria-pressed={isSel} onClick={() => setSelected(k)} className={cn("flex h-[60px] flex-col items-center justify-center rounded-control", isSel ? "bg-accent-soft" : "")}>
+                  <button key={k} type="button" aria-label={`${d.toFormat("cccc LLLL d")}: ${items.length} items`} aria-current={isToday ? "date" : undefined} aria-controls="day-agenda" aria-pressed={isSel} onClick={() => setSelected(k)} className={cn("flex h-[60px] flex-col items-center justify-center rounded-control", isSel ? "bg-accent-soft" : "")}>
                     <span className="text-meta text-ink-3">{d.toFormat("ccccc")}</span>
-                    <span className={cn("grid h-7 w-7 place-items-center rounded-full text-body tnum", isToday ? "bg-accent font-semibold text-accent-ink" : "text-ink")}>{d.day}</span>
-                    <span className="flex h-1.5 gap-[3px]" aria-hidden>
+                    <span className={cn("grid h-7 w-7 place-items-center rounded-full text-body tnum", isToday ? "bg-exam font-semibold text-canvas" : "text-ink")}>{d.day}</span>
+                    <span className="flex h-3 items-center gap-[2px]" aria-hidden>
                       {items.slice(0, 3).map((t) => (
                         <Marker key={t.id} t={t} now={now} />
                       ))}
+                      {items.length > 3 && <span className="text-[10px] text-ink-2">+{items.length - 3}</span>}
                     </span>
                   </button>
                 );

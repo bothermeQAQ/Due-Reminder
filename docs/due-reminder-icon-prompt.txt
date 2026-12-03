@@ -1,0 +1,8 @@
+Archived ImageGen explorations
+
+Logo-brand exploration board for Due Reminder, an academic deadline app. One white design proof showing three genuinely distinct flat silhouettes horizontally, each with ample margins. First: an ink D with a precise marginal date tab cut from the stem. Second: a torn-off calendar leaf with a single off-center punched binding hole and angled page fold. Third: three offset sheet edges converging into one registration point in muted teal. Use solid ink only or one quiet coral accent; preserve recognition in monochrome at 16px. No text, lettering except the D form, no checkmark, gradients, shadows, texture, app-tile mockups, or 3D effects. Purpose: concept reference for hand-drawn production SVGs.
+
+Earlier bell exploration
+Logo-brand concept board for Due Reminder. Read the idea left to right: assignments from multiple sources become one reminder. A single strong glyph, three progressively offset paper sheets on the left converge into the curved dome and flared lip of ONE unmistakable school bell on the right, with one detached clapper beneath. Unify the paper and bell into one compact silhouette with cutout channels, no connecting arrows or separate tiny pictograms. Show three variations of that metaphor flat on white. Strong modern geometric vector forms, generous apertures and negative space, deep forest ink and a single warm coral clapper. Must be immediately readable at 16 px. No letters, no words, no badges, no calendar/checkmark, decoration, shadows, gradients or 3D. Simple balanced square composition for each mark.
+
+Current identity: World Tree. Three roots meet a single trunk beneath an aqua canopy and a pink bud. See docs/brand/identity.svg.

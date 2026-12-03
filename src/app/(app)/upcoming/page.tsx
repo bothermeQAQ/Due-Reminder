@@ -28,12 +28,11 @@ export default function UpcomingPage() {
     return groupByWeek(list, tz, now, termWeeks(term, tz)).map((g) => ({ ...g, collapsed: g.key === "nodate" }));
   }, [data, course, kind, tz, now, term]);
 
-  const count = groups.reduce((n, g) => n + (g.key === "nodate" ? 0 : g.items.length), 0);
   return (
     <div className="mx-auto max-w-[760px]">
       <PageTitle
         title="Upcoming"
-        sub={term ? `${term.name} · by academic week` : "By week — add your term in Settings to see academic weeks"}
+        sub={term?.name}
         actions={
           <>
             <Segmented
@@ -65,7 +64,6 @@ export default function UpcomingPage() {
       {data && (
         <>
           <TaskList now={now} groups={groups} showCourse={course === "all"} empty={<Empty>Nothing coming up{course !== "all" ? " for this course" : ""}.</Empty>} />
-          {count > 0 && <p className="mt-6 text-meta text-ink-3 tnum">{count} upcoming · overdue items are on Today</p>}
         </>
       )}
     </div>

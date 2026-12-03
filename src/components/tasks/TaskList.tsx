@@ -88,9 +88,9 @@ export function TaskList({
 
   const actions: RowActions = useMemo(
     () => ({
-      open: (t) => {
+      open: (t, focus) => {
         setFocusId(t.id);
-        inspector.open(t.id);
+        inspector.open(t.id, { focus });
       },
       toggle: (t) => setDone([t], !(t.status === "done")),
       remove: (t) => remove([t]),
@@ -234,7 +234,7 @@ export function TaskList({
     <div ref={listRef} className={className}>
       {groups.map((g) =>
         g.items.length === 0 && !g.emptyText ? null : (
-          <section key={g.key} aria-label={g.label} className="pt-6 first:pt-0">
+          <section key={g.key} aria-label={g.label} className="pt-3 first:pt-0">
             {!bare && (
               <button
                 type="button"
@@ -245,15 +245,15 @@ export function TaskList({
                 aria-expanded={!isCollapsed(g)}
               >
                 <SectionHeading
-                  className="pt-0"
-                  count={g.items.length}
+                  className="px-2 pt-0 pb-1"
+                  count={g.items.length || undefined}
                   tone={g.tone}
                   aside={g.aside}
                 >
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-baseline gap-1">
                     <ChevronRight
                       className={cn(
-                        "-ml-1 h-3.5 w-3.5 text-ink-3 transition-transform",
+                        "-ml-1 h-3.5 w-3.5 self-center text-ink-3 transition-transform",
                         !isCollapsed(g) && "rotate-90",
                       )}
                       aria-hidden
@@ -267,7 +267,7 @@ export function TaskList({
               </button>
             )}
             {!isCollapsed(g) && g.items.length === 0 && (
-              <p className="border-b border-line px-2 py-2.5 text-small text-ink-3">
+              <p className="px-2 py-2.5 text-small text-ink-3">
                 {g.emptyText}
               </p>
             )}
@@ -284,6 +284,7 @@ export function TaskList({
                     selected={sel.has(t.id)}
                     active={inspector.openId === t.id}
                     showCourse={showCourse}
+                    inOverdueGroup={g.key === "overdue"}
                     dateMode={g.dateMode ?? "day"}
                     onPointerSelect={onPointerSelect}
                   />

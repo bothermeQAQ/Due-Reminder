@@ -4,7 +4,7 @@ self.addEventListener("push", (event) => {
   try {
     data = Object.assign(data, event.data ? event.data.json() : {});
   } catch (_) {}
-  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, tag: data.tag, data: { url: data.url || "/notifications" }, icon: "/icon.svg", badge: "/icon.svg" }));
+  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, tag: data.tag, data: { url: data.url || "/notifications" }, icon: "/brand/due-reminder-192.png", badge: "/brand/badge.png" }));
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -13,6 +13,8 @@ Due Reminder brings academic deadlines into one list with the source evidence an
 | **Canvas** | Calendar Feed URL (recommended), `.ics` upload, REST API with token, or OAuth2 with a school developer key | Feed needs no approval; REST adds submission status, "until" dates, announcements and the syllabus. |
 | **Gradescope** | Saved course-page import, pasted table, Gradescope-linked Canvas assignments, submission-receipt emails | There is no official student API, so Due Reminder never asks for a Gradescope/SSO password. |
 | **Gmail** | OAuth 2.0, read-only `gmail.readonly`, server-side filtered search, incremental sync | `.eml` upload and pasted emails use the same parser. |
+| **Class announcements** | Ed Discussion and Piazza notification emails through Gmail, or paste one Ed, Piazza, Teams or other forum post with its posting date | Forum emails include student posts, so their items always go to Review. Review the quoted text and proposed change before updating a task. |
+| **Schedule spreadsheets** | Link a Google Sheet shared as "Anyone with the link" (or a public CSV/TSV link), upload CSV/TSV, or paste cells copied from Excel or Google Sheets | Linked sheets are re-checked like course websites: the first read goes to Review, later edits sync. Include Title and Due date headers, with optional Course and Time. Each task retains its source row. A numeric date like 2/3 follows the order the rest of its column shows. |
 | **Syllabus** | PDF (text layer + OCR for scans) or pasted text | Handles tables, "Week 5", "Finals week", "every Sunday", TBD, late deadlines. |
 | **Websites / GitHub** | Public URLs and repositories, re-synced for changes | SSRF-safe fetching. Tested on `dsc-courses/dsc190-tools-2026-fa`. |
 
@@ -34,7 +36,7 @@ npm run local          # http://localhost:3000  (later: `npm run local:start` to
 
 ## Quick start (local)
 
-Requirements: Node 20+, PostgreSQL 14+, optionally `tesseract` (OCR).
+Requirements: Node 22.19+ LTS or Node 24 LTS, PostgreSQL 14+, optionally `tesseract` (OCR).
 
 ```bash
 npm install
@@ -49,6 +51,13 @@ npm run local                   # build + start with the built-in scheduler → 
 Open http://localhost:3000. Click **Try the demo** for a private sandbox with fictional sample courses (no accounts needed), or create an account.
 
 Optional local email testing: run `npm run mail-sink`. Then set `SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_IGNORE_TLS=true SMTP_FROM="Due Reminder <noreply@localhost>"` in `.env`.
+
+## iPhone app
+
+`ios/` holds a native SwiftUI app that uses the same server and account: Today, Upcoming, Calendar, Tasks,
+Review, Sources, Notifications and Settings, with reminders scheduled on the phone so they arrive with the
+app closed. Open `ios/DueReminder.xcodeproj` in Xcode 26 and run it on a simulator while the web app runs on
+this Mac. See [ios/README.md](ios/README.md).
 
 ## Tests
 

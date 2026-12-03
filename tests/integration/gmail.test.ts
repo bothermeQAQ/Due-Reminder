@@ -23,7 +23,9 @@ let profileEmail = "student@ucsd.edu";
 const filler = (n: number) =>
   Buffer.from(`From: Course Staff <staff@ucsd.edu>\r\nTo: student@ucsd.edu\r\nSubject: DSC 190 announcement ${n}\r\nDate: Mon, 16 Nov 2026 10:00:00 -0800\r\nMessage-ID: <filler-${n}@ucsd.edu>\r\n\r\nWeekly notes ${n}. Nothing due.\r\n`).toString("base64url");
 const raw = (f: string) => readFileSync(`tests/fixtures/emails/${f}`).toString("base64url");
-const MESSAGES: Record<string, string> = { m1: raw("extension-with-quote.eml"), m2: raw("canvas-created.eml"), m3: raw("gradescope-receipt.eml") };
+const forumEmail = (from: string, id: string) =>
+  Buffer.from(`From: Ed Discussion <${from}>\r\nTo: student@ucsd.edu\r\nSubject: [DSC 190] Announcement: Assignment 08 extended\r\nDate: Mon, 23 Nov 2026 10:00:00 -0800\r\nMessage-ID: <${id}@edstem.org>\r\n\r\nAssignment 08 is extended to Monday, November 30 at 11:59 PM. Quiz 4 is cancelled.\r\n\r\nView post on Ed: https://edstem.org/us/courses/1/discussion/2\r\n`).toString("base64url");
+const MESSAGES: Record<string, string> = { m1: raw("extension-with-quote.eml"), m2: raw("canvas-created.eml"), m3: raw("gradescope-receipt.eml"), ed1: forumEmail("notification@us.edstem.org", "ed1") };
 
 beforeAll(async () => {
   ({ db, close } = await createTestDb());
@@ -71,6 +73,9 @@ describe("Gmail query building", () => {
   it("filters server-side by senders, courses, labels and time — never the whole mailbox", () => {
     const q = buildGmailQuery({ ...DEFAULT_GMAIL_FILTERS, courses: ["DSC 190"], labels: ["School"] }, 1764000000);
     expect(q).toContain("from:instructure.com");
+    // Class forums email their posts; those notifications are course mail too.
+    expect(q).toContain("from:edstem.org");
+    expect(q).toContain("from:piazza.com");
     expect(q).toContain('"DSC 190"');
     expect(q).toContain("DSC190");
     expect(q).toContain("label:School");
@@ -118,6 +123,22 @@ describe("Gmail sync (mock Google APIs)", () => {
     const r2 = await runSync(db, integId, userId, "manual");
     expect(r2.stats.messagesProcessed).toBe(0);
     expect(queries[1]).toMatch(/after:\d+/);
+  });
+
+  it("picks up an Ed Discussion email but never lets a forum post move a deadline without review", async () => {
+    await ingestCandidates(db, userId, [{ sourceType: "canvas_ics", externalId: "event-assignment-8", title: "Assignment 08", type: "assignment", course: { code: "DSC 190" }, dueAt: "2026-11-28T07:59:00Z", dateStatus: "confirmed", evidence: "feed", confidence: 0.97, evidenceAt: "2026-11-01T00:00:00Z", extractor: "structured" }]);
+    inbox = ["ed1"];
+    const r = await runSync(db, integId, userId, "manual");
+    expect(r.status).toBe("ok");
+    expect(r.stats.applied ?? 0).toBe(0);
+    const [a8] = await db.select().from(s.tasks).where(eq(s.tasks.userId, userId));
+    expect(a8.dueAt?.toISOString()).toBe("2026-11-28T07:59:00.000Z");
+    const items = await db.select().from(s.importItems).innerJoin(s.importBatches, eq(s.importItems.batchId, s.importBatches.id)).where(eq(s.importBatches.userId, userId));
+    const found = items.map((i) => i.import_items.candidate as { title: string; dueAt?: string | null; intent?: string; sourceLabel?: string; evidenceLocation?: { forum?: string } });
+    const a8Item = found.find((c) => c.title === "Assignment 08")!;
+    expect(a8Item).toMatchObject({ intent: "extension", evidenceLocation: { forum: "Ed Discussion" } });
+    expect(Date.parse(a8Item.dueAt!)).toBe(Date.parse("2026-12-01T07:59:00Z"));
+    expect(found.find((c) => c.title === "Assignment 08")?.sourceLabel).toMatch(/^Ed Discussion email: /);
   });
 
   it("flags revoked authorization (invalid_grant) as 'authorization_required'", async () => {

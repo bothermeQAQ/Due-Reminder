@@ -50,7 +50,7 @@ export default function NotificationsPage() {
     <div className="mx-auto max-w-[720px]">
       <PageTitle
         title="Notifications"
-        sub={channels ? `Also sent by ${channels}.` : "Only shown here — turn on email or push in Settings to be reminded when the app is closed."}
+        sub={channels ? `Also sent by ${channels}.` : "In-app only."}
         actions={
           !!data?.unread && (
             <Button size="sm" variant="ghost" onClick={() => read("all")}>
@@ -61,14 +61,14 @@ export default function NotificationsPage() {
       />
       {error && <p className="text-danger">{(error as Error).message}</p>}
       {!data && !error && <Skeleton rows={6} />}
-      {data && items.length === 0 && <Empty>No notifications yet. Reminders, deadline changes and sync problems will appear here.</Empty>}
+      {data && items.length === 0 && <Empty>No notifications yet.</Empty>}
       {items.length > 0 && (
         <ul className="border-t border-line">
           {items.map((n) => {
             const d = delivery(n);
             return (
-              <li key={n.id} className={cn("flex gap-3 border-b border-line py-3", !n.readAt && "bg-accent-soft/40")}>
-                <span aria-hidden className={cn("mt-2 h-1.5 w-1.5 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-accent")} />
+              <li key={n.id} className="flex gap-3 border-b border-line py-3">
+                <span aria-hidden className={cn("mt-[7px] h-2 w-2 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-exam")} />
                 <div className="min-w-0 flex-1">
                   <p className="text-meta text-ink-3">
                     <span className={cn("font-medium", n.kind === "overdue" || n.kind === "sync_error" ? "text-danger" : n.kind === "change" || n.kind === "conflict" ? "text-warn" : "text-ink-2")}>{KIND[n.kind] ?? n.kind}</span> · <span className="tnum" title={fmtDate(n.createdAt, tz)}>{relative(n.createdAt)}</span>

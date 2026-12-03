@@ -9,6 +9,7 @@ import { getTaskDetail, listTasks, taskPatchSchema, updateTask, deleteTask, reso
 import { importUpload, importText } from "../../src/server/services/uploads";
 import { createBatch, commitBatch, getBatch, updateItem, setAllDecisions, routeCandidates } from "../../src/server/services/imports";
 import { createDemoUser } from "../../src/server/services/demo";
+import { generateReminders } from "../../src/server/notifications/scheduler";
 import { getDashboard } from "../../src/server/services/dashboard";
 import { deleteAccount, exportData, signup, login } from "../../src/server/services/accounts";
 import { createTerm } from "../../src/server/services/settings";
@@ -43,6 +44,20 @@ describe("user data isolation", () => {
   });
 });
 
+it("places a cross-month exam on its start day and coursework on its due day", async () => {
+  const user = await createUser(db, "calendar-range@example.edu");
+  const startAt = "2026-12-30T18:00:00Z";
+  const dueAt = "2027-01-05T18:00:00Z";
+  await ingestCandidates(db, user.id, [
+    { ...cand("Final exam", dueAt), type: "final", startAt },
+    { ...cand("Project report", dueAt), startAt },
+  ]);
+  for (const [date, title] of [[startAt, "Final exam"], [dueAt, "Project report"]]) {
+    const rows = await listTasks(db, user.id, { status: "all", from: date, to: date });
+    expect(rows.map((row) => row.title)).toEqual([title]);
+  }
+});
+
 describe("accounts", () => {
   it("signs up with a hashed password, rejects wrong passwords and duplicate emails", async () => {
     const u = await signup(db, { email: "Carol@Example.edu", password: "correct-horse-battery" });
@@ -62,6 +77,42 @@ describe("accounts", () => {
 });
 
 describe("import review flow", () => {
+  it("reviews spreadsheet rows and a dated Piazza extension, then reminds once at the revised time", async () => {
+    const user = await createUser(db);
+    const sheet = { kind: "auto" as const, fileName: "course.csv", bytes: Buffer.from("Title,Due date,Time,Course\nHomework 4,2027-03-12,17:00,BIO 101") };
+    const file = await importUpload(db, user, sheet);
+    expect(await listTasks(db, user.id, {})).toHaveLength(0);
+    expect((await commitBatch(db, user.id, file.batchId)).stats?.created).toBe(1);
+    const replay = await importText(db, user, { kind: "spreadsheet", text: "Title\tDue date\tTime\tCourse\nHomework 4\t2027-03-12\t17:00\tBIO 101" });
+    expect((await getBatch(db, user.id, replay.batchId)).items?.[0].previewAction).toBe("duplicate");
+    const post = { kind: "class_post" as const, platform: "Piazza" as const, courseCode: "BIO 101", text: "Homework 4 is extended to tomorrow at 5 pm." };
+    await expect(importText(db, user, post)).rejects.toThrow(/day the announcement/);
+    const result = await importText(db, user, { ...post, referenceDate: "2027-03-14" });
+    const [old] = await listTasks(db, user.id, {});
+    expect(old.dueAt).toBe("2027-03-13T01:00:00.000Z");
+    const batch = await getBatch(db, user.id, result.batchId);
+    expect(Date.parse(batch.items![0].candidate.dueAt!)).toBe(Date.parse("2027-03-16T00:00:00Z"));
+    await commitBatch(db, user.id, result.batchId);
+    const all = await listTasks(db, user.id, {});
+    expect(all).toHaveLength(1);
+    expect(all[0].dueAt).toBe("2027-03-16T00:00:00.000Z");
+    const detail = await getTaskDetail(db, user.id, old.id);
+    expect(detail.sources.map(source => source.sourceLabel)).toEqual(expect.arrayContaining(["Piazza announcement", "Schedule: course.csv"]));
+    const clock = new Date("2027-03-15T23:59:00Z");
+    await generateReminders(db, clock);
+    await generateReminders(db, clock);
+    const alerts = await db.select().from(s.notifications).where(eq(s.notifications.userId, user.id));
+    expect(alerts.filter(alert => alert.kind === "reminder" && alert.taskId === old.id)).toHaveLength(1);
+  });
+  it("scopes cancellation to the named task in a mixed announcement", async () => {
+    const user = await createUser(db);
+    await ingestCandidates(db, user.id, [cand("Homework 2", "2027-04-09T00:00:00Z"), cand("Homework 3", "2027-04-10T00:00:00Z")]);
+    const post = await importText(db, user, { kind: "class_post", platform: "Microsoft Teams", courseCode: "DSC 190", referenceDate: "2027-04-06",
+      text: "Homework 2 is cancelled. Homework 3 is extended to April 12 at 5 PM." });
+    const batch = await getBatch(db, user.id, post.batchId);
+    expect(batch.items?.map(i => [i.candidate.title, i.previewAction])).toEqual(expect.arrayContaining([["Homework 2", "cancel"], ["Homework 3", "update"]]));
+  });
+
   it("refreshes a within-batch match after editing and commits separate identities", async () => {
     const user = await createUser(db, "review-match@example.edu");
     const first = cand("Homework 1", "2026-12-01T07:59:00Z");
@@ -187,7 +238,7 @@ describe("demo mode", () => {
     const tasks = await listTasks(db, demo.id, { status: "all" });
     expect(tasks.length).toBeGreaterThan(4);
     expect(tasks.every((t) => t.isDemo)).toBe(true);
-    expect(tasks.every((t) => !t.course || t.course.code.startsWith("DEMO"))).toBe(true);
+    expect(new Set(tasks.map((t) => t.course?.code))).toEqual(new Set(["DATA 101", "STAT 202"]));
     // Gradescope sample merged into the Canvas sample (one Homework 3, with late due date & extension history)
     const hw3 = tasks.filter((t) => t.title === "Homework 3");
     expect(hw3).toHaveLength(1);
@@ -197,5 +248,13 @@ describe("demo mode", () => {
     const dash = await getDashboard(db, demo);
     expect(dash.pendingReviewItems).toBeGreaterThan(0);
     expect(dash.recentChanges.length).toBeGreaterThan(0);
+    const nextDue = new Date(Date.now() + 4 * 86400000).toISOString();
+    await updateTask(db, demo.id, hw3[0].id, { dueAt: nextDue });
+    const refreshed = await getDashboard(db, demo);
+    const summary = refreshed.recentChanges.filter(c => c.taskId === hw3[0].id);
+    expect(summary.filter(c => c.field === "due_at").map(c => c.newValue)).toEqual([nextDue]);
+    expect(summary.filter(c => c.field === "late_due_at")).toHaveLength(1);
+    const history = await getTaskDetail(db, demo.id, hw3[0].id);
+    expect(history.changes.filter(c => c.field === "due_at").length).toBeGreaterThan(1);
   });
 });

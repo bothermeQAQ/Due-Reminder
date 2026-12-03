@@ -1,8 +1,9 @@
 /**
- * Public course websites and GitHub repositories.
+ * Public course websites, GitHub repositories and shared schedule sheets.
  * Only publicly reachable content is read, through the SSRF-safe fetcher. GitHub repositories are
  * crawled via the public REST API (tree listing) + raw.githubusercontent.com for Markdown files that
- * look like course material (README, syllabus, schedule, assignments…).
+ * look like course material (README, syllabus, schedule, assignments…). A Google Sheet shared as
+ * "Anyone with the link" (or published to the web) is read as CSV, like an uploaded schedule.
  */
 import { DateTime } from "luxon";
 import { createHash } from "node:crypto";
@@ -10,8 +11,9 @@ import { extractDeadlines, pruneRedundantSeries, type TextBlock } from "../core/
 import { normalizeCourseCode, findCourseCodes } from "../core/normalize";
 import { detectTermName } from "../core/terms";
 import type { AdapterResult, Candidate, TermInfo } from "../core/types";
-import { safeFetch } from "../security/safe-fetch";
+import { FetchError, safeFetch } from "../security/safe-fetch";
 import { htmlToBlocks, markdownToBlocks } from "./html";
+import { parseScheduleTable } from "./schedule-table";
 
 export interface WebDocument {
   url: string;
@@ -23,6 +25,60 @@ export interface WebDocument {
   contentHash: string;
   /** When the document was last modified (HTTP Last-Modified), if the server says. Never the fetch time. */
   lastModified: string | null;
+  /** CSV/TSV text when the source is a schedule sheet rather than a page. */
+  table?: string;
+}
+
+/** The source exists but Due Reminder may not read it (a sheet that isn't shared, for example). */
+export class SourceAccessError extends Error {}
+
+/**
+ * A Google Sheets link → the CSV of that tab. Handles edit/view links (with or without a tab id) and
+ * "Publish to web" links. Null for anything that isn't a Google Sheet.
+ */
+export function googleSheetCsvUrl(raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname !== "docs.google.com") return null;
+  const m = /^\/spreadsheets(?:\/u\/\d+)?\/d\/(e\/)?([\w-]{20,})(?:\/|$)/.exec(u.pathname);
+  if (!m) return null;
+  const gid = u.searchParams.get("gid") ?? /(?:^#|&)gid=(\d+)/.exec(u.hash)?.[1] ?? null;
+  const tab = gid && /^\d+$/.test(gid) ? gid : null;
+  if (m[1]) return `https://docs.google.com/spreadsheets/d/e/${m[2]}/pub?output=csv${tab ? `&gid=${tab}&single=true` : ""}`;
+  return `https://docs.google.com/spreadsheets/d/${m[2]}/export?format=csv${tab ? `&gid=${tab}` : ""}`;
+}
+
+export function isScheduleSheetUrl(raw: string): boolean {
+  if (googleSheetCsvUrl(raw)) return true;
+  try {
+    return /\.(csv|tsv)$/i.test(new URL(raw.trim()).pathname);
+  } catch {
+    return false;
+  }
+}
+
+const NOT_SHARED = "Due Reminder can’t open this sheet. In Google Sheets, choose Share → General access → “Anyone with the link” (Viewer), or File → Share → Publish to web, then try again.";
+
+async function fetchTable(link: string, opts: { allowPrivateForTests?: boolean } = {}): Promise<WebDocument> {
+  const google = googleSheetCsvUrl(link);
+  let res;
+  try {
+    res = await safeFetch(google ?? link, { maxBytes: 2 * 1024 * 1024, allowedContentTypes: /^text\/(csv|tab-separated-values|plain)$|^application\/(csv|octet-stream)$/, allowPrivateForTests: opts.allowPrivateForTests });
+  } catch (e) {
+    // An unshared sheet answers with a sign-in page (HTML) or 401/403/404, not the CSV.
+    if (e instanceof FetchError && (e.status === undefined ? /content type/i.test(e.message) : e.status >= 400 && e.status < 500)) {
+      throw new SourceAccessError(google ? NOT_SHARED : `This link didn’t return a CSV or TSV file (${e.message.replace(/\.$/, "")}).`);
+    }
+    throw e;
+  }
+  const body = res.text();
+  if (/^\s*</.test(body)) throw new SourceAccessError(google ? NOT_SHARED : "This link returned a web page, not a CSV or TSV file.");
+  const u = new URL(link);
+  return { url: res.url, viewUrl: link, title: google ? "Google Sheet" : `Schedule: ${u.host}${u.pathname}`.slice(0, 120), blocks: [], contentHash: sha(body), lastModified: lastModifiedOf(res.headers), table: body };
 }
 
 function lastModifiedOf(h: Record<string, string>): string | null {
@@ -154,8 +210,29 @@ export function extractFromDocuments(docs: WebDocument[], opts: WebExtractOption
   const courseCode = opts.course?.code ?? normalizeCourseCode(hint?.repoName?.replace(/[-_]/g, " ") ?? "") ?? findCourseCodes(allText)[0] ?? null;
   const termName = detectTermName(allText) ?? (hint?.repoName ? detectTermName(hint.repoName.replace(/-(\d{4})-(fa|wi|sp|su)$/i, " $2$1").replace(/(fa|wi|sp|su)(\d{4})/i, "$1 $2")) : null);
   const candidates: Candidate[] = [];
+  const rows: Candidate[] = [];
   const warnings: string[] = [];
   for (const doc of docs) {
+    if (doc.table !== undefined) {
+      const label = doc.title ?? "Shared schedule";
+      const t = parseScheduleTable(doc.table, { reference: now, timezone: opts.timezone, term: opts.term }, label, opts.course?.code ?? opts.course?.name);
+      for (const c of t.candidates) {
+        rows.push({
+          ...c,
+          // Scoped to this link, so an uploaded copy of the same sheet stays a separate source.
+          externalId: `${doc.viewUrl}#${c.externalId}`,
+          seriesKey: c.seriesKey ? `${doc.viewUrl}#${c.seriesKey}` : c.seriesKey,
+          url: doc.viewUrl,
+          sourceUrl: doc.viewUrl,
+          evidenceAt: doc.lastModified,
+          evidenceLocation: { ...(c.evidenceLocation ?? {}), url: doc.viewUrl },
+          // Clear rows sync like Canvas data; a row with an unclear date waits in Review.
+          extractor: c.warnings?.length ? "rules" : "structured",
+        });
+      }
+      warnings.push(...t.warnings);
+      continue;
+    }
     // A page whose main heading is an assignment ("# Assignment 06: …") lends its title to "Due:" lines.
     const h1 = doc.blocks.find((b) => b.kind === "heading" && (b.level ?? 9) <= 1)?.text ?? doc.title ?? null;
     const defaultTitle = h1 && ASSIGNMENT_TITLE.test(h1) ? h1.replace(/\s+/g, " ").trim() : null;
@@ -188,10 +265,12 @@ export function extractFromDocuments(docs: WebDocument[], opts: WebExtractOption
       other.dueAt && other.dueAt >= c.startAt! && other.dueAt <= c.endAt!);
     return exact.length !== 1;
   });
-  return { candidates: pruned, snapshotIds: pruned.map((c) => c.externalId), warnings, detected: { courseCode, termName } };
+  const all = [...pruned, ...rows];
+  return { candidates: all, snapshotIds: all.map((c) => c.externalId), warnings, detected: { courseCode, termName } };
 }
 
-export async function fetchSource(url: string, opts: { allowPrivateForTests?: boolean } = {}): Promise<{ docs: WebDocument[]; warnings: string[]; repoName?: string; kind: "github" | "web" }> {
+export async function fetchSource(url: string, opts: { allowPrivateForTests?: boolean; table?: boolean } = {}): Promise<{ docs: WebDocument[]; warnings: string[]; repoName?: string; kind: "github" | "web" | "sheet" }> {
+  if (opts.table || isScheduleSheetUrl(url)) return { docs: [await fetchTable(url, opts)], warnings: [], kind: "sheet" };
   const gh = parseGithubUrl(url);
   if (gh) {
     const r = await fetchGithub(gh);

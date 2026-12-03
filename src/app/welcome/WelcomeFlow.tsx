@@ -41,7 +41,7 @@ function Shell({ step, children, onSkipAll, onStep, busy }: { step: number; chil
 function StepTitle({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="font-serif text-[26px] font-semibold leading-tight text-ink">{title}</h1>
+      <h1 className="tracking-tight text-[30px] font-semibold leading-tight text-ink">{title}</h1>
       {sub && <p className="mt-2 max-w-xl text-body text-ink-2">{sub}</p>}
     </div>
   );
@@ -196,7 +196,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 1 && (
         <>
-          <StepTitle title="Does your school use Canvas?" sub="If it does, Canvas gives you a private calendar link with every assignment, quiz and exam, and Due Reminder checks it in the background — no password, no school approval. If not, skip this step." />
+          <StepTitle title="Does your school use Canvas?" sub="If it does, paste your private Calendar Feed link and Due Reminder checks it in the background, with no password or school approval. If not, skip this step and import a syllabus later." />
           {canvasConnected ? (
             <p className="text-body text-accent-text">Canvas is connected and the first sync is done.</p>
           ) : (

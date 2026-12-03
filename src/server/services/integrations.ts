@@ -28,7 +28,7 @@ import {
   type GmailTokens,
 } from "../adapters/gmail";
 import { extractFromEmail, parseRawEmail } from "../adapters/email";
-import { extractFromDocuments, fetchSource } from "../adapters/web";
+import { extractFromDocuments, fetchSource, isScheduleSheetUrl, googleSheetCsvUrl, SourceAccessError } from "../adapters/web";
 import { findMissing, markMissingAsRemoved } from "../engine/ingest";
 
 /**
@@ -220,18 +220,24 @@ export async function finishCanvasOAuth(db: DB, user: User, code: string, state:
   return row.id;
 }
 
-export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }): Promise<{ integration: IntegrationDTO; batchId: string | null }> {
+export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null }> {
   let u: URL;
   try {
     u = new URL(url.trim());
   } catch {
     throw new ApiError(400, "Enter a full URL starting with https://");
   }
+  const sheet = isScheduleSheetUrl(u.toString());
+  if (opts.sheet && !sheet) throw new ApiError(400, "Paste a Google Sheets link (Share → Copy link) or a link to a CSV or TSV file.");
   const count = (await db.select({ id: integrations.id }).from(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, "web")))).length;
-  if (count >= 20) throw new ApiError(400, "You can monitor up to 20 websites.");
+  if (count >= 20) throw new ApiError(400, "You can monitor up to 20 websites and sheets.");
+  const code = course?.code?.trim();
+  const label = googleSheetCsvUrl(u.toString())
+    ? `Google Sheet${code ? ` · ${code}` : ""}`
+    : u.host === "github.com" ? `GitHub: ${u.pathname.slice(1)}` : `${u.host}${u.pathname}`;
   const [row] = await db
     .insert(integrations)
-    .values({ userId: user.id, kind: "web", label: u.host === "github.com" ? `GitHub: ${u.pathname.slice(1)}` : `${u.host}${u.pathname}`.slice(0, 100), status: "connected", config: { url: u.toString(), course: course ?? null, reviewed: false }, autoSync: !user.isDemo, nextSyncAt: null })
+    .values({ userId: user.id, kind: "web", label: label.slice(0, 100), status: "connected", config: { url: u.toString(), course: course ?? null, reviewed: false, ...(sheet ? { sheet: true } : {}) }, autoSync: !user.isDemo, nextSyncAt: null })
     .returning();
   const r = await runSync(db, row.id, user.id, "connect");
   return { integration: (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!, batchId: r.batchId ?? null };
@@ -290,7 +296,7 @@ class ConfigError extends Error {}
 
 function classify(e: unknown): { status: string; message: string; auth: boolean } {
   if (e instanceof FeedAuthError || e instanceof CanvasAuthError || e instanceof GmailAuthError) return { status: "authorization_required", message: e.message, auth: true };
-  if (e instanceof UnsafeUrlError || e instanceof ConfigError) return { status: "configuration_required", message: e.message, auth: false };
+  if (e instanceof UnsafeUrlError || e instanceof ConfigError || e instanceof SourceAccessError) return { status: "configuration_required", message: e.message, auth: false };
   return { status: "error", message: (e as Error).message?.slice(0, 500) || "Sync failed", auth: false };
 }
 
@@ -487,7 +493,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
   if (integ.kind === "web") {
     const url = integ.config.url as string;
     const course = (integ.config.course as { code?: string; name?: string } | null) ?? null;
-    const src = await fetchSource(url);
+    const src = await fetchSource(url, { table: !!integ.config.sheet });
     const hashes = Object.fromEntries(src.docs.map((d) => [d.viewUrl, d.contentHash]));
     const prev = (integ.cursor.hashes as Record<string, string> | undefined) ?? {};
     const changedDocs = src.docs.filter((d) => prev[d.viewUrl] !== d.contentHash).length;

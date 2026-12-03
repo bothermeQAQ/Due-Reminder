@@ -17,6 +17,8 @@ export const SOURCE_AUTHORITY: Record<SourceType, number> = {
   email_file: 65,
   email_text: 60,
   gradescope_email: 60,
+  schedule_table: 55,
+  class_post: 60,
   syllabus_pdf: 50,
   syllabus_text: 50,
   demo: 50,
@@ -24,7 +26,7 @@ export const SOURCE_AUTHORITY: Record<SourceType, number> = {
 
 /** Sources that report the platform's current state (snapshots), not a one-off message. */
 export const STRUCTURED_SOURCES: SourceType[] = ["canvas_api", "canvas_ics", "gradescope_import"];
-export const MESSAGE_SOURCES: SourceType[] = ["gmail", "email_file", "email_text", "gradescope_email"];
+export const MESSAGE_SOURCES: SourceType[] = ["class_post", "gmail", "email_file", "email_text", "gradescope_email"];
 
 export interface MatchableTask {
   id: string;

@@ -10,7 +10,7 @@ import { TaskInspector } from "@/components/tasks/TaskInspector";
 
 interface InspectorApi {
   openId: string | null;
-  open: (id: string, opts?: { focus?: "date" | "title" }) => void;
+  open: (id: string, opts?: { focus?: "date" | "title" | "history" }) => void;
   close: () => void;
 }
 
@@ -20,7 +20,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
   const sp = useSearchParams();
   const pathname = usePathname();
   const openId = sp.get("task");
-  const [focus, setFocus] = useState<{ id: string; field: "date" | "title" } | null>(null);
+  const [focus, setFocus] = useState<{ id: string; field: "date" | "title" | "history" } | null>(null);
   const setParam = useCallback(
     (id: string | null) => {
       const p = new URLSearchParams(window.location.search);
@@ -32,7 +32,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
     [pathname],
   );
   const open = useCallback(
-    (id: string, opts?: { focus?: "date" | "title" }) => {
+    (id: string, opts?: { focus?: "date" | "title" | "history" }) => {
       setFocus(opts?.focus ? { id, field: opts.focus } : null);
       setParam(id);
     },
@@ -51,7 +51,7 @@ export function InspectorProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      {openId && <TaskInspector id={openId} onClose={close} focusField={focus?.id === openId ? focus.field : null} />}
+      {openId && <TaskInspector key={`${openId}:${focus?.field ?? "details"}`} id={openId} onClose={close} focusField={focus?.id === openId ? focus.field : null} />}
     </Ctx.Provider>
   );
 }

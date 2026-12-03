@@ -1,4 +1,4 @@
-# Design System (V2)
+# Due Reminder design system
 
 _The visual and interaction language of Due Reminder. Derived from [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md). Tokens live in `src/app/globals.css`; primitives live in `src/components/ui/`. If this document and the code disagree, the code is wrong._
 
@@ -18,90 +18,82 @@ Numbers appear only as inline counts next to the thing they count. There are no 
 
 ## 2. Brand
 
-- **Name and voice.** "Due Reminder". The voice is plain, specific and calm, like a careful TA: "Canvas synced 4 min ago", "Moved from Fri Dec 4", "Needs you to sign in again". No exclamation marks, no "Oops", no "AI-powered".
-- **Mark: the margin rule.** A page outline (ink) with a green vertical margin rule and one short ink stroke: a note written in the margin of a syllabus. It is drawn in SVG (`Logo` in `src/components/ui/Logo.tsx`, `src/app/icon.svg`), works at 16 px, and has no gradient.
-- **Wordmark.** "Due Reminder" set in Source Serif 4, 600, optical sizing on.
+- **Name and voice.** "Due Reminder". The voice is plain, specific and calm, like a classmate who keeps good notes: "Canvas synced 4 min ago", "Deadline moved Tue, Dec 1 → Wed, Dec 2", "Needs you to sign in again". No exclamation marks, no "Oops", no "AI-powered", no promises that nothing will ever be missed.
+- **Mark.** Three roots share a trunk and open into an aqua canopy with a pink bud. The landing diagram connects the roots to Canvas, GitHub and a syllabus scan. The favicon and install icons retain the tree silhouette. See the [size proof](brand/identity.svg) and [production assets](../public/brand).
+- **Wordmark.** Due Reminder in DM Sans 650 with −0.035em tracking. Light and dark SVG lockups include outlined lettering.
 
 ## 3. Colour
 
-One neutral ramp (warm "paper" greys), one accent, three status hues. Colour always means something.
+Pantone’s 2027 Aqua Splash inspired the aqua hues. The screen palette pairs these custom colors with blossom pink on white. Course colors appear as small dots and translucent event backgrounds. The four agenda destinations each have a custom glyph with a tinted selected state.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `canvas` (`--bg`) | `#FBFAF7` | `#161513` | Page background |
-| `sidebar` | `#F3F1EC` | `#1B1A17` | Sidebar, mobile tab bar |
-| `surface` | `#FFFFFF` | `#22211E` | Things that float: menus, palette, inspector, dialogs, inputs |
-| `subtle` | `#F4F2ED` | `#2A2925` | Hover, selected row, quiet fills |
-| `line` / `line-strong` | `#E6E2DA` / `#CFC9BE` | `#32302C` / `#4A4740` | Hairlines / control borders |
-| `ink` | `#1C1B19` | `#EDEAE4` | Primary text |
-| `ink-2` | `#514D47` | `#B9B3A9` | Secondary text |
-| `ink-3` | `#6B665F` | `#9A9489` | Tertiary text, metadata (still ≥ 4.8:1) |
-| `accent` | `#17654D` | `#5CC49C` | Primary button, focus ring, completion, brand rule |
-| `accent-text` / `accent-soft` | `#15604A` / `#E5F0EA` | `#6FCFA8` / `#1B3128` | Links, selected nav item |
-| `danger` (+soft) | `#B42318` | `#F2876F` | Overdue, destructive actions, errors |
-| `warn` (+soft) | `#A14A06` | `#F0A54A` | Due within 48 h, "needs attention" |
-| `exam` (+soft) | `#32519B` | `#98B2EC` | Exams and quizzes with a start time |
+| `bg` | `#FFFFFF` | `#191B22` | Canvas |
+| `bg-sidebar` | `#F4F9FA` | `#202731` | Navigation |
+| `ink` | `#282A38` | `#F0F1F7` | Primary text |
+| `brand-ink` | `#965D7F` | `#EFB8D4` | Hero highlight |
+| `accent` | `#386A78` | `#A5DDE0` | Active controls |
+| `accent-text` | `#356675` | `#A2D9DE` | Links and approaching deadlines |
+| `action-wash` | `#B2E4E5` | `#A5DDE0` | Primary button fill |
+| `exam` | `#6C5688` | `#D2BEE9` | Exams |
+| `danger` | `#943E58` | `#F5A9B8` | Overdue tasks and destructive actions |
+| `warn` | `#895274` | `#EDBAD7` | Changed dates and review |
+| `leaf` | `#3E6D6C` | `#ADDBD0` | Completion and sync |
 
-Rules:
+Mist blue, sea glass, blossom pink, wisteria, tea rose and aqua identify courses. Older palette values map to the corresponding hue on display. Custom course colors retain their saved values.
 
-- **No purple or indigo** anywhere in the chrome. No gradients. No coloured icon tiles.
-- **Contrast is checked, not eyeballed.** `npx tsx scripts/check-contrast.ts` verifies every text token on every surface in both themes (≥ 4.5:1). All 68 pairs pass.
-- **Course colours** (`src/lib/course-colors.ts`) are twelve muted mid-tones used *only* as a 8 px dot or a 3 px calendar edge, never as text or fills. Status hues are kept out of the course palette's lightness range so a course can never look "overdue".
-- Tailwind's default palette is disabled (`--color-*: initial`), so only these tokens exist as utilities.
+### Appearance
 
-### Dark mode
-
-Designed, not inverted (Apple HIG): the base is dimmer than floating surfaces, hues are lifted for contrast, shadows become a 1 px light edge plus a deep shadow. The default is **System**; Settings → Appearance and the palette offer Light / Dark / System, stored per device (`localStorage["dr-theme"]`). An inline script applies the choice before first paint, so there is no flash. Without JavaScript the system setting still applies (pure CSS media query).
+Light is the default. Settings and the command palette offer Light, Dark and Match system, stored per device under `localStorage["dr-theme"]`. An inline script applies the choice before first paint.
 
 ## 4. Typography
 
-| Style | Font | Size / line | Weight | Use |
-|---|---|---|---|---|
-| Display | Source Serif 4 | 40/46 (28/34 mobile) | 600 | Landing headline only |
-| Title | Source Serif 4 | 26/32 (24/30 mobile) | 600 | One per page ("Today", "DSC 190") |
-| Section | system UI | 13/18 | 600, `ink` | List group headings ("Tomorrow", "Week 10 · Dec 7 – 13") |
-| Body | system UI | 14/20 (15/22 mobile) | 400/500 | Rows, forms |
-| Small | system UI | 13/18 | 400 | Secondary lines |
-| Meta | system UI | 12/16 | 400–500 | Timestamps, counts |
+One family: **DM Sans** (variable, self-hosted from `@fontsource-variable/dm-sans` through `next/font/local`, no font CDN). No serif, no italics for display.
 
-- The serif carries the academic voice; it is used for page titles, the wordmark and empty-state sentences only.
-- UI text uses the platform font (SF Pro on Apple, Segoe UI on Windows) so it feels native and loads instantly.
-- All dates, times and counts use tabular figures (`.tnum`).
-- No uppercase tracking-wide labels; section headings are sentence case.
-- Source Serif 4 is self-hosted from the `@fontsource-variable/source-serif-4` package (no font CDN; CSP `font-src 'self'`).
+| Style | Size / weight | Use |
+|---|---|---|
+| Landing headline | 34–54 px, 650, -0.035em | Hero only |
+| Section headline | 26–40 px, 650, -0.03em | Landing sections |
+| Page title | 28 px (32 px desktop), 600, -0.03em | One per page |
+| Group heading | 13 px, 600 | "Overdue", "Wednesday · Dec 2" |
+| Task title | 15 px, 500 | Task rows |
+| Body / small / meta | 14 / 13 / 12 px | Text, secondary lines, metadata |
+
+All dates, times and counts use tabular figures.
 
 ## 5. Space, shape, elevation
 
-- 4 px grid. Page gutters 16 px (mobile), 32 px (desktop). Content column max 760 px for lists, 1120 px for the calendar.
-- Rows: 40 px desktop, 52 px mobile (≥ 44 px touch target, NN/g).
-- Radius: 6 px controls, 10 px floating panels, full circles only for check marks and dots.
-- **Elevation is reserved for floating layers.** Lists, sections and settings groups are separated by hairlines and whitespace, never by shadowed cards.
+- Full-bleed app: 228 px sidebar on `bg-sidebar`, the main column on white, and a 270 px context rail (exams, changes, sources) from 1200 px. Below that the rail flows under the agenda, so nothing in it is lost on phones.
+- Task rows have no cards around them: 10 px vertical padding (12 px on touch), a hairline between rows that starts after the check, and a rounded hover fill.
+- Radius: 10 px controls, 12 px panels, full circles for checks and dots.
+- Shadows only on floating layers (menus, palette, inspector, sheets) and on the landing preview.
+- Pending imports use a single action with the item count. Source conflicts retain their decision prompt.
 
 ## 6. Components (`src/components/ui`)
 
 | Component | Notes |
 |---|---|
-| `Button` | `primary` (accent fill), `secondary` (hairline border), `ghost`, `danger`; `sm` 28 px, `md` 32 px (40 px on touch). One primary per view. |
+| `Button` | `primary` (iris fill), `secondary` (neutral fill, no border), `ghost`, `quiet`, `danger`; `sm` 28 px, `md` 32 px (44 px on touch). One primary per view. |
 | `IconButton` | 28/32 px, always has `aria-label` and a tooltip title. |
 | `Input`, `Textarea`, `Select` | `surface` fill, `line-strong` border, accent focus ring; labels above, hints below. |
 | `Switch`, `Checkbox`, `Segmented` | Native inputs underneath for accessibility. |
-| `CheckCircle` | The task checkbox: hollow ring → filled accent with a check (you) or a ring with an inner tick and the word "Submitted" (platform). |
+| `CheckCircle` | The 20 px task check with a larger hit area: hollow ring → filled leaf green with a white check (you), or a green ring with an inner tick and the word "Submitted" (platform). |
 | `Dialog` | Modal with focus trap, `Esc` to close, focus restored to the opener. Used for destructive confirmations with explicit button text ("Keep my tasks" / "Delete 12 tasks"). |
 | `Sheet` | Right-side inspector on desktop, bottom sheet on mobile; same focus rules. |
 | `Menu` | Popover menu, arrow-key navigation. |
 | `Toast` | Bottom-centre, one line, optional **Undo** action (complete, delete, bulk actions). |
 | `Kbd` | Shortcut hints in menus and the palette. |
-| `Empty` | A single serif sentence and, if useful, one action. No illustrations. |
+| `Empty` | A single short sentence and, if useful, one action. No illustrations. |
 
 ## 7. Patterns
 
-- **Task row.** `[check] Title` + one quiet meta line (`● DSC 190 · Homework · Canvas`). Right column: the time (`11:59 PM`) or relative day. Exceptions add one word in colour in the meta line: `Overdue 2d`, `Moved from Fri Dec 4`, `Late until Sun`, `Conflict`, `Exam 7–9 PM`. Hover/focus reveals actions (edit date, open source, more).
+- **Task row.** The title, deadline and course form the default row. On narrow screens the title uses the full width. Exam labels, submission states and uncertain dates appear when relevant. A changed deadline opens its history and evidence. The landing preview uses the same row and completion control.
 - **Grouping.** Today: Overdue → Today → Next 7 days (by day) → Exams margin. Upcoming: by academic week ("Week 10 · Dec 7 – 13", "Finals week"). All tasks: by course, status or date.
 - **Inspector.** Selecting a task opens the inspector (desktop: right panel; mobile: full sheet). Everything editable inline: title, due, late deadline, course, type, reminders. Sources show the exact evidence text and where it came from.
 - **Quick add.** One line, natural language: `HW 5 dsc190 fri 11:59pm`. While typing, a line under the input shows what was understood (`Fri Nov 27, 11:59 PM · DSC 190 · Homework`). Enter saves.
 - **Command palette (⌘K / Ctrl K).** Search tasks and courses, go to any page, run actions (add task, sync now, switch theme). Every action shows its shortcut.
 - **Keyboard.** `j/k` or arrows move, `x` complete, `Enter` open, `e` edit date, `⌫` delete (with undo), `n` new task, `/` search, `g t / g u / g c` go to Today / Upcoming / Calendar, `?` shortcut list. Selection: `Shift`-click or `Shift`+arrows; bulk bar appears.
-- **Calendar.** Month (desktop: grid with up to 3 items per day + "+2"; exams in exam blue, overdue in red; today has an accent number; mobile: compact grid with ≤ 3 dots per day and the selected day's agenda below, no horizontal scrolling), Week (7 columns of due items, not an hour grid; exams with time ranges), Agenda (list by day).
+- **Calendar.** Month (desktop: grid with up to 3 items per day + "+2"; violet exams and rose overdue text; today has a filled date marker; mobile: compact grid with ≤ 3 dots per day and the selected day's agenda below, no horizontal scrolling), Week (7 columns of due items, not an hour grid; exams with time ranges), Agenda (list by day).
 - **Integration states**, always in words: `Working · synced 4 min ago`, `Couldn't sync · last worked 2 days ago`, `Needs you to sign in again`, `Needs school approval`, `Import only`, `Not available for students`.
 - **Destructive actions** are never `confirm()`. They name what will happen and default to the safe option.
 
@@ -117,7 +109,3 @@ Short and functional: 140–200 ms fades and 4–16 px slides for popovers and s
 - Lists are real lists; the task check is a `button` with `aria-pressed` and a label ("Mark Homework 5 done").
 - Touch targets ≥ 44 px on mobile; no hover-only actions on touch devices (actions move into the row's menu and the inspector).
 - No information by colour alone: overdue / exam / moved always also has a word.
-
-## 10. What we deliberately don't do
-
-KPI tiles, charts, streaks, greetings, gradients, glass, coloured icon squares, badges on every row, uppercase section labels with icons, three-column feature grids, stock illustrations, fake testimonials or logos, and a single purple accent.

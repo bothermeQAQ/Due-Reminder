@@ -48,7 +48,7 @@ Verification levels: **Implemented**, **Unit Tested**, **Integration Tested**, *
 | Scope | `https://www.googleapis.com/auth/gmail.readonly` only |
 | Search | Server-side `q` built from the user's filters: senders (default: instructure.com, gradescope.com, gradescopemail.com, campuswire.com), course codes, labels, `.edu` + deadline keywords, look-back days. Excludes spam/trash/chats |
 | Incremental sync | `after:<last sync − 1h>` plus a processed-message table (no re-processing); oldest first so later announcements win; ≤ 100 messages per sync |
-| Parsing | `format=raw` → MIME parse → quoted replies and signatures removed → forwarded messages unwrapped (their own `Date` becomes the reference) → Canvas templates (*Assignment Due Date Changed*, *Assignment Created*), Gradescope receipts, generic instructor/Campuswire announcements, `.ics` attachments |
+| Parsing | `format=raw` → MIME parse → quoted replies and signatures removed → forwarded messages unwrapped (their own `Date` becomes the reference) → Canvas templates (*Assignment Due Date Changed*, *Assignment Created*), Gradescope receipts, generic instructor announcements, Ed Discussion / Piazza / Campuswire notification emails (always routed to Review, because forums also email student posts), `.ics` attachments |
 | Stored | Message id, thread id, RFC Message-ID, subject, sender, date, classification, item count; short evidence snippets on tasks. **No message bodies** |
 | Evidence link | `https://mail.google.com/mail/u/0/#search/rfc822msgid:<id>` |
 | Token handling | Encrypted at rest; refreshed on expiry or 401; `invalid_grant` → *Authorization required* + notification |

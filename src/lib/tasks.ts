@@ -45,7 +45,7 @@ export function tone(t: TaskDTO, now: number): Tone {
 
 export const TONE_TEXT: Record<Tone, string> = {
   overdue: "text-danger",
-  soon: "text-warn",
+  soon: "text-accent-text",
   exam: "text-exam",
   normal: "text-ink-2",
   done: "text-ink-3",
@@ -60,13 +60,6 @@ function dayName(d: DateTime, today: DateTime): string {
   if (days === -1) return "Yesterday";
   if (days > 1 && days < 7) return d.toFormat("cccc");
   return d.toFormat(d.year === today.year ? "ccc LLL d" : "LLL d, yyyy");
-}
-
-export function relDuration(ms: number): string {
-  const abs = Math.abs(ms);
-  if (abs < H) return `${Math.max(1, Math.round(abs / 60000))} min`;
-  if (abs < 36 * H) return `${Math.round(abs / H)} h`;
-  return `${Math.round(abs / (24 * H))}d`;
 }
 
 /**
@@ -97,7 +90,7 @@ export function dueParts(t: TaskDTO, tz: string, now: number): { day: string; ti
   return { day, time: d.toFormat("h:mm a"), noTime: false };
 }
 
-/** A one-line exception note, or null: "Overdue 2d", "Late until Sun 11:59 PM", "Moved from Fri Dec 4". */
+/** A one-line exception note, or null: "Overdue", "Late until Sun 11:59 PM", "Moved from Fri Dec 4". */
 export function exceptionNote(t: TaskDTO, tz: string, now: number): { text: string; tone: "danger" | "warn" | "exam" | "accent" | "plain" } | null {
   if (t.lifecycle === "cancelled") return { text: "Cancelled", tone: "plain" };
   if (t.lifecycle === "removed_at_source") return { text: "Removed at the source", tone: "plain" };
@@ -105,7 +98,7 @@ export function exceptionNote(t: TaskDTO, tz: string, now: number): { text: stri
   const at = eventTime(t);
   if (!isComplete(t) && isOverdue(t, now) && at !== null) {
     if (t.lateDueAt && Date.parse(t.lateDueAt) > now) return { text: `Late until ${DateTime.fromISO(t.lateDueAt, { zone: tz }).toFormat("ccc h:mm a")}`, tone: "danger" };
-    return { text: `Overdue ${relDuration(now - at)}`, tone: "danger" };
+    return { text: "Overdue", tone: "danger" };
   }
   if (t.recentChange && t.recentChange.field === "due_at" && t.recentChange.from) {
     const from = DateTime.fromISO(t.recentChange.from, { zone: tz });

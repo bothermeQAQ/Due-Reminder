@@ -1,10 +1,12 @@
+import { POST_PLATFORMS, TEXT_KINDS } from "@/lib/import-kinds";
 import { z } from "zod";
 import { authed, readJson } from "@/server/http";
 import { importText } from "@/server/services/uploads";
 import { rateLimit } from "@/server/security/rate-limit";
 
 const schema = z.object({
-  kind: z.enum(["email", "syllabus", "gradescope"]),
+  kind: z.enum(TEXT_KINDS),
+  platform: z.enum(POST_PLATFORMS).optional(),
   text: z.string().max(300_000),
   courseCode: z.string().max(40).nullish(),
   courseName: z.string().max(200).nullish(),

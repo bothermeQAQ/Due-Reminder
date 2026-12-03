@@ -9,7 +9,8 @@ import { Button, Dialog, ErrorText, Field, Input, Menu, StatusLine, Switch, Text
 export function connectionState(c: IntegrationDTO): { tone: "ok" | "warn" | "error" | "off" | "info"; text: string } {
   if (c.status === "syncing") return { tone: "info", text: "Syncing now…" };
   if (c.status === "authorization_required") return { tone: "error", text: "Needs you to sign in again" };
-  if (c.status === "configuration_required") return { tone: "off", text: "Needs setup on the server" };
+  // For a link, "setup" is on the student's side: the page or sheet isn't public, or the address is blocked.
+  if (c.status === "configuration_required") return c.kind === "web" ? { tone: "warn", text: "Can’t open this link" } : { tone: "off", text: "Needs setup on the server" };
   if (c.status === "error") return { tone: "error", text: c.lastSyncedAt ? `Couldn’t sync · last worked ${relative(c.lastSyncedAt)}` : "Couldn’t sync yet" };
   if (c.kind === "web" && !c.config.reviewed) return { tone: "info", text: "Waiting for your first review" };
   if (c.lastSyncStatus === "ok" && c.lastSyncedAt) return { tone: "ok", text: `Working · synced ${relative(c.lastSyncedAt)}` };

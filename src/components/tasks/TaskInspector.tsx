@@ -4,6 +4,7 @@ import { ExternalLink, MoreHorizontal, X } from "lucide-react";
 import { DateTime } from "luxon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
+import { SourceIcon } from "@/components/ui/SourceIcon";
 import { fmtChangeValue, fmtDate, relative, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
 import { isComplete, isExamLike, isSubmitted } from "@/lib/tasks";
 import type { SourceDTO, TaskDetailDTO, TaskType } from "@/lib/types";
@@ -109,17 +110,32 @@ function DateTimeEdit({
   );
 }
 
+/** When the source itself said it, as opposed to when Due Reminder last read it. */
+const STATED_AT: Record<string, { label: string; allDay?: boolean }> = {
+  web: { label: "Page edited" },
+  github: { label: "File edited" },
+  schedule_table: { label: "Sheet edited" },
+  class_post: { label: "Posted", allDay: true },
+  gmail: { label: "Sent" },
+  email_file: { label: "Sent" },
+  email_text: { label: "Sent" },
+};
+
 function SourceItem({ s, tz }: { s: SourceDTO; tz: string }) {
   const page = typeof s.evidenceLocation?.page === "number" ? (s.evidenceLocation.page as number) : null;
   const subject = typeof s.evidenceLocation?.subject === "string" ? (s.evidenceLocation.subject as string) : null;
   const href = safeHref(s.sourceUrl);
+  const stated = STATED_AT[s.sourceType];
+  // Pages and linked sheets are re-read on a schedule; an uploaded sheet has no link.
+  const fetched = s.sourceType === "web" || s.sourceType === "github" || (s.sourceType === "schedule_table" && !!s.sourceUrl);
   return (
     <li className={cn("border-b border-line py-3 last:border-0", s.removedAt && "opacity-70")}>
-      <div className="flex items-baseline gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <SourceIcon source={s.sourceType} small />
         <span className="text-small font-medium text-ink">{SOURCE_NAMES[s.sourceType] ?? s.sourceType}</span>
         {s.ownsDueDate && <span className="text-meta text-accent-text">sets the deadline</span>}
         {s.removedAt && <span className="text-meta text-danger">removed {fmtDate(s.removedAt, tz, { allDay: true })}</span>}
-        <span className="ml-auto text-meta text-ink-3 tnum">seen {relative(s.lastSeenAt)}</span>
+        <span className="ml-auto text-meta text-ink-3 tnum">{fetched ? "checked" : "seen"} {relative(s.lastSeenAt)}</span>
       </div>
       {s.sourceLabel && <p className="truncate text-meta text-ink-3">{s.sourceLabel}</p>}
       {s.observedDueAt && (
@@ -132,6 +148,8 @@ function SourceItem({ s, tz }: { s: SourceDTO; tz: string }) {
       <p className="mt-1 text-meta text-ink-3">
         {page !== null && `Page ${page} · `}
         {subject && `Email “${subject}” · `}
+        {stated && s.evidenceAt && `${stated.label} ${fmtDate(s.evidenceAt, tz, { allDay: stated.allDay })} · `}
+        {fetched && !s.evidenceAt && "Edit date not published · "}
         {Math.round(s.confidence * 100)}% sure
         {href && (
           <>
@@ -146,12 +164,12 @@ function SourceItem({ s, tz }: { s: SourceDTO; tz: string }) {
   );
 }
 
-export function TaskInspector({ id, onClose, focusField }: { id: string; onClose: () => void; focusField: "date" | "title" | null }) {
+export function TaskInspector({ id, onClose, focusField }: { id: string; onClose: () => void; focusField: "date" | "title" | "history" | null }) {
   const { tz, activeCourses, settings } = useAppData();
   const { data: t, error, mutate } = useApi<TaskDetailDTO>(`/api/tasks/${id}`);
   const { setDone, remove, update } = useTaskActions();
   const toast = useToast();
-  const [tab, setTab] = useState<"details" | "sources" | "history">("details");
+  const [tab, setTab] = useState<"details" | "sources" | "history">(focusField === "history" ? "history" : "details");
   const [title, setTitle] = useState<string | null>(null);
   const [titleFor, setTitleFor] = useState(id);
   if (titleFor !== id) {
@@ -283,7 +301,6 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
             </div>
             <p className="ml-8 mt-1 text-small text-ink-3">
               {t.status === "done" ? `Done by you${t.completedAt ? ` · ${fmtDate(t.completedAt, tz)}` : ""}` : isSubmitted(t) ? "Submitted, according to the course platform" : t.lifecycle === "cancelled" ? "Cancelled" : t.lifecycle === "removed_at_source" ? "Removed at the source — kept here in case that was a mistake" : "Open"}
-              {t.isDemo && " · sample data"}
             </p>
 
             {pending.map((c) => (
@@ -403,10 +420,12 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                 </Row>
                 {t.course && (
                   <Row label="Course">
-                    <Link href={`/courses/${t.course.id}`} className="inline-flex h-8 items-center gap-1.5 text-body text-ink hover:underline">
-                      <CourseDot color={t.course.color} />
-                      {t.course.code}
-                      {t.course.name && <span className="text-ink-3">· {t.course.name}</span>}
+                    <Link href={`/courses/${t.course.id}`} className="group block py-1.5 text-body text-ink">
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium group-hover:underline">
+                        <CourseDot color={t.course.color} />
+                        {t.course.code}
+                      </span>
+                      {t.course.name && <span className="block text-small text-ink-3">{t.course.name}</span>}
                     </Link>
                   </Row>
                 )}
@@ -415,9 +434,6 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     <p className="whitespace-pre-line pt-1.5 text-small leading-relaxed text-ink-2">{t.description}</p>
                   </Row>
                 )}
-                <p className="mt-4 text-meta text-ink-3">
-                  From {t.sourceTypes.map((s) => SOURCE_NAMES[s] ?? s).join(", ") || "you"} · updated {relative(t.updatedAt)}
-                </p>
               </div>
             )}
 

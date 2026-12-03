@@ -20,7 +20,8 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
   const all = await listIntegrations(db, user.id);
   const canvas = all.filter((i) => i.kind === "canvas_ics" || i.kind === "canvas_api");
   const gmail = all.filter((i) => i.kind === "gmail");
-  const web = all.filter((i) => i.kind === "web");
+  const web = all.filter((i) => i.kind === "web" && !i.config.sheet);
+  const sheets = all.filter((i) => i.kind === "web" && !!i.config.sheet);
   const counts = await db
     .select({ t: taskSources.sourceType, n: sql<number>`count(distinct ${taskSources.taskId})::int` })
     .from(taskSources)
@@ -96,7 +97,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
       ],
       connections: gmail,
       // Audit B3: Gmail sync never calls an AI provider, so no AI switch is offered for it.
-      notes: ["Email content is parsed on this server with deterministic rules. It is never sent to an AI service."],
+      notes: ["Automatic Gmail sync parses messages locally. Manually uploaded or pasted emails may use AI when both extraction and email AI are enabled."],
     },
     {
       kind: "syllabus",
@@ -110,6 +111,24 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
       ],
       connections: [],
       notes: ["Relative dates use the reference date you choose; “Week 5” uses your term calendar; unknown dates stay “TBD” instead of being guessed."],
+    },
+    {
+      kind: "class_post", name: "Class announcements", summary: "Paste a course announcement with its posting date.",
+      status: "not_connected", statusDetail: `${imp("class_post")} announcement imports`,
+      methods: [
+        { id: "class_post_paste", name: "Paste a post", description: "Ed Discussion, Piazza, Teams and other class forums.", verification: "Paste import", available: true },
+        { id: "class_post_gmail", name: "Through Gmail", description: "Ed Discussion and Piazza notification emails are read with your other course mail. Found items always go to Review.", verification: "Rules unit tested · not yet checked against a real mailbox", available: true },
+      ],
+      connections: [], notes: [],
+    },
+    {
+      kind: "spreadsheet", name: "Schedule spreadsheets", summary: "Link a shared Google Sheet, import a CSV or TSV schedule, or paste copied cells.",
+      status: sheets.length ? worst(sheets) : "not_connected", statusDetail: `${imp("schedule_table")} schedule imports${sheets.length ? ` · ${sheets.length} linked sheet${sheets.length > 1 ? "s" : ""}` : ""}`,
+      methods: [
+        { id: "table_import", name: "Import a schedule", description: "Read title, due date, time and course columns.", verification: "CSV and pasted cells", available: true },
+        { id: "sheet_link", name: "Link a sheet", description: "A Google Sheet shared as “Anyone with the link”, or a public CSV link, checked for edits like a course website.", verification: "Integration tested with a local CSV server · not yet checked against a live Google Sheet", available: true },
+      ],
+      connections: sheets, notes: [],
     },
     {
       kind: "web",

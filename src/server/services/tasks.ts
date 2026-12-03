@@ -8,7 +8,7 @@ import { extractNumber, normalizeCourseCode, normalizeTitle } from "../core/norm
 import { pickCourseColor } from "@/lib/course-colors";
 import { DATE_STATUSES, SUBMISSION_STATUSES, TASK_TYPES } from "../core/types";
 import type { ChangeDTO, ConflictDTO, CourseRef, SourceDTO, TaskDTO, TaskDetailDTO } from "@/lib/types";
-import { isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
+import { eventTime, isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -109,8 +109,14 @@ export async function listTasks(db: DB, userId: string, f: z.infer<typeof taskFi
   else if (status === "overdue") list = list.filter((t) => overdueRule(t, now));
   else if (status === "needs_date") list = list.filter((t) => !t.dueAt && isOpen(t));
   else if (status === "cancelled") list = list.filter((t) => t.lifecycle !== "active");
-  if (f.from) list = list.filter((t) => (t.dueAt ?? t.startAt ?? "") >= f.from!);
-  if (f.to) list = list.filter((t) => (t.dueAt ?? t.startAt ?? "9999") <= f.to!);
+  if (f.from || f.to) {
+    const from = f.from ? Date.parse(f.from) : -Infinity;
+    const to = f.to ? Date.parse(f.to) : Infinity;
+    list = list.filter((task) => {
+      const time = eventTime(task);
+      return time !== null && time >= from && time <= to;
+    });
+  }
   const key = (t: TaskDTO) => t.dueAt ?? t.startAt ?? t.endAt ?? "9999";
   if (f.sort === "due_desc") list.sort((a, b) => key(b).localeCompare(key(a)));
   else if (f.sort === "updated") list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

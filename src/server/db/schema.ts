@@ -221,7 +221,7 @@ export const taskSources = pgTable(
     integrationId: uuid("integration_id"),
     importBatchId: uuid("import_batch_id"),
     /** canvas_ics | canvas_api | gradescope_import | gradescope_email | gmail | email_file | email_text |
-     *  syllabus_pdf | syllabus_text | web | github | manual | demo */
+     *  syllabus_pdf | syllabus_text | schedule_table | class_post | web | github | manual | demo */
     sourceType: text("source_type").notNull(),
     /** Stable id within the source (ICS UID, Canvas id, Gmail message id + index, URL#key…). */
     externalId: text("external_id").notNull(),

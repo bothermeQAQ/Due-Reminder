@@ -110,7 +110,6 @@ function TasksInner() {
       {error && <p className="text-danger">{(error as Error).message}</p>}
       {!data && !error && <Skeleton rows={8} />}
       {data && <TaskList now={now} groups={groups} showCourse={group !== "course"} empty={<Empty>{q || course !== "all" || type !== "all" ? "No tasks match these filters." : status === "done" ? "Nothing completed yet." : "No tasks here."}</Empty>} />}
-      {data && data.length > 0 && <p className="mt-8 text-meta text-ink-3">Tip: ⌘/Ctrl-click or Shift-click to select several, then X to complete or ⌫ to delete. Everything can be undone.</p>}
     </div>
   );
 }

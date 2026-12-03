@@ -7,8 +7,10 @@ import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import type { User } from "../db/schema";
 import { ApiError } from "../errors";
-import { blocksFromPlainText, documentHash, type TextBlock } from "../core/extract";
-import { normalizeTitle } from "../core/normalize";
+import { blocksFromPlainText, documentHash, extractDeadlines, type TextBlock } from "../core/extract";
+import { POST_PLATFORMS, type FileKind, type TextKind, type PostPlatform } from "@/lib/import-kinds";
+import { parseScheduleTable } from "../adapters/schedule-table";
+import { findCourseCodes, normalizeTitle } from "../core/normalize";
 import type { Candidate, SourceType } from "../core/types";
 import { parseIcs } from "../adapters/canvas-ics";
 import { extractFromEmail, parsePastedEmail, parseRawEmail } from "../adapters/email";
@@ -20,9 +22,9 @@ import { createBatch, findPreviousImport } from "./imports";
 import { userContext } from "./context";
 
 export const UPLOAD_LIMITS = { pdf: 15 * 1024 * 1024, other: 5 * 1024 * 1024 };
-const ALLOWED_EXT = /\.(pdf|ics|ical|eml|txt|md|markdown|html?|mhtml)$/i;
+const ALLOWED_EXT = /\.(pdf|ics|ical|eml|txt|md|markdown|html?|mhtml|csv|tsv)$/i;
 
-export type UploadKind = "auto" | "syllabus" | "ics" | "email" | "gradescope";
+export type UploadKind = FileKind;
 
 export interface UploadInput {
   kind: UploadKind;
@@ -36,6 +38,7 @@ export interface UploadInput {
 }
 
 function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
+  if (/\.(csv|tsv)$/i.test(name)) return "spreadsheet";
   const head = bytes.subarray(0, 4096).toString("utf8");
   if (head.startsWith("%PDF") || /\.pdf$/i.test(name)) return "syllabus";
   if (/BEGIN:VCALENDAR/i.test(head) || /\.(ics|ical)$/i.test(name)) return "ics";
@@ -44,9 +47,10 @@ function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
   return "syllabus";
 }
 
-async function maybeAi(user: User, ctx: Awaited<ReturnType<typeof userContext>>, text: string, rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isGmail?: boolean }, warnings: string[]) {
+async function maybeAi(user: User, ctx: Awaited<ReturnType<typeof userContext>>, text: string, rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
   const ai = aiProviderStatus();
-  if (!ai.enabled || !ctx.settings.allowAiProcessing || (args.isGmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
+  // Email text (imported, pasted or from Gmail) needs its own consent on top of the general AI opt-in.
+  if (!ai.enabled || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
   try {
     const r = await extractWithAi({ text, reference: DateTime.now().setZone(ctx.tz), timezone: ctx.tz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label });
     warnings.push(...r.warnings);
@@ -59,7 +63,7 @@ async function maybeAi(user: User, ctx: Awaited<ReturnType<typeof userContext>>,
 }
 
 export async function importUpload(db: DB, user: User, input: UploadInput): Promise<{ batchId: string; warnings: string[]; duplicateOf: string | null }> {
-  if (!ALLOWED_EXT.test(input.fileName)) throw new ApiError(415, "Unsupported file type. Upload a PDF, .ics, .eml, .txt/.md or a saved .html page.");
+  if (!ALLOWED_EXT.test(input.fileName)) throw new ApiError(415, "Unsupported file type. Choose a PDF, calendar, email, text, saved HTML, CSV or TSV file.");
   const isPdf = /\.pdf$/i.test(input.fileName) || input.bytes.subarray(0, 4).toString() === "%PDF";
   if (input.bytes.length > (isPdf ? UPLOAD_LIMITS.pdf : UPLOAD_LIMITS.other)) throw new ApiError(413, `File too large (max ${isPdf ? 15 : 5} MB).`);
   if (input.bytes.length === 0) throw new ApiError(400, "The file is empty.");
@@ -76,7 +80,14 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
   let label = input.fileName;
   const meta: Record<string, unknown> = { kind, size: input.bytes.length };
 
-  if (kind === "syllabus") {
+  if (kind === "spreadsheet") {
+    sourceType = "schedule_table";
+    label = `Schedule: ${input.fileName}`;
+    if (!reference.isValid) throw new ApiError(400, "Choose a valid reference date.");
+    const table = parseScheduleTable(input.bytes.toString("utf8"), { reference, timezone: ctx.tz, term: ctx.term }, label, input.courseCode ?? input.courseName);
+    candidates = table.candidates;
+    warnings.push(...table.warnings);
+  } else if (kind === "syllabus") {
     let blocks: TextBlock[];
     if (isPdf) {
       const pdf = await readPdf(new Uint8Array(input.bytes));
@@ -107,7 +118,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     const key = `eml:${e.messageId ?? hash.slice(0, 16)}`;
     const r = extractFromEmail(e, { sourceType: "email_file", messageKey: key, timezone: ctx.tz, term: ctx.term });
     warnings.push(...r.warnings);
-    candidates = await maybeAi(user, ctx, `${e.subject}\n${e.text}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}` }, warnings);
+    candidates = await maybeAi(user, ctx, `${e.subject}\n${e.text}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}`, isEmail: true }, warnings);
     sourceType = "email_file";
     label = `Email: ${e.subject || input.fileName}`;
     Object.assign(meta, { classification: r.classification, intent: r.intent, emailDate: e.date?.toISOString(), quotedRemoved: r.quotedRemoved, from: e.from.address });
@@ -125,7 +136,8 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
 }
 
 export interface TextImportInput {
-  kind: "email" | "syllabus" | "gradescope";
+  kind: TextKind;
+  platform?: PostPlatform;
   text: string;
   courseCode?: string | null;
   courseName?: string | null;
@@ -144,11 +156,39 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
   let sourceType: SourceType;
   let label: string;
   const meta: Record<string, unknown> = { kind: input.kind };
-  if (input.kind === "email") {
+  let batchReference = new Date();
+  if (input.kind === "class_post") {
+    const reference = DateTime.fromISO(input.referenceDate ?? "", { zone: ctx.tz });
+    if (!reference.isValid) throw new ApiError(400, "Choose the day the announcement was posted.");
+    const platform = input.platform ?? "Other class forum";
+    if (!POST_PLATFORMS.includes(platform)) throw new ApiError(400, "Choose a class forum.");
+    sourceType = "class_post";
+    label = platform === "Other class forum" ? "Class announcement" : `${platform} announcement`;
+    const code = input.courseCode?.trim() || findCourseCodes(input.text)[0];
+    const scope = documentHash(JSON.stringify([platform, code, input.courseName, reference.toISODate(), hash]));
+    const result = extractDeadlines(blocksFromPlainText(input.text, undefined, { mergeWrapped: true }), {
+      reference, timezone: ctx.tz, term: ctx.term, sourceType, mode: "message",
+      course: { code, name: input.courseName }, externalIdPrefix: `post:${scope}`, sourceLabel: label,
+      evidenceAt: reference.toUTC().toISO(), evidenceLocationBase: { platform, postedOn: reference.toISODate() },
+    });
+    batchReference = reference.toJSDate();
+    candidates = result.candidates;
+    warnings.push(...result.warnings);
+    meta.platform = platform;
+  } else if (input.kind === "spreadsheet") {
+    sourceType = "schedule_table";
+    label = "Pasted schedule";
+    const reference = DateTime.fromISO(input.referenceDate || ctx.term?.startDate || DateTime.now().setZone(ctx.tz).toISODate()!, { zone: ctx.tz });
+    if (!reference.isValid) throw new ApiError(400, "Choose a valid reference date.");
+    const table = parseScheduleTable(input.text, { reference, timezone: ctx.tz, term: ctx.term }, label, input.courseCode ?? input.courseName);
+    candidates = table.candidates;
+    warnings.push(...table.warnings);
+    batchReference = reference.toJSDate();
+  } else if (input.kind === "email") {
     const e = parsePastedEmail(input.text, input.referenceDate ? new Date(input.referenceDate) : new Date());
     const r = extractFromEmail(e, { sourceType: "email_text", messageKey: `text:${hash.slice(0, 16)}`, timezone: ctx.tz, term: ctx.term });
     warnings.push(...r.warnings);
-    candidates = await maybeAi(user, ctx, input.text, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email" }, warnings);
+    candidates = await maybeAi(user, ctx, input.text, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email", isEmail: true }, warnings);
     if (override) candidates = candidates.map((c) => ({ ...c, course: { ...c.course, ...override } }));
     sourceType = "email_text";
     label = `Pasted email${e.subject ? `: ${e.subject}` : ""}`;
@@ -171,6 +211,6 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     meta.detected = r.meta;
   }
   if (candidates.length === 0) warnings.push("No deadlines were found in this text.");
-  const batchId = await createBatch(db, user.id, { sourceType, label, contentHash: hash, referenceDate: new Date(), termId: ctx.termId, meta: { ...meta, warnings }, candidates });
+  const batchId = await createBatch(db, user.id, { sourceType, label, contentHash: hash, referenceDate: batchReference, termId: ctx.termId, meta: { ...meta, warnings }, candidates });
   return { batchId, warnings };
 }

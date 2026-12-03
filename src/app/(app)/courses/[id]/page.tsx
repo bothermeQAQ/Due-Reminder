@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
-import { COURSE_COLORS } from "@/lib/course-colors";
+import { COURSE_COLORS, COURSE_COLOR_NAMES, coursePigment } from "@/lib/course-colors";
 import { eventIso, groupByWeek, isComplete, isOverdue, isStalePast, termWeeks } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO } from "@/lib/types";
@@ -65,7 +65,7 @@ export default function CoursePage() {
       <PageTitle
         title={
           <span className="inline-flex items-center gap-3">
-            <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: course?.color }} />
+            <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: coursePigment(course?.color) }} />
             {course?.code ?? "…"}
           </span>
         }
@@ -114,15 +114,15 @@ export default function CoursePage() {
             <div>
               <p className="mb-1.5 text-small font-medium text-ink-2">Colour</p>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Course colour">
-                {COURSE_COLORS.map((c) => (
+                {COURSE_COLORS.map((c, i) => (
                   <button
                     key={c}
                     type="button"
                     role="radio"
-                    aria-checked={course.color.toLowerCase() === c.toLowerCase()}
-                    aria-label={c}
+                    aria-checked={coursePigment(course.color).toLowerCase() === c.toLowerCase()}
+                    aria-label={COURSE_COLOR_NAMES[i]} title={COURSE_COLOR_NAMES[i]}
                     onClick={() => patch({ color: c })}
-                    className={cn("h-7 w-7 rounded-full ring-offset-2 ring-offset-surface pointer-coarse:h-9 pointer-coarse:w-9", course.color.toLowerCase() === c.toLowerCase() && "ring-2 ring-ink")}
+                    className={cn("h-7 w-7 rounded-full ring-offset-2 ring-offset-surface pointer-coarse:h-9 pointer-coarse:w-9", coursePigment(course.color).toLowerCase() === c.toLowerCase() && "ring-2 ring-ink")}
                     style={{ background: c }}
                   />
                 ))}

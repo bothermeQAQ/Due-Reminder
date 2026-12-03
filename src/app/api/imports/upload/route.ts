@@ -1,3 +1,4 @@
+import { FILE_KINDS } from "@/lib/import-kinds";
 import { authed, ApiError } from "@/server/http";
 import { importUpload, UPLOAD_LIMITS, type UploadKind } from "@/server/services/uploads";
 import { rateLimit } from "@/server/security/rate-limit";
@@ -11,7 +12,7 @@ export const POST = authed(async ({ db, user, req }) => {
   if (files.length === 0) throw new ApiError(400, "Choose at least one file.");
   if (files.length > 5) throw new ApiError(400, "Upload up to 5 files at a time.");
   const kind = (String(form.get("kind") ?? "auto") as UploadKind) || "auto";
-  if (!["auto", "syllabus", "ics", "email", "gradescope"].includes(kind)) throw new ApiError(400, "Unknown import type.");
+  if (!FILE_KINDS.includes(kind)) throw new ApiError(400, "Unknown import type.");
   const results = [];
   for (const f of files) {
     if (f.size > UPLOAD_LIMITS.pdf) throw new ApiError(413, `${f.name} is too large (max 15 MB).`);

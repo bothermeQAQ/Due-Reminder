@@ -459,12 +459,22 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
     <Group id="privacy" title="Privacy and data" description="Your data stays in this Due Reminder’s database. Integration secrets are encrypted.">
       <div className="space-y-5">
         {s.capabilities.aiConfigured ? (
-          <Switch
-            checked={s.allowAiProcessing}
-            onChange={(v) => save({ allowAiProcessing: v })}
-            label="Let AI help read syllabi and course pages"
-            description={`Only text you import as a syllabus or a course website is sent to ${s.capabilities.aiModel ?? "the configured AI provider"}, and its suggestions are marked “suggested by AI” for your review. Email content is never sent.`}
-          />
+          <>
+            <Switch
+              checked={s.allowAiProcessing}
+              onChange={(v) => save(v ? { allowAiProcessing: true } : { allowAiProcessing: false, allowAiForGmail: false })}
+              label="Let AI help read syllabi"
+              description={`Send imported syllabus text to ${s.capabilities.aiModel ?? "the configured AI provider"} to find dates. Suggestions appear in Review.`}
+            />
+            {s.allowAiProcessing && (
+              <Switch
+                checked={s.allowAiForGmail}
+                onChange={(v) => save({ allowAiForGmail: v })}
+                label="Allow AI for email I paste or upload"
+                description={`Send manually imported email text to ${s.capabilities.aiModel ?? "the configured AI provider"} to find deadlines. Automatic Gmail sync always uses built-in rules.`}
+              />
+            )}
+          </>
         ) : (
           <p className="text-small text-ink-3">No AI provider is configured on this server: syllabi, emails and pages are read with deterministic rules only.</p>
         )}

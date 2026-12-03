@@ -1,7 +1,7 @@
 /**
  * Clearly-labelled sample files for Demo Mode and tests. Dates are generated relative to a
  * "demo term" around the given date so the demo always shows upcoming, due-today and overdue items.
- * All courses are fictional ("DEMO 101", "DEMO 202") and every file says SAMPLE.
+ * All courses are fictional ("DATA 101", "STAT 202") and every file says SAMPLE.
  */
 import { DateTime } from "luxon";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -13,7 +13,7 @@ export function demoTerm(now: Date = new Date()): TermInfo {
   const n = DateTime.fromJSDate(now, { zone: DEMO_TZ });
   const week1 = n.startOf("week").minus({ weeks: 6 }); // Monday, 6 weeks ago → "now" is in week 7
   return {
-    name: "Demo Term (sample)",
+    name: `Term of ${week1.toFormat("LLLL yyyy")}`,
     startDate: week1.minus({ days: 3 }).toISODate()!,
     endDate: week1.plus({ weeks: 11 }).minus({ days: 1 }).toISODate()!,
     week1Start: week1.toISODate()!,
@@ -36,7 +36,7 @@ export interface SyllabusContent {
 
 export function sampleSyllabus(term: TermInfo): SyllabusContent {
   return {
-    title: `DEMO 101: Introduction to Data Tools - ${term.name}`,
+    title: `DATA 101: Introduction to Data Tools - ${term.name}`,
     paragraphs: [
       "SAMPLE SYLLABUS - generated for Due Reminder demo mode. Not a real course.",
       "Instructor: Dr. Sample Person (sample@example.edu). Lectures Tue/Thu 5:00-6:20 PM.",
@@ -64,7 +64,7 @@ export function sampleSyllabus(term: TermInfo): SyllabusContent {
 
 export async function renderSyllabusPdf(content: SyllabusContent): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle("SAMPLE syllabus - DEMO 101");
+  pdf.setTitle("SAMPLE syllabus - DATA 101");
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   let page = pdf.addPage([612, 792]);
@@ -144,7 +144,7 @@ export async function renderScannedSyllabusPdf(content: SyllabusContent): Promis
   }
   const png = await canvas.encode("png");
   const pdf = await PDFDocument.create();
-  pdf.setTitle("SAMPLE scanned syllabus - DEMO 101");
+  pdf.setTitle("SAMPLE scanned syllabus - DATA 101");
   const img = await pdf.embedPng(png);
   const page = pdf.addPage([612, 792]);
   page.drawImage(img, { x: 0, y: 0, width: 612, height: 792 });
@@ -174,12 +174,12 @@ export function sampleCanvasIcs(term: TermInfo, now: Date = new Date()): string 
     "PRODID:-//Due Reminder//SAMPLE Canvas feed//EN",
     "METHOD:PUBLISH",
     "X-WR-CALNAME:SAMPLE Student Calendar (Canvas)",
-    ev("event-assignment-90001", "Homework 3 [DEMO101_SAMPLE]", at(7, 1, 23, 59), "9101", "assignment_90001"),
-    ev("event-assignment-90002", "Homework 4 [DEMO101_SAMPLE]", at(8, 1, 23, 59), "9101", "assignment_90002"),
-    ev("event-assignment-90003", "Lab 2: Pipelines [DEMO202_SAMPLE]", today.set({ hour: 23, minute: 59 }), "9202", "assignment_90003"),
-    ev("event-assignment-90004", "Problem Set 5 [DEMO202_SAMPLE]", today.plus({ days: 2 }).set({ hour: 17, minute: 0 }), "9202", "assignment_90004"),
-    ev("event-calendar-event-91001", "Midterm Exam [DEMO202_SAMPLE]", today.plus({ days: 9 }).set({ hour: 10, minute: 0 }), "9202", "calendar_event_91001", today.plus({ days: 9 }).set({ hour: 11, minute: 20 })),
-    ev("event-calendar-event-91002", "Lecture 14: Review [DEMO202_SAMPLE]", today.plus({ days: 1 }).set({ hour: 10, minute: 0 }), "9202", "calendar_event_91002"),
+    ev("event-assignment-90001", "Homework 3 [DATA101_SAMPLE]", at(7, 1, 23, 59), "9101", "assignment_90001"),
+    ev("event-assignment-90002", "Homework 4 [DATA101_SAMPLE]", at(8, 1, 23, 59), "9101", "assignment_90002"),
+    ev("event-assignment-90003", "Lab 2: Pipelines [STAT202_SAMPLE]", today.set({ hour: 23, minute: 59 }), "9202", "assignment_90003"),
+    ev("event-assignment-90004", "Problem Set 5 [STAT202_SAMPLE]", today.plus({ days: 2 }).set({ hour: 17, minute: 0 }), "9202", "assignment_90004"),
+    ev("event-calendar-event-91001", "Midterm Exam [STAT202_SAMPLE]", today.plus({ days: 9 }).set({ hour: 10, minute: 0 }), "9202", "calendar_event_91001", today.plus({ days: 9 }).set({ hour: 11, minute: 20 })),
+    ev("event-calendar-event-91002", "Lecture 14: Review [STAT202_SAMPLE]", today.plus({ days: 1 }).set({ hour: 10, minute: 0 }), "9202", "calendar_event_91002"),
     "END:VCALENDAR",
     "",
   ].join("\r\n");
@@ -190,7 +190,7 @@ export function sampleExtensionEml(term: TermInfo, now: Date = new Date()): stri
   return [
     "From: Dr. Sample Person <sample@example.edu>",
     "To: demo-students@example.edu",
-    "Subject: [DEMO 101] SAMPLE: Homework 3 deadline extended",
+    "Subject: [DATA 101] SAMPLE: Homework 3 deadline extended",
     `Date: ${sent.toRFC2822()}`,
     "Message-ID: <sample-extension@example.edu>",
     "Content-Type: text/plain; charset=utf-8",
@@ -214,8 +214,8 @@ export function sampleGradescopeHtml(term: TermInfo): string {
     <tr role="row"><th scope="row"><a href="/courses/555000/assignments/${id}/submissions/1">${name}</a></th>
     <td class="submissionStatus">${status}</td>
     <td><time class="submissionTimeChart--releaseDate" datetime="${dt(rel)}"></time><time class="submissionTimeChart--dueDate" datetime="${dt(due)}"></time>${late ? `<time class="submissionTimeChart--dueDate" datetime="${dt(late)}"></time>` : ""}</td></tr>`;
-  return `<!DOCTYPE html><html><head><title>DEMO 101 | Gradescope (SAMPLE)</title></head><body>
-  <h1 class="courseHeader--title">DEMO 101</h1><div class="courseHeader--term">${term.name}</div>
+  return `<!DOCTYPE html><html><head><title>DATA 101 | Gradescope (SAMPLE)</title></head><body>
+  <h1 class="courseHeader--title">DATA 101</h1><div class="courseHeader--term">${term.name}</div>
   <p>SAMPLE saved Gradescope page for the Due Reminder demo.</p>
   <table><thead><tr role="row"><th>Name</th><th>Status</th><th>Released / Due</th></tr></thead><tbody>
   ${row("70003", "Homework 3", "Submitted", w(term, 6, 1), w(term, 7, 1).set({ hour: 23, minute: 59 }), w(term, 7, 3).set({ hour: 23, minute: 59 }))}
@@ -224,6 +224,7 @@ export function sampleGradescopeHtml(term: TermInfo): string {
 }
 
 export const SAMPLE_FILES = [
+  { id: "schedule.csv", label: "Sample course spreadsheet", contentType: "text/csv" },
   { id: "syllabus.pdf", label: "Sample syllabus (text PDF)", contentType: "application/pdf" },
   { id: "syllabus-scanned.pdf", label: "Sample syllabus (scanned PDF, needs OCR)", contentType: "application/pdf" },
   { id: "canvas-feed.ics", label: "Sample Canvas calendar feed (.ics)", contentType: "text/calendar" },
@@ -234,6 +235,10 @@ export const SAMPLE_FILES = [
 export async function buildSampleFile(id: string, now: Date = new Date()): Promise<{ body: Uint8Array | string; contentType: string; filename: string } | null> {
   const term = demoTerm(now);
   switch (id) {
+    case "schedule.csv": {
+      const day = DateTime.fromJSDate(now, { zone: DEMO_TZ }).plus({ days: 5 }).toISODate();
+      return { body: `Title,Due date,Time,Course\nProject proposal,${day},17:00,DEMO 101\nLab portfolio,TBD,,DEMO 101\n`, contentType: "text/csv", filename: "SAMPLE-course-schedule.csv" };
+    }
     case "syllabus.pdf":
       return { body: await renderSyllabusPdf(sampleSyllabus(term)), contentType: "application/pdf", filename: "SAMPLE-demo101-syllabus.pdf" };
     case "syllabus-scanned.pdf":
