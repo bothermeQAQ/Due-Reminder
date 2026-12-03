@@ -17,8 +17,22 @@ export function resetAvailable(): boolean {
   return emailConfigured();
 }
 
+/** Who people write to for help (the support and privacy contact), if the server names one. */
+export function supportContact(): string | undefined {
+  return process.env.PRIVACY_CONTACT?.trim() || undefined;
+}
+
 export async function requestPasswordReset(db: DB, email: string, now = new Date()): Promise<{ token?: string }> {
-  if (!emailConfigured()) throw new ApiError(503, "Password reset by email isn't set up on this server. Ask the person who runs it to configure SMTP.", "email_not_configured");
+  if (!emailConfigured()) {
+    const contact = supportContact();
+    throw new ApiError(
+      503,
+      contact
+        ? `Password reset by email isn't available yet. Email ${contact} from the address you signed up with, and we'll help you back in.`
+        : "Password reset by email isn't set up on this server. Ask the person who runs it to configure SMTP.",
+      "email_not_configured",
+    );
+  }
   const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`);
   if (!u || u.isDemo) return {};
   // One live link at a time.

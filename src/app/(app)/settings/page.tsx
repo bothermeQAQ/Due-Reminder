@@ -275,7 +275,7 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
               disabled={!s.capabilities.emailConfigured || s.user.isDemo}
               onChange={(v) => save({ channels: { ...s.channels, email: v } }, v ? "Email reminders on" : "Email reminders off")}
               label="Email"
-              description={!s.capabilities.emailConfigured ? "This server has no email (SMTP) set up, so email can’t be sent." : s.user.isDemo ? "Not available in the demo." : `Sent to ${s.notificationEmail || s.user.email}.`}
+              description={!s.capabilities.emailConfigured ? "Email reminders aren’t available on this server yet." : s.user.isDemo ? "Not available in the demo." : `Sent to ${s.notificationEmail || s.user.email}.`}
             />
             {s.channels.email && (
               <div className="mt-2 flex flex-wrap items-center gap-2">

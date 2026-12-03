@@ -174,7 +174,7 @@ export function SignUpForm() {
   );
 }
 
-export function ForgotForm({ available }: { available: boolean }) {
+export function ForgotForm({ available, contact }: { available: boolean; contact?: string }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -190,7 +190,15 @@ export function ForgotForm({ available }: { available: boolean }) {
       }
     >
       {!available ? (
-        <p className="text-body text-ink-2">This Due Reminder server can’t send email yet, so passwords can’t be reset by email. Ask the person who runs it to set up SMTP (see docs/SETUP.md).</p>
+        contact ? (
+          <p className="text-body text-ink-2">
+            Password reset by email isn’t available yet. Email{" "}
+            <a className="font-medium text-accent-text underline" href={`mailto:${contact}?subject=${encodeURIComponent("Due Reminder password reset")}`}>{contact}</a>{" "}
+            from the address you signed up with, and we’ll help you back in.
+          </p>
+        ) : (
+          <p className="text-body text-ink-2">This Due Reminder server can’t send email yet, so passwords can’t be reset by email. Ask the person who runs it to set up SMTP (see docs/SETUP.md).</p>
+        )
       ) : sent ? (
         <p className="text-body text-ink-2">If an account exists for {email}, a reset link is on its way. Check your inbox (and spam folder).</p>
       ) : (
