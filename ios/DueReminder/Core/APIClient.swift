@@ -71,7 +71,8 @@ final class APIClient: @unchecked Sendable {
         // Cookies are handled by hand so the session token only lives in the Keychain.
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
-        config.timeoutIntervalForRequest = 30
+        // The hosted preview can take about a minute to wake on the first request.
+        config.timeoutIntervalForRequest = 90
         config.waitsForConnectivity = false
         session = URLSession(configuration: config)
         let account = Self.cookieName + "@" + _baseURL.absoluteString
