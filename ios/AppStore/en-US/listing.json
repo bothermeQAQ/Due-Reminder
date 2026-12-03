@@ -1,0 +1,17 @@
+{
+  "name": "Due Reminder",
+  "subtitle": "Coursework in one calendar",
+  "primaryCategory": "Education",
+  "primaryLanguage": "English (U.S.)",
+  "version": "1.0",
+  "sku": "duereminder-ios-1",
+  "bundleId": "app.duereminder.ios",
+  "supportURL": "https://due-reminder.onrender.com/support",
+  "privacyPolicyURL": "https://due-reminder.onrender.com/privacy",
+  "marketingURL": "https://due-reminder.onrender.com",
+  "keywords": "homework,assignment,deadline,planner,syllabus,exam,college,university,course,study",
+  "description": "See which assignments are due today and which exams are coming up. Due Reminder brings coursework from different sources into one list and calendar on iPhone, iPad and the web.\n\nConnect a Canvas calendar feed, import a syllabus or spreadsheet, or paste a class announcement. Review the dates Due Reminder finds before adding imported items. Open a task to see its sources and changes, including when two sources disagree.\n\nAdd your own deadlines, mark work done and choose when your device should remind you. Your account keeps your coursework in sync across devices.\n\nChoose Try the demo on the sign-in screen to explore a workspace with fictional courses.",
+  "promotionalText": "Keep track of assignments, exams and changed deadlines across your classes. See where each date came from.",
+  "reviewNotes": "On the sign-in screen, tap Try the demo to open a fresh workspace with fictional course data. No school credentials are needed. Open Today and tap a task title to inspect its sources, or open Calendar to browse deadlines. For a new personal account, use Create an account. Account deletion is under More > Settings > Delete account.",
+  "supportEmail": "bothermeqaq@gmail.com"
+}

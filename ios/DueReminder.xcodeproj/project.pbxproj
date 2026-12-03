@@ -237,7 +237,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = F2FBJ9ZH8B;
 				CURRENT_PROJECT_VERSION = 1;
-				DR_SERVER_URL = "";
+				DR_SERVER_URL = "https://due-reminder.onrender.com";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
