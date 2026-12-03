@@ -6,7 +6,6 @@ services:
     plan: free
     region: oregon
     healthCheckPath: /api/health
-    dockerCommand: /bin/sh -c 'export APP_URL="${APP_URL:-$RENDER_EXTERNAL_URL}"; npm run db:migrate && exec npm start'
     envVars:
       - key: PRIVACY_CONTACT
         value: bothermeqaq@gmail.com
