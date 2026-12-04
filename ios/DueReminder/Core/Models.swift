@@ -253,19 +253,6 @@ struct School: Decodable, Hashable, Identifiable {
     let level: Int
 
     var place: String { "\(city), \(state)" }
-    /// "Quarters", "Semesters"… as the school reports it.
-    var calendarLabel: String? {
-        switch calendar {
-        case "semester": "Semesters"
-        case "quarter": "Quarters"
-        case "trimester": "Trimesters"
-        case "4-1-4": "4-1-4 (semesters and a January term)"
-        case "other": "Its own calendar"
-        case "varies": "Calendars vary by program"
-        case "continuous": "Continuous enrollment"
-        default: nil
-        }
-    }
 }
 
 struct SchoolList: Decodable { let schools: [School] }

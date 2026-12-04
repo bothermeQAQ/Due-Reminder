@@ -36,11 +36,7 @@ struct SignInView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 14)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(creating ? "Create your account" : "Sign in").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink)
-                    Text(creating ? "Keep every class deadline in one place, on iPhone and iPad." : "See what’s due across all your classes.")
-                        .font(.drBody).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true)
-                }
+                Text(creating ? "Create your account" : "Sign in").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink)
 
                 VStack(spacing: 12) {
                     if creating {
@@ -53,7 +49,7 @@ struct SignInView: View {
                         }
                     }
                     field("Email") {
-                        TextField("Email", text: $email, prompt: Text(verbatim: "name@school.edu").foregroundStyle(DR.ink3))
+                        TextField("Email", text: $email, prompt: Text(""))
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
@@ -111,8 +107,6 @@ struct SignInView: View {
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        Text("Enter the web address of your Due Reminder server.")
-                            .font(.drMeta).foregroundStyle(DR.ink3).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.top, 8)
                 } label: {
@@ -154,13 +148,13 @@ struct SignInView: View {
     private func forgot() async {
         let address = email.trimmingCharacters(in: .whitespaces)
         guard address.contains("@") else {
-            error = "Enter your email above, then tap Forgot password."
+            error = "Enter your email first."
             focus = .email
             return
         }
         await run("forgot") {
             let _: OK = try await model.api.post("/api/auth/forgot", ["email": address])
-            notice = "If there’s an account for \(address), a link to reset the password is on its way. Check your inbox."
+            notice = "If an account exists for \(address), a reset link is on its way."
         }
     }
 

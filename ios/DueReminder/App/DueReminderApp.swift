@@ -82,34 +82,36 @@ struct MainTabs: View {
 
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $tab) {
-            TodayView()
-                .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
-                .tabItem { Label("Today", systemImage: "sun.horizon") }
-                .tag("today")
-            UpcomingView()
-                .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
-                .tabItem { Label("Upcoming", systemImage: "tray.full") }
-                .tag("upcoming")
-            CalendarScreen()
-                .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
-                .tabItem { Label("Calendar", systemImage: "calendar") }
-                .tag("calendar")
-            TasksView(searching: $searching)
-                .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
-                .tabItem { Label("Tasks", systemImage: "checklist") }
-                .tag("tasks")
-            MoreView()
-                .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
-                .tabItem { Label("More", systemImage: "line.3.horizontal") }
-                .badge(moreBadge)
-                .tag("more")
-        }
-        .environment(\.searchWorkspace, {
-            tab = "tasks"
-            searching = true
-        })
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // The phone's own tab bar sits below the pages rather than over them: a safe-area inset on
+        // the TabView doesn't reach the lists inside it, so their last rows ended up behind the bar.
+        VStack(spacing: 0) {
+            TabView(selection: $tab) {
+                TodayView()
+                    .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
+                    .tabItem { Label("Today", systemImage: "sun.horizon") }
+                    .tag("today")
+                UpcomingView()
+                    .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
+                    .tabItem { Label("Upcoming", systemImage: "tray.full") }
+                    .tag("upcoming")
+                CalendarScreen()
+                    .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
+                    .tabItem { Label("Calendar", systemImage: "calendar") }
+                    .tag("calendar")
+                TasksView(searching: $searching)
+                    .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
+                    .tabItem { Label("Tasks", systemImage: "checklist") }
+                    .tag("tasks")
+                MoreView()
+                    .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
+                    .tabItem { Label("More", systemImage: "line.3.horizontal") }
+                    .badge(moreBadge)
+                    .tag("more")
+            }
+            .environment(\.searchWorkspace, {
+                tab = "tasks"
+                searching = true
+            })
             if phoneBar {
                 if typeSize.isAccessibilitySize {
                     Menu {
@@ -160,7 +162,7 @@ struct OfflineRow: View {
         if model.offline {
             HStack(spacing: 8) {
                 Image(systemName: "wifi.slash").foregroundStyle(DR.warn)
-                Text("Offline · showing what was last loaded").foregroundStyle(DR.ink)
+                Text("Offline").foregroundStyle(DR.ink)
                 Spacer(minLength: 4)
                 Button("Retry") { Task { await model.changed() } }
                     .buttonStyle(.borderless)

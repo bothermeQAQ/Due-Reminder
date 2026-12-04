@@ -60,7 +60,7 @@ export function SchoolPresets({ presets, onAdded }: { presets: TermPresetDTO[]; 
   if (!presets.length) return null;
   return (
     <div>
-      <p className="mb-2 text-small text-ink-2">{presets[0].school} publishes its term dates. Add one with a click:</p>
+      <p className="mb-2 text-small text-ink-2">School calendar</p>
       <div className="flex flex-wrap gap-2">
         {presets.map((p) => (
           <Button
@@ -129,14 +129,13 @@ export function TermForm({ timezone, onAdded, onCancel, initial }: { timezone: s
       }}
     >
       <Field label="Term name" className="sm:col-span-2">
-        {(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="What your school calls it" />}
+        {(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
       </Field>
       {FIELDS.map(([k, l, required]) => (
         <Field key={k} label={l} hint={required ? undefined : "Optional"}>
           {(id) => <Input id={id} type="date" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />}
         </Field>
       ))}
-      <p className="text-meta text-ink-3 sm:col-span-2">“Week 1 begins” lets a syllabus’s “Week 5” become dates; leave it empty if your syllabi use real dates. The finals window is only for “during finals week”.</p>
       <ErrorText error={err} className="sm:col-span-2" />
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" variant="primary" loading={busy} disabled={!form.name.trim() || !form.startDate || !form.endDate}>

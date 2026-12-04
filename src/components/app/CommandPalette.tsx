@@ -147,7 +147,7 @@ export function CommandPalette({ open, onClose, onQuickAdd, onShortcuts }: { ope
                 run(items[sel]);
               }
             }}
-            placeholder="Search tasks, courses, pages and actions"
+            placeholder="Search"
             aria-label="Search"
             aria-controls="palette-list"
             aria-activedescendant={items[sel] ? `cmd-${items[sel].id}` : undefined}

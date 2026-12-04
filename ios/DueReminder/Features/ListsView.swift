@@ -35,7 +35,7 @@ struct UpcomingView: View {
                 if let tasks = loader.tasks {
                     let groups = groups(tasks)
                     if groups.isEmpty {
-                        Text("Nothing coming up.").font(.drBody).foregroundStyle(DR.ink2).padding(.vertical, 24).listRowSeparator(.hidden)
+                        Text("Nothing coming up").font(.drBody).foregroundStyle(DR.ink2).padding(.vertical, 24).listRowSeparator(.hidden)
                     } else {
                         TaskSections(groups: groups, mode: .day)
                     }
@@ -141,7 +141,7 @@ struct TasksView: View {
                 if let tasks = loader.tasks {
                     let groups = groups(filtered(tasks))
                     if groups.allSatisfy({ $0.items.isEmpty }) {
-                        Text(query.isEmpty ? "No tasks here." : "No tasks match “\(query)”.").font(.drBody).foregroundStyle(DR.ink2).padding(.vertical, 24).listRowSeparator(.hidden)
+                        Text(query.isEmpty ? "No tasks" : "No results").font(.drBody).foregroundStyle(DR.ink2).padding(.vertical, 24).listRowSeparator(.hidden)
                     } else {
                         TaskSections(groups: groups, mode: .day)
                     }
@@ -149,7 +149,7 @@ struct TasksView: View {
                     LoadState(error: loader.error, loading: true) { await reload() }
                 }
             }
-            .searchable(text: $query, isPresented: $searching, prompt: "Search tasks and courses")
+            .searchable(text: $query, isPresented: $searching, prompt: "Search")
             .workspaceNavigation("Tasks", showsSearch: false) { adding = true }
             .refreshable { await reload() }
             .task(id: "\(model.revision)-\(status)") { await reload() }

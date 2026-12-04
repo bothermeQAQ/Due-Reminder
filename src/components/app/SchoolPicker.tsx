@@ -5,7 +5,6 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { schoolPlace } from "@/lib/school";
 import type { SchoolDTO } from "@/lib/types";
 import { Button, ErrorText, Input, Label, Spinner, cn } from "@/components/ui";
 
@@ -70,10 +69,7 @@ export function SchoolPicker({ school, name, onPick, className }: { school: Scho
       <div className={className}>
         <Label>School</Label>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div className="min-w-0">
-            <p className="text-body font-medium text-ink">{chosen}</p>
-            {school && <p className="text-small text-ink-3">{schoolPlace(school)}</p>}
-          </div>
+          <p className="min-w-0 text-body font-medium text-ink">{chosen}</p>
           <Button
             size="sm"
             variant="ghost"
@@ -122,7 +118,7 @@ export function SchoolPicker({ school, name, onPick, className }: { school: Scho
               setQ("");
             }
           }}
-          placeholder="Search"
+          placeholder="Search schools"
           autoComplete="off"
           spellCheck={false}
           disabled={saving}
@@ -147,7 +143,7 @@ export function SchoolPicker({ school, name, onPick, className }: { school: Scho
               ) : (
                 <>
                   <span className="block text-body text-ink">{o.name}</span>
-                  <span className="block text-meta text-ink-3">{schoolPlace(o)}</span>
+                  {results && results.filter((r) => r.name === o.name).length > 1 && <span className="block text-meta text-ink-3">{o.city ? `${o.city}, ${o.state}` : o.state}</span>}
                 </>
               )}
             </li>

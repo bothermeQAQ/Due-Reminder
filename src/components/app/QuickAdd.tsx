@@ -119,7 +119,7 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
           aria-label="Add a task"
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder={focused ? "e.g. HW 5 Friday at 5pm" : "Add a task"}
+          placeholder={focused ? "HW 5 Friday 5pm" : "Add a task"}
           className="h-full min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-3 focus:outline-none pointer-coarse:text-body-lg"
           enterKeyHint="done"
         />

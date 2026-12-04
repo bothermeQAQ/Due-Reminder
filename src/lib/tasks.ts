@@ -106,7 +106,7 @@ export function exceptionNote(t: TaskDTO, tz: string, now: number): { text: stri
   }
   if (!isComplete(t) && t.lateDueAt && at !== null && at > now) return { text: `Late OK until ${DateTime.fromISO(t.lateDueAt, { zone: tz }).toFormat("ccc LLL d")}`, tone: "plain" };
   if (t.dateStatus === "week_only") return { text: "Day not announced", tone: "plain" };
-  if (t.dateStatus === "derived") return { text: "Date inferred — check", tone: "plain" };
+  if (t.dateStatus === "derived") return { text: "Date inferred", tone: "plain" };
   return null;
 }
 

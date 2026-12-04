@@ -36,17 +36,19 @@ struct CanvasConnectSections: View {
                     }
                     .foregroundStyle(DR.accentText)
                 }
-                Button("Use a different Canvas address") { choosing = true; found = nil; Task { await find("") } }
+                Button("Change Canvas address") { choosing = true; found = nil; Task { await find("") } }
                     .font(.drSmall)
             } else {
                 if finding {
-                    HStack(spacing: 10) { ProgressView(); Text("Looking up your school’s Canvas…").font(.drSmall).foregroundStyle(DR.ink2) }
+                    HStack(spacing: 10) { ProgressView(); Text("Searching…").font(.drSmall).foregroundStyle(DR.ink2) }
                 }
                 ForEach(found ?? []) { r in
                     Button { Task { await choose(r.domain) } } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.name).font(.drBody).foregroundStyle(DR.ink)
-                            Text(r.domain).font(.drMeta).foregroundStyle(DR.ink3)
+                            if (found ?? []).filter({ $0.name == r.name }).count > 1 {
+                                Text(r.domain).font(.drMeta).foregroundStyle(DR.ink3)
+                            }
                         }
                     }
                 }
@@ -54,7 +56,7 @@ struct CanvasConnectSections: View {
                     Text("No results").font(.drSmall).foregroundStyle(DR.ink2)
                 }
                 if let findError { Text(findError).font(.drSmall).foregroundStyle(DR.danger) }
-                TextField("Search", text: $query)
+                TextField("Search schools", text: $query)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .onSubmit { Task { await find(query) } }
@@ -69,9 +71,8 @@ struct CanvasConnectSections: View {
 
         Section {
             Group {
-                Label("Scroll to the bottom of the calendar and tap **Calendar Feed**.", systemImage: "calendar.badge.plus")
-                Label("Copy the link it shows. It ends in **.ics**.", systemImage: "doc.on.doc")
-                Label("Come back to Due Reminder and paste it below.", systemImage: "arrow.uturn.backward")
+                Label("At the bottom of the calendar, tap **Calendar Feed**.", systemImage: "calendar.badge.plus")
+                Label("Copy the link ending in **.ics**.", systemImage: "doc.on.doc")
             }
             .font(.drSmall)
             .foregroundStyle(DR.ink2)
@@ -103,7 +104,7 @@ struct CanvasConnectSections: View {
                         .disabled(url.trimmingCharacters(in: .whitespaces).count < 10)
                 }
             }
-            if busy { Text("Connecting and reading your calendar…").font(.drSmall).foregroundStyle(DR.ink2) }
+            if busy { Text("Connecting…").font(.drSmall).foregroundStyle(DR.ink2) }
             if let error { Text(error).font(.drSmall).foregroundStyle(DR.danger) }
         } header: {
             Text("3. Paste it here")
@@ -156,7 +157,7 @@ struct CanvasConnectSections: View {
         do {
             let _: OK = try await model.api.post("/api/integrations/canvas-ics", ["url": link], timeout: APIClient.slow)
             url = ""
-            model.show("Canvas connected. Your assignments are syncing.")
+            model.show("Canvas connected")
             await model.changed()
             onConnected()
         } catch { self.error = model.handle(error) }

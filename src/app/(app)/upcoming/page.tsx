@@ -63,7 +63,7 @@ export default function UpcomingPage() {
       {!data && !error && <Skeleton rows={8} />}
       {data && (
         <>
-          <TaskList now={now} groups={groups} showCourse={course === "all"} empty={<Empty>Nothing coming up{course !== "all" ? " for this course" : ""}.</Empty>} />
+          <TaskList now={now} groups={groups} showCourse={course === "all"} empty={<Empty>Nothing coming up</Empty>} />
         </>
       )}
     </div>

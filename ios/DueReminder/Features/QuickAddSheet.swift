@@ -21,11 +21,9 @@ struct QuickAddSheet: View {
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit { Task { await add() } }
-                    .accessibilityLabel("Task, with its date and course")
+                    .accessibilityLabel("Task")
                 preview
                 if let error { Text(error).font(.drSmall).foregroundStyle(DR.danger) }
-                Text("Write the date and course in the line, like “Lab 3 DATA 101 Thu 11:59pm”. You can change anything later.")
-                    .font(.drMeta).foregroundStyle(DR.ink3)
                 Spacer()
             }
             .padding(20)

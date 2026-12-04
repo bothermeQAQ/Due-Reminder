@@ -37,9 +37,7 @@ struct CourseEditSheet: View {
             Form {
                 Section {
                     LabeledContent("Code", value: course.code)
-                    TextField("Course name (optional)", text: $name)
-                } footer: {
-                    Text("Shown next to the code, like “COGS 108 · Data Science in Practice”.")
+                    TextField("Name", text: $name)
                 }
                 Section("Colour") {
                     HStack(spacing: 14) {
@@ -76,14 +74,12 @@ struct CourseEditSheet: View {
                             }
                         }
                     }
-                } header: {
-                    Text("Reminders for this course")
                 }
                 Section {
                     Toggle("Mute", isOn: $muted)
                     Toggle("Finished", isOn: $finished)
                 } footer: {
-                    Text("Muted courses keep their tasks but send no reminders or change alerts. Finished courses are hidden from Today, Upcoming and Calendar.")
+                    Text("Muted courses send no reminders or alerts. Finished courses are hidden from Today, Upcoming and Calendar.")
                 }
                 if !others.isEmpty {
                     Section {
@@ -94,9 +90,7 @@ struct CourseEditSheet: View {
                         Button("Merge \(course.code) into it…", role: .destructive) { confirmMerge = true }
                             .disabled(mergeInto.isEmpty || busy)
                     } header: {
-                        Text("Merge into another course")
-                    } footer: {
-                        Text("For duplicates of the same course. Its tasks move over and \(course.code) becomes another name for that course.")
+                        Text("Merge")
                     }
                 }
                 if let error { Text(error).font(.drSmall).foregroundStyle(DR.danger) }

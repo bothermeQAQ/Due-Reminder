@@ -61,9 +61,9 @@ export function CanvasCalendarLink({ className }: { className?: string }) {
           Open your Canvas calendar ↗
         </a>
         <p className="mt-1.5 text-small text-ink-3">
-          {domain} · Opens in a new tab; sign in the way you usually do.{" "}
+          {domain} ·{" "}
           <button type="button" className="text-accent-text hover:underline" onClick={() => { setChoosing(true); setSearched(null); }}>
-            Use a different address
+            Change
           </button>
         </p>
       </div>
@@ -74,7 +74,7 @@ export function CanvasCalendarLink({ className }: { className?: string }) {
     <div className={cn("space-y-2", className)}>
       {finding && (
         <p className="flex items-center gap-2 text-small text-ink-2">
-          <Spinner /> Looking up your school’s Canvas…
+          <Spinner /> Searching…
         </p>
       )}
       {found && found.length > 0 && (
@@ -85,7 +85,7 @@ export function CanvasCalendarLink({ className }: { className?: string }) {
               <a href={calendarUrl(r.domain)} target="_blank" rel="noopener noreferrer" onClick={() => void save(r.domain)} className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-subtle">
                 <span className="min-w-0">
                   <span className="block truncate text-body text-ink">{r.name}</span>
-                  <span className="block truncate text-meta text-ink-3">{r.domain}</span>
+                  {found.filter((o) => o.name === r.name).length > 1 && <span className="block truncate text-meta text-ink-3">{r.domain}</span>}
                 </span>
                 <span className="shrink-0 text-small text-accent-text">Open calendar ↗</span>
               </a>
@@ -93,7 +93,7 @@ export function CanvasCalendarLink({ className }: { className?: string }) {
           ))}
         </ul>
       )}
-      {found && found.length === 0 && !finding && <p className="text-small text-ink-2">No Canvas found for that name. Search another name or type your Canvas address.</p>}
+      {found && found.length === 0 && !finding && <p className="text-small text-ink-2">No results</p>}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -101,7 +101,7 @@ export function CanvasCalendarLink({ className }: { className?: string }) {
           if (q.trim()) find(q);
         }}
       >
-        <Input aria-label="Search for your school’s Canvas" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for your school" autoComplete="off" className="max-w-xs" />
+        <Input aria-label="Search schools" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search schools" autoComplete="off" className="max-w-xs" />
         <Button type="submit" size="sm" disabled={!q.trim() || finding}>
           Search
         </Button>
@@ -121,7 +121,7 @@ export function CanvasCalendarLink({ className }: { className?: string }) {
           } else tab?.close();
         }}
       >
-        <Input aria-label="Canvas address" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or your Canvas address, like canvas.school.edu" autoComplete="off" spellCheck={false} className="max-w-xs" />
+        <Input aria-label="Canvas address" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Canvas address" autoComplete="off" spellCheck={false} className="max-w-xs" />
         <Button type="submit" size="sm" disabled={!manual.trim()}>
           Open
         </Button>

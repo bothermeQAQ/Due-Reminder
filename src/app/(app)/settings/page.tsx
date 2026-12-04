@@ -6,7 +6,7 @@ import { timeZoneOptions } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useClientValue } from "@/lib/use-client";
 import type { SettingsDTO, TermListDTO } from "@/lib/types";
-import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, Note, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
+import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
 import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
@@ -63,7 +63,7 @@ function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
   const zones = timeZoneOptions(s.user.timezone);
   const deviceTz = useClientValue<string | null>(() => Intl.DateTimeFormat().resolvedOptions().timeZone, null);
   return (
-    <Group id="account" title="Account" description={s.user.isDemo ? "The sample workspace can’t change the password or email." : s.user.email}>
+    <Group id="account" title="Account" description={s.user.isDemo ? undefined : s.user.email}>
       <div className="space-y-4">
         <Field label="Name">
           {(id) => (
@@ -73,7 +73,7 @@ function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
             </div>
           )}
         </Field>
-        <Field label="Your time zone" hint={deviceTz && deviceTz !== s.user.timezone ? `This device is set to ${deviceTz.replace(/_/g, " ")}. Deadlines stay tied to your course’s time zone either way.` : "Times are shown in this zone. Canvas deadlines keep their course time zone."}>
+        <Field label="Time zone" hint={deviceTz && deviceTz !== s.user.timezone ? `This device: ${deviceTz.replace(/_/g, " ")}` : undefined}>
           {(id) => (
             <div className="flex flex-wrap gap-2">
               <Select id={id} value={s.user.timezone} onChange={(e) => save({ timezone: e.target.value }, "Time zone changed")} className="max-w-xs">
@@ -122,7 +122,7 @@ function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
 function Appearance() {
   const { pref, setPref } = useTheme();
   return (
-    <Group id="appearance" title="Appearance" description="Saved on this device.">
+    <Group id="appearance" title="Appearance">
       <Segmented
         label="Theme"
         value={pref}
@@ -152,7 +152,7 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
   const offered = presetsFor(data?.schoolPresets, s.school, data?.terms);
   const typical = templatesFor(data?.typical, data?.terms);
   return (
-    <Group id="term" title="School and term" description="Optional. With term dates, “Week 5” and “finals week” in a syllabus become real dates; without them those items stay “to be announced”.">
+    <Group id="term" title="School and term">
       <div className="space-y-4">
         <SchoolPicker
           school={data?.school ?? null}
@@ -185,7 +185,6 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
             Enter term dates…
           </Button>
         )}
-        {data && data.terms.length > 0 && <p className="text-meta text-ink-3">Switching to a new term keeps your old courses; archive them from each course’s settings when they end.</p>}
       </div>
     </Group>
   );
@@ -246,10 +245,10 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
   };
   const offsets = s.reminderOffsets;
   return (
-    <Group id="notifications" title="Notifications" description="Reminders are sent by the server, so they arrive with the app closed — as long as the server is running (see Sync).">
+    <Group id="notifications" title="Notifications">
       <div className="space-y-6">
         <div>
-          <p className="mb-2 text-small font-medium text-ink-2">Remind me before each deadline</p>
+          <p className="mb-2 text-small font-medium text-ink-2">Reminders</p>
           <div className="flex flex-wrap gap-1.5">
             {OFFSETS.map((o) => {
               const on = offsets.includes(o.m);
@@ -266,18 +265,16 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
               );
             })}
           </div>
-          <p className="mt-1.5 text-meta text-ink-3">Only the most recent reminder is sent after downtime — never a burst of stale ones. Courses and single tasks can override this.</p>
         </div>
 
         <div className="divide-y divide-line border-y border-line">
-          <Switch checked disabled onChange={() => {}} label="In the app" description="Always on: the Notifications page and the count in the sidebar." />
           <div className="py-2.5">
             <Switch
               checked={s.channels.email}
               disabled={!s.capabilities.emailConfigured || s.user.isDemo}
               onChange={(v) => save({ channels: { ...s.channels, email: v } }, v ? "Email reminders on" : "Email reminders off")}
               label="Email"
-              description={!s.capabilities.emailConfigured ? "Email reminders aren’t available on this server yet." : s.user.isDemo ? "Not available in the demo." : `Sent to ${s.notificationEmail || s.user.email}.`}
+              description={!s.capabilities.emailConfigured || s.user.isDemo ? "Not available" : s.notificationEmail || s.user.email}
             />
             {s.channels.email && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -295,14 +292,14 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
                 <p className="text-body text-ink">Push on this browser</p>
                 <p className="mt-0.5 text-small text-ink-3">
                   {!s.capabilities.pushConfigured
-                    ? "This server has no push keys (VAPID) set up."
+                    ? "Not available"
                     : push === "unsupported"
-                      ? "This browser doesn’t support Web Push. On iPhone, add Due Reminder to the Home Screen first (Share → Add to Home Screen), then open it from there."
+                      ? "On iPhone, add Due Reminder to the Home Screen first."
                       : push === "denied"
-                        ? "Notifications are blocked for this site in the browser settings."
+                        ? "Blocked in browser settings"
                         : push === "on"
-                          ? `On. ${s.pushSubscriptions} browser${s.pushSubscriptions === 1 ? "" : "s"} subscribed in total.`
-                          : "Get reminders as system notifications, even with the tab closed."}
+                          ? "On"
+                          : "Off"}
                 </p>
               </div>
               {s.capabilities.pushConfigured && push !== "unsupported" && push !== "denied" && (push === "on" ? <Button onClick={disablePush}>Turn off</Button> : <Button variant="primary" loading={busy} onClick={enablePush}>Turn on</Button>)}
@@ -317,7 +314,7 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
 
         <div className="divide-y divide-line border-y border-line">
           <div className="py-2.5">
-            <Switch checked={s.digestEnabled} onChange={(v) => save({ digestEnabled: v })} label="Daily digest" description="One message a day with the next three days and anything overdue." />
+            <Switch checked={s.digestEnabled} onChange={(v) => save({ digestEnabled: v })} label="Daily digest" />
             {s.digestEnabled && (
               <Select aria-label="Digest time" className="mt-1 w-auto" value={s.digestHour} onChange={(e) => save({ digestHour: Number(e.target.value) })}>
                 {Array.from({ length: 24 }, (_, h) => (
@@ -328,13 +325,10 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
               </Select>
             )}
           </div>
-          <Switch checked={s.overdueAlerts} onChange={(v) => save({ overdueAlerts: v })} label="Overdue alerts" description="Once per deadline, within a week after it passes." />
-          <Switch checked={s.changeAlerts} onChange={(v) => save({ changeAlerts: v })} label="Deadline changes" description="When a source moves or cancels a deadline, or two sources disagree." />
-          <Switch checked={s.newTaskAlerts} onChange={(v) => save({ newTaskAlerts: v })} label="New tasks" description="When a sync finds new assignments." />
+          <Switch checked={s.overdueAlerts} onChange={(v) => save({ overdueAlerts: v })} label="Overdue alerts" />
+          <Switch checked={s.changeAlerts} onChange={(v) => save({ changeAlerts: v })} label="Deadline changes" />
+          <Switch checked={s.newTaskAlerts} onChange={(v) => save({ newTaskAlerts: v })} label="New tasks" />
         </div>
-        <Button variant="ghost" size="sm" onClick={() => test("in_app")}>
-          Add a test notification
-        </Button>
       </div>
     </Group>
   );
@@ -348,13 +342,13 @@ function CalendarExport({ s, mutate }: { s: SettingsDTO; mutate: () => unknown }
     try {
       await api("/api/calendar", { method: "POST", json: { enabled } });
       await mutate();
-      toast(enabled ? (url ? "New link created — the old one stopped working" : "Subscription link created") : "Subscription link turned off");
+      toast(enabled ? (url ? "New link created" : "Link created") : "Link turned off");
     } catch (e) {
       toast.error(e);
     }
   };
   return (
-    <Group id="calendar" title="Calendar export" description="See your deadlines in Apple Calendar, Google Calendar or Outlook.">
+    <Group id="calendar" title="Calendar subscription">
       <div className="space-y-3">
         {url ? (
           <>
@@ -362,10 +356,7 @@ function CalendarExport({ s, mutate }: { s: SettingsDTO; mutate: () => unknown }
               <Input readOnly value={url} aria-label="Subscription link" className="min-w-0 flex-1 font-mono text-small" onFocus={(e) => e.target.select()} />
               <Button onClick={() => navigator.clipboard.writeText(url).then(() => toast("Link copied"))}>Copy</Button>
             </div>
-            <p className="text-small text-ink-3">
-              Add it as a <em>subscribed</em> calendar (Google: Other calendars → From URL; Apple: File → New Calendar Subscription). It updates as your tasks change. The link is private — anyone who has it can see your deadlines.
-              {origin.includes("localhost") && " While Due Reminder runs only on this computer, calendar apps on other devices can’t reach this link."}
-            </p>
+            <p className="text-small text-ink-3">Anyone with the link can see your deadlines. A new link replaces the old one.</p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => set(true)}>
                 Make a new link
@@ -380,13 +371,9 @@ function CalendarExport({ s, mutate }: { s: SettingsDTO; mutate: () => unknown }
             Create a subscription link
           </Button>
         )}
-        <p className="text-small text-ink-3">
-          Or{" "}
-          <a href="/api/calendar/download" className="text-accent-text hover:underline">
-            download an .ics file
-          </a>{" "}
-          once.
-        </p>
+        <a href="/api/calendar/download" className="block text-small text-accent-text hover:underline">
+          Download .ics
+        </a>
       </div>
     </Group>
   );
@@ -394,7 +381,7 @@ function CalendarExport({ s, mutate }: { s: SettingsDTO; mutate: () => unknown }
 
 function Sync({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> }) {
   return (
-    <Group id="sync" title="Sync" description="How often connected sources are checked.">
+    <Group id="sync" title="Sync">
       <div className="space-y-4">
         <Field label="Check sources">
           {(id) => (
@@ -408,7 +395,7 @@ function Sync({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
             </Select>
           )}
         </Field>
-        <Field label="Add found items without review when at least" hint="Applies to emails, websites and syllabi. Canvas and Gradescope data is always applied directly.">
+        <Field label="Add without review when at least">
           {(id) => (
             <Select id={id} className="w-auto" value={s.autoImportThreshold} onChange={(e) => save({ autoImportThreshold: Number(e.target.value) })}>
               <option value={0.7}>70% sure</option>
@@ -418,12 +405,6 @@ function Sync({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
             </Select>
           )}
         </Field>
-        <Note>
-          <p className="font-medium text-ink">What keeps running</p>
-          <p className="mt-1">
-            Syncing and reminders run on the Due Reminder server ({s.capabilities.schedulerMode}). They keep working with this tab closed. They stop while that server is stopped — for a copy running on your laptop, that means when the laptop sleeps or is shut down. Missed reminders are sent once when it starts again (only the most recent one per deadline).
-          </p>
-        </Note>
       </div>
     </Group>
   );
@@ -432,9 +413,9 @@ function Sync({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
 function Courses() {
   const { courses } = useAppData();
   return (
-    <Group id="courses" title="Courses" description="Colour, mute, archive and reminders are in each course’s settings.">
+    <Group id="courses" title="Courses">
       {courses.length === 0 ? (
-        <p className="text-small text-ink-3">No courses yet.</p>
+        <p className="text-small text-ink-3">No courses</p>
       ) : (
         <ul className="border-y border-line">
           {courses.map((c) => (
@@ -458,7 +439,7 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
   const [typed, setTyped] = useState("");
   const toast = useToast();
   return (
-    <Group id="privacy" title="Privacy and data" description="Your data stays in this Due Reminder’s database. Integration secrets are encrypted.">
+    <Group id="privacy" title="Privacy and data">
       <div className="space-y-5">
         {s.capabilities.aiConfigured ? (
           <>
@@ -466,23 +447,21 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
               checked={s.allowAiProcessing}
               onChange={(v) => save(v ? { allowAiProcessing: true } : { allowAiProcessing: false, allowAiForGmail: false })}
               label="Let AI help read syllabi"
-              description={`Send imported syllabus text to ${s.capabilities.aiModel ?? "the configured AI provider"} to find dates. Suggestions appear in Review.`}
+              description={`Syllabus text is sent to ${s.capabilities.aiModel ?? "an AI service"} to find dates.`}
             />
             {s.allowAiProcessing && (
               <Switch
                 checked={s.allowAiForGmail}
                 onChange={(v) => save({ allowAiForGmail: v })}
                 label="Allow AI for email I paste or upload"
-                description={`Send manually imported email text to ${s.capabilities.aiModel ?? "the configured AI provider"} to find deadlines. Automatic Gmail sync always uses built-in rules.`}
+                description={`Email text you import is sent to ${s.capabilities.aiModel ?? "an AI service"} to find dates.`}
               />
             )}
           </>
-        ) : (
-          <p className="text-small text-ink-3">No AI provider is configured on this server: syllabi, emails and pages are read with deterministic rules only.</p>
-        )}
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <a href="/api/privacy/export" className="inline-flex h-8 items-center rounded-control border border-line-strong bg-surface px-3 text-body font-medium text-ink hover:bg-subtle">
-            Download all my data (JSON)
+            Export data
           </a>
           <Button variant="danger" onClick={() => setDanger("tasks")}>
             Delete all tasks…
@@ -501,7 +480,7 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
           setTyped("");
         }}
         title={danger === "account" ? "Delete your account?" : "Delete all tasks?"}
-        description={danger === "account" ? "Your account, tasks, courses, connections and notifications are deleted permanently. Google access is revoked. This can’t be undone." : "Every task, course, import and notification is deleted. Your account, settings and connections stay. This can’t be undone."}
+        description={danger === "account" ? "Everything is deleted, including connected Google access. This can’t be undone." : "Your account, settings and connections stay. This can’t be undone."}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDanger(null)}>

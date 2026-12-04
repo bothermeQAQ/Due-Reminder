@@ -14,14 +14,14 @@ import { getDb } from "@/server/db/client";
 export const dynamic = "force-dynamic";
 
 const sources = [
-  { name: "Canvas", icon: "canvas", summary: "Assignments, quizzes and exams from your calendar feed.", detail: "Paste a private Calendar Feed link once. Submission status requires an optional Canvas API token, if your school allows one." },
-  { name: "Gradescope", icon: "gradescope", summary: "Course-linked assignments and submission receipts.", detail: "Items arrive through Canvas, Gmail receipts or a saved course page. Gradescope has no student API. Your Gradescope password stays with Gradescope." },
-  { name: "Gmail", icon: "gmail", summary: "Extensions, cancellations and instructor updates.", detail: "Read-only access looks for course codes and known senders. A Google OAuth client is required on the server. Email text is read with built-in rules and is never sent to an AI service." },
-  { name: "Syllabi", icon: "syllabus", summary: "Dates and exam weeks from text or scanned PDFs.", detail: "Review every item beside its source sentence. Relative dates use your term calendar, and unannounced dates stay open." },
-  { name: "GitHub", icon: "github", summary: "Assignment dates published in public repositories.", detail: "Review the first import. Later checks can pick up a revised deadline and record the change." },
-  { name: "Class posts", icon: "class_post", summary: "Deadline changes posted on Ed Discussion, Piazza or Teams.", detail: "With Gmail connected, Ed and Piazza notification emails are checked automatically and wait in Review, since forums carry student posts too. You can also paste a post with its original date." },
-  { name: "Spreadsheets", icon: "schedule_table", summary: "Schedules shared as Google Sheets or Excel tables.", detail: "Link a Google Sheet shared as “Anyone with the link” and Due Reminder checks it for edits. You can also paste cells or upload a CSV or TSV. Each deadline keeps its source row." },
-  { name: "Course sites", icon: "web", summary: "Schedules on professors’ public course pages.", detail: "Due Reminder checks the public page for edits. The time it fetched the page is kept separate from when a change was announced." },
+  { name: "Canvas", icon: "canvas", summary: "Assignments, quizzes and exams from your calendar feed.", detail: "Paste your private Calendar Feed link once. It keeps syncing." },
+  { name: "Gradescope", icon: "gradescope", summary: "Course-linked assignments and submission receipts.", detail: "Through Canvas, or import a saved course page." },
+  { name: "Gmail", icon: "gmail", summary: "Extensions, cancellations and instructor updates.", detail: "Read-only. Only mail from course platforms and your course codes." },
+  { name: "Syllabi", icon: "syllabus", summary: "Dates and exam weeks from text or scanned PDFs.", detail: "Each date is shown beside the sentence it came from." },
+  { name: "GitHub", icon: "github", summary: "Assignment dates published in public repositories.", detail: "Revised deadlines are picked up and recorded." },
+  { name: "Class posts", icon: "class_post", summary: "Deadline changes posted on Ed Discussion, Piazza or Teams.", detail: "Paste a post with the day it was posted." },
+  { name: "Spreadsheets", icon: "schedule_table", summary: "Schedules shared as Google Sheets or Excel tables.", detail: "Link a shared Google Sheet, or import a CSV." },
+  { name: "Course sites", icon: "web", summary: "Schedules on professors’ public course pages.", detail: "Public pages are checked for edits." },
 ];
 
 export default async function Home() {
@@ -84,7 +84,6 @@ export default async function Home() {
             <div>
               <h2>Reminders after you close the tab.</h2>
               <p>Choose email, browser push or a morning digest. Completed tasks stop sending reminders.</p>
-              <details className="mt-3 text-small text-ink-2"><summary className="cursor-pointer">How delivery works</summary><p className="mt-1">The server sends reminders. After downtime, it sends only the most recent missed reminder.</p></details>
             </div>
             <Phones />
           </div>
@@ -93,8 +92,8 @@ export default async function Home() {
           <h2>Private by default.</h2>
           <dl>
             <div><dt>Read-only access</dt><dd>Feed links and tokens are encrypted. Your school password and Duo codes stay with your school.</dd></div>
-            <div><dt>Gmail sync uses built-in rules</dt><dd>Automatic Gmail sync reads course-related messages without AI. AI extraction for email you upload or paste requires separate consent.</dd></div>
-            <div><dt>Export or delete</dt><dd>Download your data as JSON. You can also delete your tasks or your account with confirmation in Settings.</dd></div>
+            <div><dt>No tracking</dt><dd>No ads, no analytics, and your data is never sold.</dd></div>
+            <div><dt>Export or delete</dt><dd>Export your data or delete your account at any time.</dd></div>
           </dl>
         </section>
         <section className="page-width final-invitation">

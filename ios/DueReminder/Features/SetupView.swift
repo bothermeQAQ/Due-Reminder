@@ -72,7 +72,7 @@ struct SetupView: View {
     }
 
     private var subtitle: String? {
-        step == 2 && model.courses.isEmpty ? "No courses yet." : nil
+        step == 2 && model.courses.isEmpty ? "No courses yet" : nil
     }
 
     @ViewBuilder private var content: some View {
@@ -83,7 +83,7 @@ struct SetupView: View {
         case 1:
             if canvasConnected {
                 Section {
-                    Label("Canvas is connected. Your assignments are syncing.", systemImage: "checkmark.circle.fill")
+                    Label("Canvas connected", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(DR.leaf)
                 }
             } else {
@@ -117,7 +117,7 @@ struct SetupView: View {
             }
             if let n = model.summary?.review, n > 0 {
                 Section {
-                    Label("\(n) item\(n == 1 ? "" : "s") waiting for your review", systemImage: "tray.and.arrow.down")
+                    Label("\(n) to review", systemImage: "tray.and.arrow.down")
                         .foregroundStyle(DR.warn)
                 }
             }

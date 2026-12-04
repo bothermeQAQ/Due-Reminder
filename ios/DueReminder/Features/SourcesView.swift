@@ -50,14 +50,11 @@ struct SourcesView: View {
         .confirmationDialog(removing.map { "Remove \($0.label)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { c in
             Button("Remove, keep its tasks", role: .destructive) { Task { await remove(c, deleteData: false) } }
             Button("Remove and delete its tasks", role: .destructive) { Task { await remove(c, deleteData: true) } }
-        } message: { _ in
-            Text("Due Reminder stops checking it and deletes its saved link or token. Tasks it found stay unless you delete them too.")
         }
     }
 
     @ViewBuilder private func section(_ e: CatalogEntry) -> some View {
         Section {
-            Text(e.summary).font(.drSmall).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
             ForEach(e.connections) { c in
                 connection(c)
                     .swipeActions(edge: .trailing) {
@@ -68,7 +65,7 @@ struct SourcesView: View {
                         Button(role: .destructive) { removing = c } label: { Label("Remove…", systemImage: "trash") }
                     }
             }
-            actions(e)
+            if hasActions(e) { actions(e) }
         } header: {
             HStack {
                 Text(e.name).font(.headline).foregroundStyle(DR.ink)
@@ -106,7 +103,7 @@ struct SourcesView: View {
         case "error": return (.error, c.lastSyncedAt != nil ? "Couldn’t sync · last worked \(Relative.ago(c.lastSyncedAt))" : "Couldn’t sync yet")
         default:
             if c.kind == "web", c.config["reviewed"]?.bool != true { return (.info, "Waiting for your first review") }
-            if c.lastSyncStatus == "ok", c.lastSyncedAt != nil { return (.ok, "Working · synced \(Relative.ago(c.lastSyncedAt))") }
+            if c.lastSyncStatus == "ok", c.lastSyncedAt != nil { return (.ok, "Synced \(Relative.ago(c.lastSyncedAt))") }
             if c.lastSyncedAt != nil { return (.warn, "Synced \(Relative.ago(c.lastSyncedAt)) with a problem") }
             return (.off, "Not synced yet")
         }
@@ -127,12 +124,22 @@ struct SourcesView: View {
                         .disabled(c.status == "syncing")
                 }
             }
-            if let t = c.target { Text(t).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1).truncationMode(.middle) }
+            if let t = c.target, c.kind != "canvas_ics" { Text(t).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1).truncationMode(.middle) }
             StatusLine(tone: s.0, text: s.1 + (c.autoSync ? "" : " · automatic sync off"))
             if let err = c.lastError, c.status != "connected" { Text(err).font(.drMeta).foregroundStyle(DR.danger) }
         }
         .padding(.vertical, 4)
         .listRowSeparatorTint(DR.line)
+    }
+
+    /// Matches actionButtons, so a section with nothing to offer doesn't leave an empty row.
+    private func hasActions(_ e: CatalogEntry) -> Bool {
+        switch e.kind {
+        case "canvas": !e.connections.contains(where: { $0.kind == "canvas_ics" })
+        case "web", "spreadsheet", "class_post", "syllabus", "gradescope": true
+        case "gmail": e.status != "configuration_required" && e.connections.isEmpty
+        default: false
+        }
     }
 
     @ViewBuilder private func actions(_ e: CatalogEntry) -> some View {
@@ -162,11 +169,8 @@ struct SourcesView: View {
             Button("Import a saved page") { sheet = .importFile("gradescope") }.buttonStyle(.drPrimary)
             Button("Paste the table") { sheet = .paste("gradescope") }.buttonStyle(.drSecondary)
         case "gmail":
-            if e.status == "configuration_required" {
-                Text("Gmail sync is coming soon. Until then, import .eml files or paste an email.")
-                    .font(.drMeta).foregroundStyle(DR.ink3)
-            } else if e.connections.isEmpty {
-                Text("Connect Gmail by signing in to Due Reminder in a web browser, where Google’s sign-in runs. It then syncs here too.")
+            if e.status != "configuration_required", e.connections.isEmpty {
+                Text("Connect Gmail on the web.")
                     .font(.drMeta).foregroundStyle(DR.ink3)
             }
         default: EmptyView()
@@ -226,12 +230,10 @@ struct LinkSheet: View {
                         .textContentType(.URL)
                     TextField("Course code (optional)", text: $course).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 } footer: {
-                    Text(sheet
-                         ? "Share the sheet as “Anyone with the link” (Viewer). The first read goes to Review; after that, edits sync automatically. Include Title and Due date columns."
-                         : "Public pages and repositories only. The first read goes to Review; after that, changes sync automatically and moved dates are flagged.")
+                    Text(sheet ? "Share as “Anyone with the link”. Needs Title and Due date columns." : "Public pages and repositories only.")
                 }
                 if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
-                if busy { HStack { ProgressView(); Text("Reading it…").foregroundStyle(DR.ink2) } }
+                if busy { HStack { ProgressView(); Text("Reading…").foregroundStyle(DR.ink2) } }
             }
             .navigationTitle(sheet ? "Link a sheet" : "Add a website")
             .navigationBarTitleDisplayMode(.inline)
@@ -257,7 +259,7 @@ struct LinkSheet: View {
             if sheet { body["sheet"] = true }
             let r: Added = try await model.api.post("/api/integrations/web", body, timeout: APIClient.slow)
             await model.changed()
-            if let id = r.batchId { reviewBatch = id } else { model.show("Added. No deadlines found on it yet."); dismiss() }
+            if let id = r.batchId { reviewBatch = id } else { model.show("Added. No deadlines found."); dismiss() }
         } catch { self.error = model.handle(error) }
     }
 }
@@ -317,21 +319,20 @@ struct ImportSheet: View {
                                 .accessibilityLabel("Text to import")
                         }
                     } footer: {
-                        if textKind == "email" { Text("Due Reminder finds the dates in the email. You review each one before it’s added.") }
-                        if textKind == "spreadsheet" { Text("Include Title and Due date headers. Course and Time are optional.") }
+                        if textKind == "spreadsheet" { Text("Needs Title and Due date columns.") }
                     }
                 } else {
                     Section {
                         Button { picking = true } label: { Label("Choose files", systemImage: "doc.badge.plus") }
                     } footer: {
-                        Text("Syllabus PDFs (text or scanned), .ics calendars, .eml emails, saved Gradescope pages and CSV/TSV schedules. Up to 5 files; PDFs up to 15 MB, others up to 5 MB.")
+                        Text("Up to 5 files. PDFs up to 15 MB, others up to 5 MB.")
                     }
                 }
                 Section {
                     TextField("Course code (optional)", text: $course).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 }
                 if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
-                if busy { HStack { ProgressView(); Text("Reading… scanned PDFs can take a minute.").foregroundStyle(DR.ink2) } }
+                if busy { HStack { ProgressView(); Text("Reading…").foregroundStyle(DR.ink2) } }
             }
             .navigationTitle("Import")
             .navigationBarTitleDisplayMode(.inline)
@@ -356,11 +357,11 @@ struct ImportSheet: View {
 
     private var placeholder: String {
         switch textKind {
-        case "class_post": "Paste one instructor post, including the assignment name and what changed."
+        case "class_post": "Paste the announcement"
         case "spreadsheet": "Title\tDue date\tCourse\nLab 2\t2027-03-12\tBIO 101"
-        case "email": "From: Instructor <instructor@example.edu>\nSubject: Assignment 8 extended\n\nAssignment 8 is now due Sunday at 11:59 PM…"
-        case "gradescope": "Copy the assignments table from your Gradescope course page and paste it here."
-        default: "Paste the schedule or the whole syllabus."
+        case "email": "Paste the email"
+        case "gradescope": "Paste the assignments table from Gradescope"
+        default: "Paste the syllabus"
         }
     }
 
@@ -413,7 +414,7 @@ struct ImportSheet: View {
             let r: UploadResult = try await model.api.upload("/api/imports/upload", files: files, fields: fields)
             await model.changed()
             if r.results.count == 1 { reviewBatch = r.results[0].batchId }
-            else { model.show("\(r.results.count) imports are ready to review in More › Review"); dismiss() }
+            else { model.show("\(r.results.count) imports ready to review"); dismiss() }
         } catch { self.error = model.handle(error) }
     }
 }

@@ -59,10 +59,10 @@ struct TodayView: View {
         if d.overdue.isEmpty && d.today.isEmpty && d.week.isEmpty && d.needsDate.isEmpty && d.completed.isEmpty {
             let hasSources = d.sources.contains { $0.status == "connected" || $0.status == "syncing" }
             VStack(alignment: .leading, spacing: 12) {
-                Text(hasSources ? "No deadlines in the next seven days." : "No deadlines to show yet. Connect a source or add a task.")
+                Text(hasSources ? "Nothing due this week" : "No deadlines yet")
                     .font(.drBody).foregroundStyle(DR.ink2)
                 if !hasSources {
-                    NavigationLink(value: "sources") { Text("Connect Canvas or import a syllabus") }
+                    NavigationLink(value: "sources") { Text("Connect a source") }
                         .buttonStyle(.drPrimary)
                 }
             }
@@ -101,7 +101,7 @@ struct TodayView: View {
         var g: [TaskGroup] = []
         if !d.overdue.isEmpty { g.append(TaskGroup(id: "overdue", label: "Overdue", tone: .danger, items: d.overdue)) }
         let anythingElse = !(d.overdue.isEmpty && d.week.isEmpty)
-        g.append(TaskGroup(id: "today", label: "Today", items: d.today, emptyText: anythingElse ? "Nothing is due today." : nil))
+        g.append(TaskGroup(id: "today", label: "Today", items: d.today, emptyText: anythingElse ? "Nothing due today" : nil))
         g += Grouping.byDay(d.week, clock: model.clock, now: now)
         if !d.needsDate.isEmpty { g.append(TaskGroup(id: "nodate", label: "No date yet", items: d.needsDate, collapsed: d.needsDate.count > 3)) }
         if !d.completed.isEmpty { g.append(TaskGroup(id: "done", label: "Done recently", items: d.completed, collapsed: true)) }

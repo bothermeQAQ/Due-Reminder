@@ -83,7 +83,7 @@ All dates, times and counts use tabular figures.
 | `Menu` | Popover menu, arrow-key navigation. |
 | `Toast` | Bottom-centre, one line, optional **Undo** action (complete, delete, bulk actions). |
 | `Kbd` | Shortcut hints in menus and the palette. |
-| `Empty` | A single short sentence and, if useful, one action. No illustrations. |
+| `Empty` | A short phrase and, if useful, one action. No illustrations. |
 
 ## 7. Patterns
 
@@ -97,11 +97,26 @@ All dates, times and counts use tabular figures.
 - **Integration states**, always in words: `Working · synced 4 min ago`, `Couldn't sync · last worked 2 days ago`, `Needs you to sign in again`, `Needs school approval`, `Import only`, `Not available for students`.
 - **Destructive actions** are never `confirm()`. They name what will happen and default to the safe option.
 
-## 8. Motion
+## 8. Interface copy
+
+Due Reminder is for capable university students. Screens speak through layout, labels and familiar controls. Default to no copy; every visible sentence has to earn its place.
+
+- No helper text by default. A field, section or step gets a hint only when a student would otherwise get it wrong.
+- Never explain an obvious interaction, and never repeat a title, label, button or placeholder in a description.
+- No implementation details: servers, APIs, OAuth clients, encryption schemes, OCR, data sources, docs paths. The privacy policy is the place for how data is handled.
+- No educational, motivational or reassuring filler, and no marketing inside the app. The landing page sells; the app works.
+- Labels over sentences: "Search schools", "No results", "Nothing due today", "Saved". Empty states are a short phrase plus, at most, the one next action.
+- Placeholders are not instructions or sample data. Use them only for a format a student can't guess (a quick-add line, a pasted table).
+- Keep what a student needs: steps for an integration they can't infer (where Canvas hides the Calendar Feed link), requirements (password length, required columns, file limits), consent and privacy disclosures (AI processing, who can read a shared link), consequences of destructive or non-obvious actions, actionable errors, and meaningful loading states. Keep them to one short line.
+- Optional detail goes behind progressive disclosure, such as a collapsed "Calendar key", never in the default view.
+- When copy is removed, remove the container, card or padding that held it too. Don't fill the space with something else.
+- Unnecessary interface copy is a product defect, reviewed like a bug, on iOS and web alike.
+
+## 9. Motion
 
 Short and functional: 140–200 ms fades and 4–16 px slides for popovers and sheets; a 220 ms scale on the check mark. All motion is disabled under `prefers-reduced-motion`.
 
-## 9. Accessibility checklist
+## 10. Accessibility checklist
 
 - Text contrast ≥ 4.5:1 (script-checked), focus ring visible on every control, `:focus-visible` only.
 - Every icon-only control has an accessible name.

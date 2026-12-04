@@ -114,7 +114,7 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
               {c.openCount > 0 && <span className="text-meta text-ink-3 tnum">{c.openCount}</span>}
             </Link>
           ))}
-          {activeCourses.length === 0 && <p className="px-2 py-1 text-small text-ink-3">Courses appear as you add sources or tasks.</p>}
+          {activeCourses.length === 0 && <p className="px-2 py-1 text-small text-ink-3">No courses</p>}
         </div>
       </div>
       <div className="space-y-0.5">
@@ -207,7 +207,7 @@ function DemoBar() {
       <details className="session-info relative">
         <summary className="w-fit cursor-pointer whitespace-nowrap py-1 font-medium text-ink-2">Demo session</summary>
         <div className="absolute left-0 top-full z-30 mt-2 w-52 rounded-control border border-line bg-surface p-3 text-small text-ink shadow-pop">
-          <p>Fictional courses. {until ? `This workspace is deleted ${until}.` : "This workspace is available for practice."}</p>
+          <p>Fictional courses.{until ? ` Deleted ${until}.` : ""}</p>
           <Link href="/signup" className="mt-2 inline-block font-medium text-accent-text hover:underline sm:hidden">Create account</Link>
         </div>
       </details>

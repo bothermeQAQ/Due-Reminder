@@ -13,7 +13,7 @@ import { ImportPanel } from "@/components/sources/ImportPanel";
 
 function ReviewInner() {
   const sp = useSearchParams();
-  const { tz } = useAppData();
+  const { tz, user } = useAppData();
   const inspector = useInspector();
   const toast = useToast();
   const kind = sp.get("import") ?? "";
@@ -38,7 +38,6 @@ function ReviewInner() {
     <div className="mx-auto max-w-[760px]">
       <PageTitle
         title="Review"
-        sub="Imported tasks are added after you confirm them."
         actions={
           !showImport && (
             <Button variant="primary" onClick={() => setShowImport(true)}>
@@ -50,7 +49,7 @@ function ReviewInner() {
       {showImport && (
         <section className="mb-10 border-b border-line pb-8">
           <h2 className="mb-3 text-body font-semibold text-ink">Import</h2>
-          <ImportPanel key={kind} defaultKind={isImportKind(kind) ? kind : "auto"} pasteFirst={sp.get("paste") === "1"} />
+          <ImportPanel key={kind} defaultKind={isImportKind(kind) ? kind : "auto"} pasteFirst={sp.get("paste") === "1"} samples={user.isDemo} />
         </section>
       )}
       {error && <p className="text-danger">{(error as Error).message}</p>}
@@ -88,30 +87,32 @@ function ReviewInner() {
 
       {batches && (
         <>
-          <section className="mb-8">
-            <SectionHeading count={pending.length}>Waiting for you</SectionHeading>
-            {pending.length === 0 ? (
-              <p className="py-4 text-small text-ink-3">Nothing to review.</p>
-            ) : (
-              <ul>
-                {pending.map((b) => (
-                  <li key={b.id} className="border-b border-line">
-                    <Link href={`/review/${b.id}`} className="flex items-baseline gap-4 py-3 hover:bg-subtle/70">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-body text-ink">{b.label}</span>
-                        <span className="block text-meta text-ink-3">
-                          {SOURCE_NAMES[b.sourceType] ?? b.sourceType} · {relative(b.createdAt)}
+          {batches.length > 0 && (
+            <section className="mb-8">
+              <SectionHeading count={pending.length}>Waiting for you</SectionHeading>
+              {pending.length === 0 ? (
+                <p className="py-4 text-small text-ink-3">Nothing to review</p>
+              ) : (
+                <ul>
+                  {pending.map((b) => (
+                    <li key={b.id} className="border-b border-line">
+                      <Link href={`/review/${b.id}`} className="flex items-baseline gap-4 py-3 hover:bg-subtle/70">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body text-ink">{b.label}</span>
+                          <span className="block text-meta text-ink-3">
+                            {SOURCE_NAMES[b.sourceType] ?? b.sourceType} · {relative(b.createdAt)}
+                          </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-small text-ink-2 tnum">
-                        {b.counts.total} item{b.counts.total === 1 ? "" : "s"}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                        <span className="shrink-0 text-small text-ink-2 tnum">
+                          {b.counts.total} item{b.counts.total === 1 ? "" : "s"}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {done.length > 0 && (
             <section>
               <SectionHeading count={done.length}>Earlier imports</SectionHeading>
@@ -129,7 +130,7 @@ function ReviewInner() {
               </ul>
             </section>
           )}
-          {batches.length === 0 && !showImport && <Empty action={<Button onClick={() => setShowImport(true)}>Import a syllabus</Button>}>Your imported deadlines appear here for review.</Empty>}
+          {batches.length === 0 && !showImport && <Empty>Nothing to review</Empty>}
         </>
       )}
     </div>

@@ -21,7 +21,7 @@ export function WebAdd({ sheet, onBatch, onBusy }: { sheet?: boolean; onBatch?: 
           const r = await api<{ batchId: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null, ...(sheet ? { sheet: true } : {}) } });
           setUrl("");
           await refreshAll();
-          toast(r.batchId ? `${sheet ? "Sheet" : "Page"} read — review what was found` : "Added. No deadlines found on it yet.");
+          toast(r.batchId ? `${sheet ? "Sheet" : "Page"} read` : "Added. No deadlines found.");
           if (r.batchId && onBatch) onBatch(r.batchId);
           else if (r.batchId) window.location.assign(`/review/${r.batchId}`);
         } catch (e2) {
@@ -34,7 +34,7 @@ export function WebAdd({ sheet, onBatch, onBusy }: { sheet?: boolean; onBatch?: 
     >
       <div className="grid gap-2 sm:grid-cols-[1fr_140px_auto] sm:items-end">
         <Field label={sheet ? "Shared Google Sheet or CSV link" : "Public page or GitHub repository"}>{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={sheet ? "https://docs.google.com/spreadsheets/d/…" : "https://… or https://github.com/…"} spellCheck={false} />}</Field>
-        <Field label="Course (optional)">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Course code" />}</Field>
+        <Field label="Course (optional)">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} />}</Field>
         <Button type="submit" variant="primary" loading={busy} disabled={url.trim().length < 8}>
           Add
         </Button>

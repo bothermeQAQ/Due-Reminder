@@ -13,9 +13,7 @@ struct MoreView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         let name = me.name?.trimmingCharacters(in: .whitespaces).nilIfEmpty
                         Text(me.isDemo ? "Sample workspace" : (name ?? me.email)).font(.drBody.weight(.semibold))
-                        if me.isDemo {
-                            Text("Made-up courses to explore, cleared after a day.").font(.drSmall).foregroundStyle(DR.ink2)
-                        } else if name != nil {
+                        if !me.isDemo, name != nil {
                             Text(me.email).font(.drSmall).foregroundStyle(DR.ink2)
                         }
                     }
@@ -47,7 +45,7 @@ struct MoreView: View {
                         }
                     }
                     if model.activeCourses.isEmpty {
-                        Text("Courses appear when you connect a source or add a task.").font(.drSmall).foregroundStyle(DR.ink3)
+                        Text("No courses").font(.drSmall).foregroundStyle(DR.ink3)
                     }
                     let finished = model.courses.filter { $0.archived || $0.hidden }
                     if !finished.isEmpty {
@@ -107,12 +105,10 @@ struct ReviewListView: View {
 
     var body: some View {
         PageList {
-            Text("Everything Due Reminder finds in a syllabus, email or new source waits here until you add it.")
-                .font(.drSmall).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
             if let batches {
                 let pending = batches.filter { $0.status == "pending_review" }
                 if pending.isEmpty {
-                    Text("Nothing to review.").font(.drBody).foregroundStyle(DR.ink2).padding(.vertical, 20).listRowSeparator(.hidden)
+                    Text("Nothing to review").font(.drBody).foregroundStyle(DR.ink2).padding(.vertical, 20).listRowSeparator(.hidden)
                 }
                 ForEach(pending) { b in
                     NavigationLink { ReviewBatchView(batchId: b.id) } label: {
@@ -255,7 +251,7 @@ struct ReviewBatchView: View {
         defer { busy = false }
         do {
             let _: OK = try await model.api.post("/api/imports/\(batchId)/commit", timeout: APIClient.slow)
-            model.show("Added to your tasks")
+            model.show("Added")
             await model.changed()
             finish()
         } catch { model.show(model.handle(error)) }
@@ -283,7 +279,7 @@ struct NotificationsView: View {
         PageList {
             if let list {
                 if list.items.isEmpty {
-                    Text("No notifications yet.").font(.drBody).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
+                    Text("No notifications").font(.drBody).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
                 }
                 ForEach(list.items) { n in
                     Button { Task { await open(n) } } label: {

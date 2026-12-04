@@ -64,7 +64,7 @@ struct TaskDetailView: View {
                     if let t = detail?.task { dismiss(); Task { await model.delete(t) } }
                 }
             } message: {
-                Text("It won’t come back on the next sync. You can undo right after.")
+                Text("It won’t come back on the next sync.")
             }
         }
         .presentationDragIndicator(.visible)
@@ -284,7 +284,7 @@ struct TaskDetailView: View {
     @ViewBuilder private func history(_ d: TaskDetail) -> some View {
         let clock = model.clock
         if d.changes.isEmpty {
-            Text("No changes yet.").font(.drSmall).foregroundStyle(DR.ink3).listRowSeparator(.hidden)
+            Text("No changes").font(.drSmall).foregroundStyle(DR.ink3).listRowSeparator(.hidden)
         }
         ForEach(d.changes) { c in
             VStack(alignment: .leading, spacing: 3) {

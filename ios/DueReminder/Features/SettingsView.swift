@@ -8,7 +8,6 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance = "system"
     @State private var localOn = Reminders.shared.enabled
     @State private var permission: UNAuthorizationStatus = .notDetermined
-    @State private var pending = 0
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
     @State private var deleting = false
@@ -34,9 +33,7 @@ struct SettingsView: View {
                     Toggle("Overdue tasks", isOn: binding(s.overdueAlerts, "overdueAlerts"))
                     Toggle("New tasks from sources", isOn: binding(s.newTaskAlerts, "newTaskAlerts"))
                 } header: {
-                    Text("Alerts in Notifications")
-                } footer: {
-                    Text("Shown in More › Notifications. Due-date reminders are set above.")
+                    Text("Alerts")
                 }
                 Section {
                     Picker("Check sources", selection: Binding(get: { s.syncIntervalMinutes }, set: { v in Task { await save(["syncIntervalMinutes": v]) } })) {
@@ -47,8 +44,6 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Sync")
-                } footer: {
-                    Text("Dates Due Reminder is sure about go straight to your list; the rest wait in Review.")
                 }
                 calendarExport(s)
                 privacy(s)
@@ -81,8 +76,6 @@ struct SettingsView: View {
                 Section {
                     Button("Delete account…", role: .destructive) { confirmDelete = true }
                         .disabled(deleting)
-                } footer: {
-                    Text("Deletes your account, tasks, imports and connections. Connected Google access is revoked. This can’t be undone.")
                 }
             }
         }
@@ -93,25 +86,25 @@ struct SettingsView: View {
         .task { await refreshState(); name = model.settings?.user.name ?? model.me?.name ?? "" }
         .sheet(isPresented: $changingPassword) { ChangePasswordSheet().environment(model) }
         .fileExporter(isPresented: $showExporter, document: exportFile, contentType: .json, defaultFilename: "due-reminder-export-\(Date().formatted(.iso8601.year().month().day()))") { result in
-            if case .success = result { model.show("Your data was saved") }
+            if case .success = result { model.show("Exported") }
             exportFile = nil
         }
-        .confirmationDialog("Sign out of Due Reminder on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
         } message: {
-            Text("Reminders scheduled on this iPhone are removed. Your tasks stay in your account.")
+            Text("Reminders on this iPhone will stop.")
         }
         .alert("Delete all your tasks?", isPresented: $confirmDeleteTasks) {
             Button("Delete all tasks", role: .destructive) { Task { await deleteAllTasks() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every task, import and its history is deleted. Your account, courses, terms and connections stay. This can’t be undone.")
+            Text("Courses, terms and connections stay. This can’t be undone.")
         }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) { Task { await deleteAccount() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your account, tasks, imports and source connections are deleted for good. Export your data first if you want a copy.")
+            Text("Everything is deleted, including connected Google access. This can’t be undone.")
         }
     }
 
@@ -122,7 +115,7 @@ struct SettingsView: View {
             exportFile = ExportFile(data: try await model.exportData())
             showExporter = true
         } catch {
-            model.show("Couldn’t export your data. " + model.handle(error))
+            model.show("Couldn’t export. " + model.handle(error))
         }
     }
 
@@ -145,7 +138,7 @@ struct SettingsView: View {
                 let device = TimeZone.current.identifier
                 if device != me.timezone, !me.isDemo {
                     Button("Use this iPhone’s time zone (\(device.replacingOccurrences(of: "_", with: " ")))") {
-                        Task { await save(["timezone": device]); model.show("Dates now show in \(device.replacingOccurrences(of: "_", with: " "))") }
+                        Task { await save(["timezone": device]); model.show("Time zone updated") }
                     }
                 }
                 if SignInView.canChooseServer {
@@ -153,8 +146,6 @@ struct SettingsView: View {
                 }
             } header: {
                 Text("Account")
-            } footer: {
-                Text("Dates show in your account’s time zone on every device, so a deadline falls on the same day everywhere.")
             }
         }
     }
@@ -184,12 +175,6 @@ struct SettingsView: View {
             }
         } header: {
             Text("Reminders")
-        } footer: {
-            Text(localOn
-                 ? (permission == .denied
-                    ? "Notifications are off for Due Reminder in iOS Settings, so nothing can be shown."
-                    : "This iPhone schedules them itself, so they arrive with the app closed. \(pending) are scheduled now. Done tasks stop reminding. A course or task can override these defaults.")
-                 : "Turned off on this iPhone. Reminders on your other devices are unchanged.")
         }
     }
 
@@ -216,9 +201,7 @@ struct SettingsView: View {
         } header: {
             Text("Calendar subscription")
         } footer: {
-            Text(s.calendarFeedPath == nil
-                 ? "Shows your deadlines in Apple Calendar, Google Calendar or Outlook, and keeps them up to date."
-                 : "Anyone with the link can see your deadlines. Making a new link stops the old one from working.")
+            if s.calendarFeedPath != nil { Text("Anyone with the link can see your deadlines. A new link replaces the old one.") }
         }
     }
 
@@ -235,9 +218,7 @@ struct SettingsView: View {
         } header: {
             Text("Privacy and data")
         } footer: {
-            Text(s.capabilities.aiConfigured == true
-                 ? "Off by default. When on, the text of a syllabus (or an email) is sent to the AI service only to find dates. Nothing else is shared."
-                 : "Due Reminder never sells or shares your data, and has no ads or tracking.")
+            if s.capabilities.aiConfigured == true { Text("When on, syllabus and email text is sent to an AI service to find dates. Nothing else is shared.") }
         }
     }
 
@@ -289,7 +270,6 @@ struct SettingsView: View {
 
     private func refreshState() async {
         permission = await Reminders.shared.authorizationStatus()
-        pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.identifier.hasPrefix("dr.") }.count
     }
 
     private func deleteAccount() async {
@@ -329,7 +309,7 @@ struct ChangePasswordSheet: View {
                     SecureField("New password", text: $next)
                         .textContentType(.newPassword)
                 } footer: {
-                    Text("At least 10 characters. Other devices are signed out and need the new password.")
+                    Text("At least 10 characters. Other devices will be signed out.")
                 }
                 if let error {
                     Text(error).font(.drSmall).foregroundStyle(DR.danger)

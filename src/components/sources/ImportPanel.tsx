@@ -14,17 +14,15 @@ const SAMPLES = [
   { id: "gradescope.html", label: "Gradescope page" },
 ];
 
-const KIND_HELP: Record<FileKind, string> = {
-  auto: "Syllabus PDFs (text or scanned), .ics calendars, .eml emails, saved Gradescope pages and CSV/TSV schedules.",
-  syllabus: "A syllabus or schedule as PDF, Word-exported PDF, text or Markdown. Scanned PDFs are read with OCR.",
-  ics: "A calendar file exported from Canvas or any calendar app.",
-  email: "Emails saved as .eml (Gmail: ⋮ → Download message).",
-  spreadsheet: "A CSV or TSV export with Title and Due date headers. Course and Time are optional. Use YYYY-MM-DD for numeric dates.",
-  gradescope: "Your Gradescope course page saved as HTML (⌘S / Ctrl+S → “Webpage, HTML only”).",
+/** Only where a file's format isn't obvious. */
+const KIND_HELP: Partial<Record<FileKind, string>> = {
+  spreadsheet: "Needs Title and Due date columns.",
+  gradescope: "Save your Gradescope course page with ⌘S or Ctrl+S as “Webpage, HTML only”.",
 };
 
 /** Upload or paste → extracted items → Review. Nothing becomes a task before the user confirms. */
-export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact, onImported, onBusy }: { defaultKind?: ImportKind; pasteFirst?: boolean; compact?: boolean; onBusy?: (busy: boolean) => void; onImported?: (batchIds: string[]) => void }) {
+/** `samples`: offer the bundled sample files, for the demo workspace only. */
+export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact, samples = false, onImported, onBusy }: { defaultKind?: ImportKind; pasteFirst?: boolean; compact?: boolean; samples?: boolean; onBusy?: (busy: boolean) => void; onImported?: (batchIds: string[]) => void }) {
   const router = useRouter();
   const toast = useToast();
   const [mode, setMode] = useState<"file" | "text">(pasteFirst || defaultKind === "class_post" ? "text" : "file");
@@ -136,7 +134,7 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
               choose files
             </button>
           </p>
-          <p className="mx-auto mt-1 max-w-md text-small text-ink-3">{KIND_HELP[kind]}</p>
+          {KIND_HELP[kind] && <p className="mx-auto mt-1 max-w-md text-small text-ink-3">{KIND_HELP[kind]}</p>}
           <input ref={input} type="file" multiple accept=".pdf,.ics,.ical,.eml,.txt,.md,.html,.htm,.csv,.tsv" className="sr-only" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} aria-label="Choose files" />
           {files.length > 0 && <p className="mt-3 text-small text-ink-2">{files.map((f) => f.name).join(", ")}</p>}
           <p className="mt-2 text-meta text-ink-3">Up to 5 files · PDF up to 15 MB, others up to 5 MB</p>
@@ -158,16 +156,15 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
             onChange={(e) => setText(e.target.value)}
             aria-label="Text to import"
             placeholder={
-              textKind === "class_post" ? "Paste one instructor post, including the assignment name and what changed."
+              textKind === "class_post" ? "Paste the announcement"
                 : textKind === "spreadsheet" ? "Title\tDue date\tCourse\nLab 2\t2027-03-12\tBIO 101"
                 : textKind === "email"
-                ? "From: Instructor <instructor@example.edu>\nDate: Wed, 25 Nov 2026 10:15:00 -0800\nSubject: Assignment 8 extended\n\nAssignment 8 is now due Sunday at 11:59 PM…"
+                ? "Paste the email, including its Date: line"
                 : textKind === "gradescope"
-                  ? "Select the assignments table on your Gradescope course page, copy it, and paste it here."
-                  : "Paste the schedule or deadlines section of the syllabus."
+                  ? "Paste the assignments table from Gradescope"
+                  : "Paste the syllabus"
             }
           />
-          {textKind === "email" && <p className="text-meta text-ink-3">Include the Date: line so “next Friday” resolves to the right day.</p>}
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
@@ -185,17 +182,17 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
             )}
           </Field>
         )}
-        <Field label="Course code" hint="Optional — detected if possible">
-          {(id) => <Input id={id} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} placeholder="As your school writes it" />}
+        <Field label="Course code" hint="Optional">
+          {(id) => <Input id={id} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}
         </Field>
-        <Field label={isPost ? "Posted on" : "Written on"} hint={isPost ? "Required for the post’s original date" : "For “next Friday”, “in two weeks”"}>
+        <Field label={isPost ? "Posted on" : "Written on"} hint={isPost ? undefined : "Optional"}>
           {(id) => <Input id={id} type="date" required={isPost} value={refDate} onChange={(e) => setRefDate(e.target.value)} />}
         </Field>
       </div>
       <ErrorText error={err} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {mode === "file" && <p className="text-meta text-ink-3">
-          No file at hand? Try a sample:{" "}
+        {mode === "file" && samples && <p className="text-meta text-ink-3">
+          Try a sample:{" "}
           {SAMPLES.map((s, i) => (
             <span key={s.id}>
               <button type="button" disabled={busy} className="text-accent-text hover:underline disabled:opacity-50" onClick={() => sample(s.id)}>
@@ -205,7 +202,7 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
             </span>
           ))}
         </p>}
-        {mode === "text" && !text && (isPost || textKind === "spreadsheet") && (
+        {mode === "text" && samples && !text && (isPost || textKind === "spreadsheet") && (
           <button type="button" className="text-small text-accent-text hover:underline" onClick={() => {
             if (isPost) {
               setText("Lab 2 is now due tomorrow at 5 PM.");

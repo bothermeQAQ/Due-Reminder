@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useMemo } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { fmtDate, relative } from "@/lib/format";
@@ -35,7 +34,7 @@ function delivery(n: NotificationDTO) {
 }
 
 export default function NotificationsPage() {
-  const { tz, settings } = useAppData();
+  const { tz } = useAppData();
   const inspector = useInspector();
   const { data, error, mutate } = useApi<{ items: NotificationDTO[]; unread: number }>("/api/notifications", { refreshInterval: 30_000 });
   const items = useMemo(() => data?.items ?? [], [data]);
@@ -44,13 +43,11 @@ export default function NotificationsPage() {
     mutate();
     refreshAll();
   };
-  const channels = settings ? [settings.channels.email && "email", settings.channels.push && "push"].filter(Boolean).join(" and ") : "";
 
   return (
     <div className="mx-auto max-w-[720px]">
       <PageTitle
         title="Notifications"
-        sub={channels ? `Also sent by ${channels}.` : "In-app only."}
         actions={
           !!data?.unread && (
             <Button size="sm" variant="ghost" onClick={() => read("all")}>
@@ -61,7 +58,7 @@ export default function NotificationsPage() {
       />
       {error && <p className="text-danger">{(error as Error).message}</p>}
       {!data && !error && <Skeleton rows={6} />}
-      {data && items.length === 0 && <Empty>No notifications yet.</Empty>}
+      {data && items.length === 0 && <Empty>No notifications</Empty>}
       {items.length > 0 && (
         <ul className="border-t border-line">
           {items.map((n) => {
@@ -96,13 +93,6 @@ export default function NotificationsPage() {
           })}
         </ul>
       )}
-      <p className="mt-6 text-meta text-ink-3">
-        Reminder timing and channels are in{" "}
-        <Link href="/settings#notifications" className="text-accent-text hover:underline">
-          Settings
-        </Link>
-        .
-      </p>
     </div>
   );
 }

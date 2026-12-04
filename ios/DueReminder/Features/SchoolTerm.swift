@@ -13,7 +13,7 @@ func queryValue(_ s: String) -> String {
     return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
 }
 
-/// Find a U.S. college by name, abbreviation ("UCSD") or city, from the federal IPEDS list.
+/// Find a U.S. college by name, abbreviation or city, from the federal IPEDS list.
 struct SchoolSearchView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -32,7 +32,7 @@ struct SchoolSearchView: View {
             if !trimmed.isEmpty {
                 Section {
                     ForEach(results) { s in
-                        Button { Task { await pick(s, nil) } } label: { SchoolRow(school: s) }
+                        Button { Task { await pick(s, nil) } } label: { SchoolRow(school: s, showsPlace: results.filter { $0.name == s.name }.count > 1) }
                             .disabled(saving)
                     }
                     if !searching, results.isEmpty, error == nil {
@@ -48,7 +48,7 @@ struct SchoolSearchView: View {
             }
         }
         .overlay { if searching && results.isEmpty { ProgressView() } }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search schools")
         .autocorrectionDisabled()
         .task(id: trimmed) { await search() }
         .navigationTitle("Your school")
@@ -83,11 +83,14 @@ struct SchoolSearchView: View {
 
 struct SchoolRow: View {
     let school: School
+    /// Only to tell apart schools with the same name.
+    var showsPlace = false
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(school.name).font(.drBody.weight(.medium)).foregroundStyle(DR.ink).multilineTextAlignment(.leading)
-            Text([school.place, school.calendarLabel].compactMap { $0 }.joined(separator: " · "))
-                .font(.drMeta).foregroundStyle(DR.ink3)
+            if showsPlace {
+                Text(school.place).font(.drMeta).foregroundStyle(DR.ink3)
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
@@ -133,9 +136,6 @@ struct SchoolTermSections: View {
                     Text(schoolName ?? "Choose").foregroundStyle(schoolName == nil ? DR.accentText : DR.ink2).lineLimit(2)
                 }
             }
-            if let label = model.school?.calendarLabel {
-                LabeledContent("Calendar", value: label)
-            }
             if !model.terms.isEmpty {
                 Picker("Current term", selection: Binding(get: { model.currentTermId ?? "" }, set: { id in Task { await save(["currentTermId": id.isEmpty ? nil : id]) } })) {
                     Text("None").tag("")
@@ -155,7 +155,7 @@ struct SchoolTermSections: View {
                     .disabled(adding != nil)
                 }
             } header: {
-                Text("\(offeredPresets[0].school) terms")
+                Text("School calendar")
             }
         } else if !offeredTypical.isEmpty {
             let kinds = Set(offeredTypical.map(\.calendar))

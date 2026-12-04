@@ -82,11 +82,11 @@ export default function TodayPage() {
     const g: ListGroup[] = [];
     if (d.overdue.length) g.push({ key: "overdue", label: "Overdue", tone: "danger", items: d.overdue });
     const anythingElse = d.overdue.length + d.week.length > 0;
-    g.push({ key: "today", label: "Today", items: d.today, dateMode: "time", emptyText: anythingElse ? "Nothing is due today." : undefined });
+    g.push({ key: "today", label: "Today", items: d.today, dateMode: "time", emptyText: anythingElse ? "Nothing due today" : undefined });
     for (const day of groupByDay(d.week, tz, now)) g.push({ ...day, dateMode: "time" });
     if (d.needsDate.length) g.push({ key: "nodate", label: "No date yet", items: d.needsDate, collapsed: d.needsDate.length > 3 });
     if (d.completed.length) g.push({ key: "done", label: "Done recently", items: d.completed, collapsed: true });
-    if (d.past.length) g.push({ key: "past", label: "Past, status unknown", items: d.past, collapsed: true, aside: "older than 2 weeks · never alerted" });
+    if (d.past.length) g.push({ key: "past", label: "Past, status unknown", items: d.past, collapsed: true, aside: "older than 2 weeks" });
     return g;
   }, [d, tz, now]);
 
@@ -142,8 +142,8 @@ export default function TodayPage() {
               now={now}
               groups={groups}
               empty={
-                <Empty action={hasSources ? undefined : <LinkButton href="/sources" variant="primary">Connect Canvas</LinkButton>}>
-                  {hasSources ? "No deadlines in the next seven days." : "No deadlines to show yet. Connect a source or add a task."}
+                <Empty action={hasSources ? undefined : <LinkButton href="/sources" variant="primary">Connect a source</LinkButton>}>
+                  {hasSources ? "Nothing due this week" : "No deadlines yet"}
                 </Empty>
               }
             />

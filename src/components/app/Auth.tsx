@@ -131,7 +131,6 @@ export function SignUpForm() {
   return (
     <AuthLayout
       title="Create your account"
-      sub="Your deadlines, your data. Delete everything at any time."
       footer={
         <>
           Already have an account?{" "}
@@ -159,10 +158,10 @@ export function SignUpForm() {
         <Field label="Name" hint="Optional">
           {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Field label="Email" hint="Used to sign in and, if you turn them on, for email reminders.">
+        <Field label="Email">
           {(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <Field label="Password" hint="At least 10 characters. Not your school password.">
+        <Field label="Password" hint="At least 10 characters">
           {(id) => <Input id={id} type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
         <ErrorText error={err} />
@@ -182,7 +181,7 @@ export function ForgotForm({ available, contact }: { available: boolean; contact
   return (
     <AuthLayout
       title="Reset your password"
-      sub={available ? "We’ll email you a link. It works once and expires in an hour." : undefined}
+      sub={available ? "The link expires in an hour." : undefined}
       footer={
         <Link href="/login" className="font-medium text-accent-text hover:underline">
           Back to sign in
@@ -192,15 +191,15 @@ export function ForgotForm({ available, contact }: { available: boolean; contact
       {!available ? (
         contact ? (
           <p className="text-body text-ink-2">
-            Password reset by email isn’t available yet. Email{" "}
+            Email{" "}
             <a className="font-medium text-accent-text underline" href={`mailto:${contact}?subject=${encodeURIComponent("Due Reminder password reset")}`}>{contact}</a>{" "}
-            from the address you signed up with, and we’ll help you back in.
+            from the address you signed up with.
           </p>
         ) : (
-          <p className="text-body text-ink-2">This Due Reminder server can’t send email yet, so passwords can’t be reset by email. Ask the person who runs it to set up SMTP (see docs/SETUP.md).</p>
+          <p className="text-body text-ink-2">Password reset isn’t available.</p>
         )
       ) : sent ? (
-        <p className="text-body text-ink-2">If an account exists for {email}, a reset link is on its way. Check your inbox (and spam folder).</p>
+        <p className="text-body text-ink-2">If an account exists for {email}, a reset link is on its way.</p>
       ) : (
         <form
           className="space-y-4"
@@ -237,10 +236,10 @@ export function ResetForm({ token }: { token: string | null }) {
   return (
     <AuthLayout title="Choose a new password" footer={<Link href="/login" className="font-medium text-accent-text hover:underline">Back to sign in</Link>}>
       {!token ? (
-        <p className="text-body text-ink-2">This link is incomplete. Open the link from the email again, or ask for a new one.</p>
+        <p className="text-body text-ink-2">This link is incomplete. Open it from the email again.</p>
       ) : done ? (
         <div className="space-y-4">
-          <p className="text-body text-ink-2">Your password was changed and every device was signed out.</p>
+          <p className="text-body text-ink-2">Password changed. Other devices were signed out.</p>
           <Link href="/login" className={cn(buttonClass("primary"), "w-full")}>
             Sign in
           </Link>
@@ -262,7 +261,7 @@ export function ResetForm({ token }: { token: string | null }) {
             }
           }}
         >
-          <Field label="New password" hint="At least 10 characters.">
+          <Field label="New password" hint="At least 10 characters">
             {(id) => <Input id={id} type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
           <ErrorText error={err} />

@@ -10,10 +10,10 @@ export function connectionState(c: IntegrationDTO): { tone: "ok" | "warn" | "err
   if (c.status === "syncing") return { tone: "info", text: "Syncing now…" };
   if (c.status === "authorization_required") return { tone: "error", text: "Needs you to sign in again" };
   // For a link, "setup" is on the student's side: the page or sheet isn't public, or the address is blocked.
-  if (c.status === "configuration_required") return c.kind === "web" ? { tone: "warn", text: "Can’t open this link" } : { tone: "off", text: "Needs setup on the server" };
+  if (c.status === "configuration_required") return c.kind === "web" ? { tone: "warn", text: "Can’t open this link" } : { tone: "off", text: "Not available right now" };
   if (c.status === "error") return { tone: "error", text: c.lastSyncedAt ? `Couldn’t sync · last worked ${relative(c.lastSyncedAt)}` : "Couldn’t sync yet" };
   if (c.kind === "web" && !c.config.reviewed) return { tone: "info", text: "Waiting for your first review" };
-  if (c.lastSyncStatus === "ok" && c.lastSyncedAt) return { tone: "ok", text: `Working · synced ${relative(c.lastSyncedAt)}` };
+  if (c.lastSyncStatus === "ok" && c.lastSyncedAt) return { tone: "ok", text: `Synced ${relative(c.lastSyncedAt)}` };
   if (c.lastSyncedAt) return { tone: "warn", text: `Synced ${relative(c.lastSyncedAt)} with a problem` };
   return { tone: "off", text: "Not synced yet" };
 }
@@ -56,18 +56,18 @@ function GmailFiltersForm({ conn, onClose }: { conn: IntegrationDTO; onClose: ()
         }
       }}
     >
-      <p className="text-small text-ink-2">Gmail runs these filters on Google’s side. Due Reminder never lists or reads anything else in your mailbox.</p>
+      <p className="text-small text-ink-2">Only matching mail is read.</p>
       <Field label="Senders" hint="One per line — domains or addresses">
         {(id) => <Textarea id={id} rows={4} value={senders} onChange={(e) => setSenders(e.target.value)} />}
       </Field>
       <Field label="Course codes" hint="Emails that mention these">
-        {(id) => <Textarea id={id} rows={2} value={courses} onChange={(e) => setCourses(e.target.value)} placeholder="One per line, as your school writes them" />}
+        {(id) => <Textarea id={id} rows={2} value={courses} onChange={(e) => setCourses(e.target.value)} placeholder="One per line" />}
       </Field>
       <Field label="Gmail labels" hint="Optional — only these labels">
         {(id) => <Textarea id={id} rows={2} value={labels} onChange={(e) => setLabels(e.target.value)} />}
       </Field>
       <Field label="First sync looks back (days)">{(id) => <Input id={id} type="number" min={1} max={180} value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-28" />}</Field>
-      <Switch checked={keywords} onChange={setKeywords} label="Also match deadline words from .edu senders" description="Off by default: it can pull in unrelated university mail." />
+      <Switch checked={keywords} onChange={setKeywords} label="Also match deadline words from .edu senders" />
       <ErrorText error={err} />
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
@@ -109,7 +109,7 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-body font-medium text-ink">{conn.label}</p>
-          {conn.target && <p className="truncate text-meta text-ink-3">{conn.target}</p>}
+          {conn.target && conn.kind !== "canvas_ics" && <p className="truncate text-meta text-ink-3">{conn.target}</p>}
           <div className="mt-1">
             <StatusLine tone={st.tone}>{st.text}</StatusLine>
           </div>
@@ -157,7 +157,7 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
         open={disconnect}
         onClose={() => setDisconnect(false)}
         title={`Disconnect ${conn.label}?`}
-        description={conn.kind === "gmail" ? "Due Reminder will also revoke its Google access." : "Automatic syncing stops. You can connect again at any time."}
+        description={conn.kind === "gmail" ? "Google access is revoked." : undefined}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDisconnect(false)}>
@@ -169,7 +169,7 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
                 try {
                   const r = await api<{ revoked: boolean; deletedTasks: number }>(`/api/integrations/${conn.id}${deleteData ? "?deleteData=1" : ""}`, { method: "DELETE" });
                   setDisconnect(false);
-                  toast(`Disconnected${r.revoked ? " and revoked Google access" : ""}${r.deletedTasks ? ` · ${r.deletedTasks} task${r.deletedTasks > 1 ? "s" : ""} deleted` : " · your tasks were kept"}`);
+                  toast(`Disconnected${r.deletedTasks ? ` · ${r.deletedTasks} task${r.deletedTasks > 1 ? "s" : ""} deleted` : ""}`);
                   await refreshAll();
                 } catch (e) {
                   toast.error(e);
@@ -187,7 +187,6 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
             <input type="radio" name="dd" checked={!deleteData} onChange={() => setDeleteData(false)} className="mt-1 accent-[var(--accent)]" />
             <span>
               <span className="block text-body font-medium text-ink">Keep my tasks</span>
-              <span className="block text-small text-ink-2">Everything already imported stays, including what you marked done.</span>
             </span>
           </label>
           <label className={cn("flex cursor-pointer gap-3 rounded-control border p-3", deleteData ? "border-danger bg-danger-soft" : "border-line")}>

@@ -130,7 +130,7 @@ export default function CalendarPage() {
         <span className="font-normal text-ink-3"> · {selDate.toFormat("LLL d")}</span>
         {academicWeek(selDate, weeks) && <span className="font-normal text-ink-3"> · {academicWeek(selDate, weeks)!.label}</span>}
       </h2>
-      {selectedItems.length === 0 ? <p className="py-3 text-small text-ink-3">Nothing due.</p> : <TaskList primary bare now={now} groups={[{ key: "day", label: "", items: selectedItems, dateMode: "time" as const }]} />}
+      {selectedItems.length === 0 ? <p className="py-3 text-small text-ink-3">Nothing due</p> : <TaskList primary bare now={now} groups={[{ key: "day", label: "", items: selectedItems, dateMode: "time" as const }]} />}
     </div>
   );
 

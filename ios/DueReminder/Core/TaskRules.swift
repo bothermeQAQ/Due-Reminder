@@ -172,7 +172,7 @@ extension TaskItem {
         }
         if !isComplete, let late = ISO.date(lateDueAt), let at = eventTime, at > now { return ("Late OK until \(clock.format(late, "EEE MMM d"))", .plain) }
         if dateStatus == "week_only" { return ("Day not announced", .plain) }
-        if dateStatus == "derived" { return ("Date inferred — check", .plain) }
+        if dateStatus == "derived" { return ("Date inferred", .plain) }
         return nil
     }
 }

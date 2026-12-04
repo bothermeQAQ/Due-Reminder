@@ -109,7 +109,7 @@ function TasksInner() {
       {status === "open" && <QuickAdd className="mb-6" defaultCourseId={course !== "all" && course !== "none" ? course : undefined} />}
       {error && <p className="text-danger">{(error as Error).message}</p>}
       {!data && !error && <Skeleton rows={8} />}
-      {data && <TaskList now={now} groups={groups} showCourse={group !== "course"} empty={<Empty>{q || course !== "all" || type !== "all" ? "No tasks match these filters." : status === "done" ? "Nothing completed yet." : "No tasks here."}</Empty>} />}
+      {data && <TaskList now={now} groups={groups} showCourse={group !== "course"} empty={<Empty>{q || course !== "all" || type !== "all" ? "No results" : status === "done" ? "Nothing completed" : "No tasks"}</Empty>} />}
     </div>
   );
 }

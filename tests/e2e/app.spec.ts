@@ -15,7 +15,7 @@ test("Today answers what's overdue, due today and coming up — with exams and c
   const session = page.locator("summary").filter({ hasText: "Demo session" });
   await expect(session).toBeVisible();
   await session.click();
-  await expect(page.getByText(/This workspace is deleted/)).toBeVisible();
+  await expect(page.getByText(/Fictional courses\. Deleted /)).toBeVisible();
   await session.click();
   await expect(page.getByRole("region", { name: "Overdue" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Today" })).toBeVisible();
@@ -49,9 +49,11 @@ test("keyboard: j moves, x completes, undo restores; ⌘K navigates", async ({ p
   await startDemo(page);
   await page.goto("/upcoming");
   await expect(page.getByRole("heading", { name: "Upcoming" })).toBeVisible();
+  // The heading renders before the tasks load; pressing j before then selects nothing.
+  const first = page.locator("li[data-task-id]").first();
+  await expect(first).toBeVisible();
   await page.locator("body").click({ position: { x: 5, y: 300 } });
   await page.keyboard.press("j");
-  const first = page.locator("li[data-task-id]").first();
   const title = (await first.locator("p").first().textContent())!.trim();
   await page.keyboard.press("x");
   await expect(page.getByRole("status").filter({ hasText: `“${title}” done` })).toBeVisible();
@@ -123,7 +125,7 @@ test("Sources never fake a connection; Gradescope is honestly import-only", asyn
   await page.goto("/sources");
   await expect(page.getByRole("heading", { name: "Gradescope" })).toBeVisible();
   await expect(page.getByText("Import only").first()).toBeVisible();
-  await expect(page.getByText(/Gradescope has no API for students/)).toBeVisible();
+  await expect(page.getByText(/“Webpage, HTML only”/)).toBeVisible();
   await expect(page.getByText("Working", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeDisabled(); // demo can't connect real accounts
 });
@@ -161,17 +163,17 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
   await page.getByLabel("Password").fill("e2e-password-123456");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/welcome/);
-  await expect(page.getByRole("heading", { name: "Where do you study?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "School and term" })).toBeVisible();
   // Nothing about the student's school is assumed.
   await expect(page.getByLabel("School")).toHaveValue("");
   await expect(page.getByLabel("Current term")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "Does your school use Canvas?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect Canvas" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/UC San Diego|UCSD|canvas\.ucsd\.edu/);
   await page.getByRole("button", { name: "Skip setup" }).click();
   await expect(page).toHaveURL(/\/today/);
   // A new account has no sources yet, so the empty Today says so instead of implying nothing is due.
-  await expect(page.getByText("No deadlines to show yet. Connect a source or add a task.")).toBeVisible();
+  await expect(page.getByText("No deadlines yet", { exact: true })).toBeVisible();
 });
 
 test("onboarding finds a U.S. school and offers typical term dates to check before adding", async ({ page }) => {
@@ -186,7 +188,7 @@ test("onboarding finds a U.S. school and offers typical term dates to check befo
     await expect(page.getByRole("option", { name: /Ohio State University-Main Campus/ })).toBeVisible({ timeout: 2000 });
   }).toPass();
   await page.getByRole("option", { name: /Ohio State University-Main Campus/ }).click();
-  await expect(page.getByText("Columbus, OH · Semesters")).toBeVisible();
+  await expect(page.getByText("Ohio State University-Main Campus", { exact: true })).toBeVisible();
   await expect(page.getByText(/Typical semester dates/)).toBeVisible();
   // Typical dates open in the form, prefilled, so they're checked before anything is saved.
   await page.locator("button[aria-pressed]").first().click();

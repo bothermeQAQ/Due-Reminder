@@ -300,7 +300,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
               />
             </div>
             <p className="ml-8 mt-1 text-small text-ink-3">
-              {t.status === "done" ? `Done by you${t.completedAt ? ` · ${fmtDate(t.completedAt, tz)}` : ""}` : isSubmitted(t) ? "Submitted, according to the course platform" : t.lifecycle === "cancelled" ? "Cancelled" : t.lifecycle === "removed_at_source" ? "Removed at the source — kept here in case that was a mistake" : "Open"}
+              {t.status === "done" ? `Done by you${t.completedAt ? ` · ${fmtDate(t.completedAt, tz)}` : ""}` : isSubmitted(t) ? "Submitted" : t.lifecycle === "cancelled" ? "Cancelled" : t.lifecycle === "removed_at_source" ? "Removed at the source" : "Open"}
             </p>
 
             {pending.map((c) => (
@@ -377,7 +377,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                       autoFocus={focusField === "date"}
                       onCommit={(iso, allDay) => save({ dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay }, iso ? `Due ${fmtDate(iso, tz, { allDay })}` : "Date removed")}
                     />
-                    {t.dateStatus === "time_assumed" && t.allDay && <p className="mt-1 text-meta text-ink-3">The source gave no time. Reminders treat it as due at 11:59 PM.</p>}
+                    {t.dateStatus === "time_assumed" && t.allDay && <p className="mt-1 text-meta text-ink-3">No time given · treated as 11:59 PM</p>}
                     {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}
                   </Row>
                 )}
@@ -448,7 +448,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
 
             {tab === "history" && (
               <ol className="mt-1">
-                {t.changes.length === 0 && <li className="py-6 text-small text-ink-3">No changes since it was added.</li>}
+                {t.changes.length === 0 && <li className="py-6 text-small text-ink-3">No changes</li>}
                 {t.changes.map((c) => (
                   <li key={c.id} className="border-b border-line py-2.5 text-small last:border-0">
                     <p className="text-ink">

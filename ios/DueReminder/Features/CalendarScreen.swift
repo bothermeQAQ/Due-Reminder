@@ -179,7 +179,7 @@ struct CalendarScreen: View {
         let weeks = TermWeeks(model.term, clock: clock)
         Section {
             if items.isEmpty {
-                Text("Nothing due.").font(.drSmall).foregroundStyle(DR.ink3).listRowSeparator(.hidden)
+                Text("Nothing due").font(.drSmall).foregroundStyle(DR.ink3).listRowSeparator(.hidden)
             }
             ForEach(items.sorted { ($0.eventTime ?? .distantFuture) < ($1.eventTime ?? .distantFuture) }) { t in
                 TaskRow(task: t, mode: .time).listRowSeparator(.hidden)
@@ -212,7 +212,7 @@ struct CalendarScreen: View {
             return clock.cal.isDate(d, equalTo: anchor, toGranularity: .month) && t.lifecycle != "removed_at_source"
         }
         if tasks != nil && list.isEmpty {
-            Text("Nothing this month.").font(.drBody).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
+            Text("Nothing this month").font(.drBody).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
         }
         TaskSections(groups: Grouping.byDay(list, clock: clock), mode: .time)
     }

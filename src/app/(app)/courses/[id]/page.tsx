@@ -97,7 +97,7 @@ export default function CoursePage() {
       >
         {course && (
           <div className="space-y-5">
-            <Field label="Course name" hint="Shown next to the code. The code itself comes from your sources.">
+            <Field label="Course name">
               {(fid) => (
                 <Input
                   id={fid}
@@ -107,7 +107,6 @@ export default function CoursePage() {
                     if (name !== null && name !== (course.name ?? "")) patch({ name: name.trim() || null }, "Renamed");
                     setName(null);
                   }}
-                  placeholder="e.g. Tools and Techniques for Data Science"
                 />
               )}
             </Field>
@@ -129,7 +128,7 @@ export default function CoursePage() {
               </div>
             </div>
             <div>
-              <p className="mb-1.5 text-small font-medium text-ink-2">Reminders for this course</p>
+              <p className="mb-1.5 text-small font-medium text-ink-2">Reminders</p>
               <Segmented
                 label="Reminders for this course"
                 value={mode}
@@ -160,13 +159,12 @@ export default function CoursePage() {
               )}
             </div>
             <div className="divide-y divide-line border-y border-line">
-              <Switch checked={course.muted} onChange={(v) => patch({ muted: v }, v ? "Muted — no reminders or alerts for this course" : "Unmuted")} label="Mute" description="Keep the tasks visible but send no reminders or change alerts." />
-              <Switch checked={course.archived} onChange={(v) => patch({ hidden: v }, v ? "Archived" : "Restored")} label="Archive" description="For finished courses: hidden from Today, Upcoming and the calendar; no reminders. Tasks are kept." />
+              <Switch checked={course.muted} onChange={(v) => patch({ muted: v }, v ? "Muted" : "Unmuted")} label="Mute" description="No reminders or alerts" />
+              <Switch checked={course.archived} onChange={(v) => patch({ hidden: v }, v ? "Archived" : "Restored")} label="Archive" description="Hidden from Today, Upcoming and Calendar" />
             </div>
             {courses.filter((x) => x.id !== course.id).length > 0 && (
               <div>
-                <p className="mb-1.5 text-small font-medium text-ink-2">Merge into another course</p>
-                <p className="mb-2 text-small text-ink-3">If the same course was imported twice under different names (say, Canvas’s long course code and the short code from the syllabus), move all tasks into one.</p>
+                <p className="mb-2 text-small font-medium text-ink-2">Merge into another course</p>
                 <div className="flex gap-2">
                   <Select aria-label="Merge into" value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} className="flex-1">
                     <option value="">Choose a course…</option>

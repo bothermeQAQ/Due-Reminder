@@ -140,7 +140,7 @@ export default function BatchPage() {
   const discard = () => runAction("discard", async () => {
     await api(`/api/imports/${id}/discard`, { method: "POST" });
     await refreshAll();
-    toast("Discarded — these items won’t be suggested again unless they change");
+    toast("Discarded");
     router.push("/review");
   });
   const commit = () => runAction("commit", async () => {
@@ -201,7 +201,7 @@ export default function BatchPage() {
         </Note>
       )}
       {items.length === 0 ? (
-        <Empty>No deadlines were found in this file. Try pasting the schedule section, or add tasks by hand.</Empty>
+        <Empty>No deadlines found</Empty>
       ) : (
         <ul className="border-t border-line">
           {items.map((item) => {

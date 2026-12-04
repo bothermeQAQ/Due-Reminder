@@ -17,7 +17,8 @@ import { CanvasCalendarLink } from "@/components/sources/CanvasCalendarLink";
 const STEPS = ["School and term", "Canvas", "Your courses", "Email", "Course materials", "Reminders"] as const;
 const zoneName = (z: string) => z.replace(/_/g, " ");
 
-function Shell({ step, children, onSkipAll, onStep, busy }: { step: number; children: ReactNode; onSkipAll: () => void; onStep: (step: number) => void; busy: boolean }) {
+/** `hidden`: steps left out, like Email on a server without Gmail. */
+function Shell({ step, hidden, children, onSkipAll, onStep, busy }: { step: number; hidden: number[]; children: ReactNode; onSkipAll: () => void; onStep: (step: number) => void; busy: boolean }) {
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="mx-auto flex max-w-[720px] items-center justify-between px-5 pt-6">
@@ -28,11 +29,13 @@ function Shell({ step, children, onSkipAll, onStep, busy }: { step: number; chil
       </header>
       <main className="mx-auto max-w-[720px] px-5 pb-20 pt-10">
         <ol className="mb-8 flex flex-wrap gap-x-4 gap-y-1 text-meta" aria-label="Setup steps">
-          {STEPS.map((s, i) => (
-            <li key={s} aria-current={i === step ? "step" : undefined} className={cn(i === step ? "font-medium text-ink" : i < step ? "text-accent-text" : "text-ink-3")}>
-              <button type="button" disabled={busy || i >= step} onClick={() => onStep(i)} className="enabled:cursor-pointer enabled:hover:underline"><span className="tnum">{i + 1}.</span> {s}</button>
-            </li>
-          ))}
+          {STEPS.map((s, i) => ({ s, i }))
+            .filter(({ i }) => !hidden.includes(i))
+            .map(({ s, i }, n) => (
+              <li key={s} aria-current={i === step ? "step" : undefined} className={cn(i === step ? "font-medium text-ink" : i < step ? "text-accent-text" : "text-ink-3")}>
+                <button type="button" disabled={busy || i >= step} onClick={() => onStep(i)} className="enabled:cursor-pointer enabled:hover:underline"><span className="tnum">{n + 1}.</span> {s}</button>
+              </li>
+            ))}
         </ol>
         {children}
       </main>
@@ -119,18 +122,28 @@ function Flow({ initial }: { initial: SettingsDTO }) {
   const canvasConnected = catalog?.find((c) => c.kind === "canvas")?.connections.some((c) => c.kind === "canvas_ics") ?? false;
   const gmail = catalog?.find((c) => c.kind === "gmail");
   const gmailAvailable = !!gmail?.methods.find((m) => m.id === "gmail_oauth")?.available;
+  const hidden = gmailAvailable || gmail?.connections.length ? [] : [STEPS.indexOf("Email")];
   const next = () => {
     setErr(null);
-    setStep((x) => Math.min(STEPS.length - 1, x + 1));
+    setStep((x) => {
+      let n = Math.min(STEPS.length - 1, x + 1);
+      while (hidden.includes(n)) n += 1;
+      return n;
+    });
   };
-  const back = () => setStep((x) => Math.max(0, x - 1));
+  const back = () =>
+    setStep((x) => {
+      let n = Math.max(0, x - 1);
+      while (n > 0 && hidden.includes(n)) n -= 1;
+      return n;
+    });
 
   if (!s) return null;
   return (
-    <Shell step={step} onSkipAll={finish} busy={busy} onStep={(i) => { setErr(null); setStep(i); }}>
+    <Shell step={step} hidden={hidden} onSkipAll={finish} busy={busy} onStep={(i) => { setErr(null); setStep(i); }}>
       {step === 0 && (
         <>
-          <StepTitle title="Where do you study?" sub="Everything here is optional and can be changed later in Settings." />
+          <StepTitle title="School and term" />
           <div className="max-w-lg space-y-5">
             <SchoolPicker
               school={terms?.school ?? null}
@@ -140,7 +153,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                 await Promise.all([mutate(), mutateTerms()]);
               }}
             />
-            <Field label="Your time zone" hint={device && device !== tz ? <>This device is set to {zoneName(device)}. <button type="button" className="text-accent-text hover:underline" onClick={() => setTz(device)}>Use it</button></> : "Times are shown in this zone. Deadlines from a course in another zone keep that course’s time."}>
+            <Field label="Time zone" hint={device && device !== tz ? <>This device: {zoneName(device)}. <button type="button" className="text-accent-text hover:underline" onClick={() => setTz(device)}>Use it</button></> : undefined}>
               {(id) => (
                 <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)} className="max-w-md">
                   {zones.map((z) => (
@@ -153,10 +166,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
             </Field>
             {terms && (
               <section aria-labelledby="term-dates" className="space-y-3 border-t border-line pt-4">
-                <div>
-                  <h2 id="term-dates" className="text-body font-medium text-ink">Term dates</h2>
-                  <p className="mt-1 text-small text-ink-2">Only needed if your syllabi say things like “Week 5” or “during finals week”. Without term dates those items stay “to be announced” instead of being guessed.</p>
-                </div>
+                <h2 id="term-dates" className="text-body font-medium text-ink">Term dates</h2>
                 {terms.terms.length > 0 && (
                   <Field label="Current term">
                     {(id) => (
@@ -203,9 +213,9 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 1 && (
         <>
-          <StepTitle title="Does your school use Canvas?" sub="If it does, paste your private Calendar Feed link and Due Reminder checks it in the background, with no password or school approval. If not, skip this step and import a syllabus later." />
+          <StepTitle title="Connect Canvas" />
           {canvasConnected ? (
-            <p className="text-body text-accent-text">Canvas is connected and the first sync is done.</p>
+            <p className="text-body text-accent-text">Canvas connected</p>
           ) : (
             <div className="max-w-xl space-y-6">
               <section>
@@ -214,7 +224,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
               </section>
               <section>
                 <h2 className="mb-1 text-body font-medium text-ink">2. Copy your Calendar Feed link</h2>
-                <p className="text-small text-ink-2">In Canvas Calendar, click “Calendar Feed” at the bottom right and copy the link. It ends in .ics.</p>
+                <p className="text-small text-ink-2">At the bottom right of the calendar, click Calendar Feed and copy the link ending in .ics.</p>
               </section>
               <form
                 className="space-y-2"
@@ -235,7 +245,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                 }}
               >
                 <h2 className="mb-2 text-body font-medium text-ink">3. Paste it here</h2>
-                <Field label="Calendar Feed link" hint="Stored encrypted; never shown again.">
+                <Field label="Calendar Feed link" hint="Anyone with this link can read your Canvas calendar. Don’t share it.">
                   {(id) => <Input id={id} value={feed} onChange={(e) => setFeed(e.target.value)} placeholder="https://…/feeds/calendars/user_….ics" autoComplete="off" spellCheck={false} />}
                 </Field>
                 <Button type="submit" variant="primary" loading={busy} disabled={feed.trim().length < 10}>
@@ -243,7 +253,6 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                 </Button>
                 <ErrorText error={err} />
               </form>
-              <p className="text-small text-ink-3">Courses on another platform? There’s no direct connection for it yet. You can add syllabi and course websites in a later step, or add deadlines yourself.</p>
             </div>
           )}
           <Nav onBack={back} onNext={next} skip={canvasConnected ? undefined : next} nextLabel={canvasConnected ? "Continue" : "Continue without Canvas"} />
@@ -252,7 +261,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 2 && (
         <>
-          <StepTitle title="Your courses" sub={courses?.length ? "These came from your sources. Give them a readable name and colour, and archive any you’ve already finished." : "No courses yet. They appear automatically when Canvas or a syllabus mentions them."} />
+          <StepTitle title="Your courses" sub={courses?.length ? undefined : "No courses yet"} />
           <ul className="border-y border-line">
             {(courses ?? []).map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2.5 last:border-0">
@@ -290,10 +299,10 @@ function Flow({ initial }: { initial: SettingsDTO }) {
 
       {step === 3 && (
         <>
-          <StepTitle title="Course emails" sub="Deadlines sometimes move by email. If your course email arrives in Gmail, Due Reminder can read it (read-only) and notice extensions and cancellations from course platforms and your course codes — nothing else is read." />
+          <StepTitle title="Course emails" sub="Read-only. Only mail from course platforms and your course codes is fetched." />
           {gmail?.connections.length ? (
             <p className="text-body text-accent-text">Gmail is connected.</p>
-          ) : gmailAvailable ? (
+          ) : (
             <Button
               variant="primary"
               onClick={async () => {
@@ -301,19 +310,16 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                 window.location.assign((await api<{ url: string }>("/api/integrations/gmail/connect", { method: "POST" })).url);
               }}
             >
-              Connect Gmail (read-only)
+              Connect Gmail
             </Button>
-          ) : (
-            <p className="max-w-xl text-small text-ink-2">Gmail isn’t set up on this server yet (it needs a Google OAuth client).</p>
           )}
-          {(gmail?.connections.length ?? 0) === 0 && <p className="mt-3 max-w-xl text-small text-ink-3">Outlook or another email service? Only Gmail can be connected so far. You can save a course email as an .eml file, or paste it, in Review at any time.</p>}
           <Nav onBack={back} onNext={next} skip={next} />
         </>
       )}
 
       {step === 4 && (
         <>
-          <StepTitle title="Course materials" sub="Add a public course website, a GitHub repository, or a syllabus. Review the deadlines after setup." />
+          <StepTitle title="Course materials" />
           <h2 className="mb-2 font-medium">Course website or GitHub</h2>
           <fieldset disabled={busy}><WebAdd onBusy={setBusy} onBatch={(id) => setImported((ids) => [...ids, id])} /></fieldset>
           <h2 className="mb-2 mt-6 font-medium">Syllabus file or text</h2>
@@ -323,30 +329,29 @@ function Flow({ initial }: { initial: SettingsDTO }) {
             compact
             onImported={(ids) => {
               setImported((l) => [...l, ...ids]);
-              toast(`Read ${ids.length} file${ids.length > 1 ? "s" : ""} — you’ll review what was found at the end of setup`);
+              toast(`Read ${ids.length} file${ids.length > 1 ? "s" : ""}`);
             }}
           /></fieldset>
-          {imported.length > 0 && <p className="mt-3 text-small text-accent-text">{imported.length} import{imported.length > 1 ? "s" : ""} waiting for review.</p>}
+          {imported.length > 0 && <p className="mt-3 text-small text-accent-text">{imported.length} to review</p>}
           <Nav onBack={back} onNext={next} disabled={busy} busy={busy} />
         </>
       )}
 
       {step === 5 && (
         <>
-          <StepTitle title="Reminders" sub="Reminders are sent by the server, so they reach you with the app closed. In-app reminders are always on." />
+          <StepTitle title="Reminders" />
           <div className="max-w-md divide-y divide-line border-y border-line">
             <Switch
               checked={s.channels.email}
               disabled={busy || !s.capabilities.emailConfigured}
               onChange={(v) => saveReminder({ channels: { ...s.channels, email: v } })}
               label="Email reminders"
-              description={s.capabilities.emailConfigured ? `To ${s.notificationEmail || s.user.email} — another address can be set in Settings.` : "Email isn’t set up on this server."}
+              description={s.capabilities.emailConfigured ? s.notificationEmail || s.user.email : "Not available"}
             />
-            <Switch disabled={busy} checked={s.digestEnabled} onChange={(v) => saveReminder({ digestEnabled: v })} label="A daily digest" description={`Every morning at ${s.digestHour}:00 with the next three days. The hour can be changed in Settings.`} />
+            <Switch disabled={busy} checked={s.digestEnabled} onChange={(v) => saveReminder({ digestEnabled: v })} label="Daily digest" description={`Every morning at ${s.digestHour}:00`} />
           </div>
-          <p className="mt-3 text-small text-ink-3">Reminders go out 1 week, 3 days, 1 day, 12 hours and 1 hour before each deadline unless you change it. Timing, per-course timing and push notifications for this browser are in Settings.</p>
           <ErrorText error={err} />
-          <Nav busy={busy} onBack={back} onNext={finish} nextLabel={imported.length ? "Review what was imported" : "Go to Today"} />
+          <Nav busy={busy} onBack={back} onNext={finish} nextLabel={imported.length ? "Review imports" : "Go to Today"} />
         </>
       )}
     </Shell>
