@@ -5,10 +5,11 @@ import { api, refreshAll, useApi } from "@/lib/api";
 import { timeZoneOptions } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useClientValue } from "@/lib/use-client";
-import type { SettingsDTO, TermDTO, TermPresetDTO } from "@/lib/types";
+import type { SettingsDTO, TermListDTO } from "@/lib/types";
 import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, Note, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
-import { SchoolPresets, TermForm, presetsFor } from "@/components/app/TermDates";
+import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
+import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
 
 const OFFSETS = [
   { m: 20160, label: "2 weeks" },
@@ -138,8 +139,7 @@ function Appearance() {
 
 function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> }) {
   const toast = useToast();
-  const { data, mutate } = useApi<{ terms: TermDTO[]; presets: TermPresetDTO[] }>("/api/terms");
-  const [school, setSchool] = useState(s.school ?? "");
+  const { data, mutate } = useApi<TermListDTO>("/api/terms");
   const [custom, setCustom] = useState(false);
   const added = async () => {
     setCustom(false);
@@ -149,18 +149,19 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
   };
   const current = data?.terms.find((t) => t.id === s.currentTermId);
   // Offered only for the school the student saved, never by default.
-  const offered = presetsFor(data?.presets, s.school, data?.terms);
+  const offered = presetsFor(data?.schoolPresets, s.school, data?.terms);
+  const typical = templatesFor(data?.typical, data?.terms);
   return (
     <Group id="term" title="School and term" description="Optional. With term dates, “Week 5” and “finals week” in a syllabus become real dates; without them those items stay “to be announced”.">
       <div className="space-y-4">
-        <Field label="School">
-          {(id) => (
-            <div className="flex gap-2">
-              <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} placeholder="Your school or university" autoComplete="organization" className="max-w-xs" />
-              {school !== (s.school ?? "") && <Button onClick={() => save({ school: school.trim() || null })}>Save</Button>}
-            </div>
-          )}
-        </Field>
+        <SchoolPicker
+          school={data?.school ?? null}
+          name={s.school}
+          onPick={async (pick: SchoolPick) => {
+            await save(pick, "School saved");
+            await mutate();
+          }}
+        />
         {data && data.terms.length > 0 && (
           <Field label="Current term" hint={current ? `${current.startDate} – ${current.endDate}${current.week1Start ? ` · week 1 begins ${current.week1Start}` : ""}${current.finalsStart ? ` · finals ${current.finalsStart} – ${current.finalsEnd}` : ""}` : undefined}>
             {(id) => (
@@ -176,6 +177,7 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
           </Field>
         )}
         <SchoolPresets presets={offered} onAdded={added} />
+        <TypicalTerms templates={typical} school={data?.school?.name ?? "your school"} timezone={s.user.timezone} onAdded={added} />
         {custom ? (
           <TermForm timezone={s.user.timezone} onAdded={added} onCancel={() => setCustom(false)} />
         ) : (

@@ -141,6 +141,53 @@ export interface TermPresetDTO extends Omit<TermDTO, "id"> {
   schools: string[];
 }
 
+/** How a school divides its academic year, as it reports to IPEDS. */
+export type CalendarSystem = "semester" | "quarter" | "trimester" | "4-1-4" | "other" | "varies" | "continuous";
+
+/** A U.S. college from the federal IPEDS directory (id = IPEDS UNITID). */
+export interface SchoolDTO {
+  id: number;
+  name: string;
+  city: string;
+  state: string;
+  /** The school's web domain, e.g. "ucsd.edu". */
+  web: string | null;
+  calendar: CalendarSystem | null;
+  /** 4 = four-year, 2 = two-year. */
+  level: 2 | 4;
+}
+
+/** A term with typical dates for a calendar system, offered as an editable starting point. */
+export interface TermTemplateDTO {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  week1Start: string | null;
+  finalsStart: string | null;
+  finalsEnd: string | null;
+  /** The calendar system these dates are typical for. */
+  calendar: "semester" | "quarter" | "4-1-4";
+}
+
+/** GET /api/terms */
+export interface TermListDTO {
+  terms: TermDTO[];
+  /** Every published school calendar we have (filter by school name). */
+  presets: TermPresetDTO[];
+  /** The school saved in Settings, if any. */
+  school: SchoolDTO | null;
+  /** Published calendars for that school (verified dates). */
+  schoolPresets: TermPresetDTO[];
+  /** Typical dates for that school's calendar system, when it has no published calendar here. */
+  typical: TermTemplateDTO[];
+}
+
+export interface CanvasSchoolDTO {
+  name: string;
+  domain: string;
+}
+
 export interface IntegrationDTO {
   id: string;
   kind: string;
@@ -251,6 +298,10 @@ export interface SettingsDTO {
   allowAiForGmail: boolean;
   currentTermId: string | null;
   school: string | null;
+  /** IPEDS id of the school picked from the list (null when typed freely or not set). */
+  schoolId: number | null;
+  /** The student's Canvas address, e.g. "canvas.ucsd.edu", for links to its Calendar page. */
+  canvasDomain: string | null;
   onboardedAt: string | null;
   /** Path of the private ICS subscription feed (null = disabled). Append to the app origin. */
   calendarFeedPath: string | null;

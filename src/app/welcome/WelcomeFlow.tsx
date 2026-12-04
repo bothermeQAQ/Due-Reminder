@@ -6,11 +6,13 @@ import { api, useApi } from "@/lib/api";
 import { COURSE_COLORS } from "@/lib/course-colors";
 import { timeZoneOptions } from "@/lib/format";
 import { useClientValue } from "@/lib/use-client";
-import type { AppUserDTO, CourseDTO, IntegrationCatalogDTO, SettingsDTO, TermDTO, TermPresetDTO } from "@/lib/types";
+import type { AppUserDTO, CourseDTO, IntegrationCatalogDTO, SettingsDTO, TermListDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, Logo, Select, Switch, ToastProvider, cn, useToast } from "@/components/ui";
 import { WebAdd } from "@/components/sources/WebAdd";
 import { ImportPanel } from "@/components/sources/ImportPanel";
-import { SchoolPresets, TermForm, presetsFor } from "@/components/app/TermDates";
+import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
+import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
+import { CanvasCalendarLink } from "@/components/sources/CanvasCalendarLink";
 
 const STEPS = ["School and term", "Canvas", "Your courses", "Email", "Course materials", "Reminders"] as const;
 const zoneName = (z: string) => z.replace(/_/g, " ");
@@ -73,10 +75,9 @@ function Flow({ initial }: { initial: SettingsDTO }) {
   const toast = useToast();
   const [step, setStep] = useState(0);
   const { data: s, mutate } = useApi<SettingsDTO>("/api/settings", { fallbackData: initial });
-  const { data: terms, mutate: mutateTerms } = useApi<{ terms: TermDTO[]; presets: TermPresetDTO[] }>("/api/terms");
+  const { data: terms, mutate: mutateTerms } = useApi<TermListDTO>("/api/terms");
   const { data: catalog, mutate: mutateCatalog } = useApi<IntegrationCatalogDTO[]>("/api/integrations");
   const { data: courses, mutate: mutateCourses } = useApi<CourseDTO[]>("/api/courses");
-  const [school, setSchool] = useState(initial.school ?? "");
   const device = useClientValue<string | null>(() => Intl.DateTimeFormat().resolvedOptions().timeZone, null);
   const [tz, setTz] = useState(initial.user.timezone);
   const [termForm, setTermForm] = useState(false);
@@ -131,9 +132,14 @@ function Flow({ initial }: { initial: SettingsDTO }) {
         <>
           <StepTitle title="Where do you study?" sub="Everything here is optional and can be changed later in Settings." />
           <div className="max-w-lg space-y-5">
-            <Field label="School" hint="Optional. Only used to offer your school’s published term dates, if we have them.">
-              {(id) => <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} placeholder="Your school or university" autoComplete="organization" className="max-w-md" />}
-            </Field>
+            <SchoolPicker
+              school={terms?.school ?? null}
+              name={s.school}
+              onPick={async (pick: SchoolPick) => {
+                await api("/api/settings", { method: "PATCH", json: pick });
+                await Promise.all([mutate(), mutateTerms()]);
+              }}
+            />
             <Field label="Your time zone" hint={device && device !== tz ? <>This device is set to {zoneName(device)}. <button type="button" className="text-accent-text hover:underline" onClick={() => setTz(device)}>Use it</button></> : "Times are shown in this zone. Deadlines from a course in another zone keep that course’s time."}>
               {(id) => (
                 <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)} className="max-w-md">
@@ -165,7 +171,8 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                     )}
                   </Field>
                 )}
-                <SchoolPresets presets={presetsFor(terms.presets, school, terms.terms)} onAdded={termAdded} />
+                <SchoolPresets presets={presetsFor(terms.schoolPresets, s.school, terms.terms)} onAdded={termAdded} />
+                <TypicalTerms templates={templatesFor(terms.typical, terms.terms)} school={terms.school?.name ?? "your school"} timezone={tz} onAdded={termAdded} />
                 {termForm ? (
                   <TermForm timezone={tz} onAdded={termAdded} onCancel={() => setTermForm(false)} />
                 ) : (
@@ -181,7 +188,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
             onNext={async () => {
               setBusy(true);
               try {
-                await patch({ school: school.trim() || null, timezone: tz });
+                await patch({ timezone: tz });
                 next();
               } catch (e) {
                 setErr(e);
@@ -200,15 +207,15 @@ function Flow({ initial }: { initial: SettingsDTO }) {
           {canvasConnected ? (
             <p className="text-body text-accent-text">Canvas is connected and the first sync is done.</p>
           ) : (
-            <div className="grid gap-6 md:grid-cols-2">
-              <div>
-                <ol className="space-y-2 text-small text-ink-2">
-                  <li>1. Open your school’s Canvas in another tab and sign in there as usual.</li>
-                  <li>2. Click “Calendar” in the left menu, then “Calendar Feed” at the bottom right.</li>
-                  <li>3. Copy the link (it ends in .ics) and paste it here.</li>
-                </ol>
-                <p className="mt-3 text-small text-ink-3">Courses on another platform? There’s no direct connection for it yet. You can add syllabi and course websites in a later step, or add deadlines yourself.</p>
-              </div>
+            <div className="max-w-xl space-y-6">
+              <section>
+                <h2 className="mb-2 text-body font-medium text-ink">1. Open your Canvas calendar</h2>
+                <CanvasCalendarLink />
+              </section>
+              <section>
+                <h2 className="mb-1 text-body font-medium text-ink">2. Copy your Calendar Feed link</h2>
+                <p className="text-small text-ink-2">In Canvas Calendar, click “Calendar Feed” at the bottom right and copy the link. It ends in .ics.</p>
+              </section>
               <form
                 className="space-y-2"
                 onSubmit={async (e) => {
@@ -227,6 +234,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                   }
                 }}
               >
+                <h2 className="mb-2 text-body font-medium text-ink">3. Paste it here</h2>
                 <Field label="Calendar Feed link" hint="Stored encrypted; never shown again.">
                   {(id) => <Input id={id} value={feed} onChange={(e) => setFeed(e.target.value)} placeholder="https://…/feeds/calendars/user_….ics" autoComplete="off" spellCheck={false} />}
                 </Field>
@@ -235,6 +243,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                 </Button>
                 <ErrorText error={err} />
               </form>
+              <p className="text-small text-ink-3">Courses on another platform? There’s no direct connection for it yet. You can add syllabi and course websites in a later step, or add deadlines yourself.</p>
             </div>
           )}
           <Nav onBack={back} onNext={next} skip={canvasConnected ? undefined : next} nextLabel={canvasConnected ? "Continue" : "Continue without Canvas"} />

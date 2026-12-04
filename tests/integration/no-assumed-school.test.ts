@@ -8,7 +8,7 @@ import { createTestDb, createUser } from "../helpers/db";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
 import { signup } from "../../src/server/services/accounts";
-import { getSettings } from "../../src/server/services/settings";
+import { getSettings, updateSettings } from "../../src/server/services/settings";
 import { getDashboard } from "../../src/server/services/dashboard";
 import { ingestCandidates } from "../../src/server/engine/ingest";
 import { presetsForSchool } from "../../src/server/core/terms";
@@ -41,6 +41,29 @@ describe("published term calendars", () => {
   it("are offered only to students who name that school", () => {
     for (const name of ["UCSD", "uc san diego", "University of California, San Diego", " UC  San Diego "]) expect(presetsForSchool(name).length).toBeGreaterThan(0);
     for (const name of [null, "", "University of Toronto", "UC Berkeley", "San Diego State University"]) expect(presetsForSchool(name)).toHaveLength(0);
+  });
+});
+
+describe("a school picked from the U.S. list", () => {
+  it("saves its name and IPEDS id, and typing a name by hand clears the id", async () => {
+    const u = await createUser(db);
+    await updateSettings(db, u, { schoolId: 110680 });
+    let st = await getSettings(db, u);
+    expect(st).toMatchObject({ school: "University of California-San Diego", schoolId: 110680 });
+    // Its published calendar is found under the directory's spelling too.
+    expect(presetsForSchool(st.school).length).toBeGreaterThan(0);
+    await updateSettings(db, u, { school: "Some Other College" });
+    st = await getSettings(db, u);
+    expect(st).toMatchObject({ school: "Some Other College", schoolId: null });
+    await expect(updateSettings(db, u, { schoolId: 999999999 })).rejects.toThrow(/Unknown school/);
+  });
+
+  it("stores only the host of a Canvas address", async () => {
+    const u = await createUser(db);
+    await updateSettings(db, u, { canvasDomain: "https://canvas.ucsd.edu/calendar" });
+    expect((await getSettings(db, u)).canvasDomain).toBe("canvas.ucsd.edu");
+    await updateSettings(db, u, { canvasDomain: null });
+    expect((await getSettings(db, u)).canvasDomain).toBeNull();
   });
 });
 

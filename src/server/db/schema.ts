@@ -84,6 +84,10 @@ export const userSettings = pgTable("user_settings", {
   currentTermId: uuid("current_term_id"),
   /** Free text, e.g. "UC San Diego" (used for guides and term presets). */
   school: text("school"),
+  /** IPEDS UNITID when the school was picked from the U.S. list (gives its calendar system). */
+  schoolId: integer("school_id"),
+  /** The student's Canvas host, e.g. "canvas.ucsd.edu", for links straight to its Calendar page. */
+  canvasDomain: text("canvas_domain"),
   /** Set when the user finishes (or skips) onboarding. */
   onboardedAt: ts("onboarded_at"),
   /** Secret token for the personal ICS subscription URL (null = disabled). */

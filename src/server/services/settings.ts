@@ -8,6 +8,7 @@ import { courses, integrations, pushSubscriptions, tasks, terms, userSettings, u
 import { ApiError } from "../errors";
 import { normalizeCourseCode } from "../core/normalize";
 import { TERM_PRESETS } from "../core/terms";
+import { schoolById } from "../core/schools";
 import { canvasOAuthConfigs } from "../adapters/canvas-api";
 import { googleOAuthConfig } from "../adapters/gmail";
 import { findTesseract } from "../adapters/syllabus";
@@ -45,6 +46,8 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
     allowAiForGmail: s.allowAiForGmail,
     currentTermId: s.currentTermId,
     school: s.school,
+    schoolId: s.schoolId,
+    canvasDomain: s.canvasDomain,
     onboardedAt: s.onboardedAt?.toISOString() ?? null,
     calendarFeedPath: s.calendarToken ? `/api/calendar/${s.calendarToken}` : null,
     capabilities: {
@@ -79,6 +82,10 @@ export const settingsPatchSchema = z.object({
   allowAiForGmail: z.boolean().optional(),
   currentTermId: z.string().uuid().nullable().optional(),
   school: z.string().trim().max(120).nullable().optional(),
+  /** A school from the U.S. list (IPEDS id); also sets `school` to its name unless one is given. */
+  schoolId: z.number().int().positive().nullable().optional(),
+  /** A Canvas address such as "canvas.ucsd.edu" (a pasted https:// URL is reduced to its host). */
+  canvasDomain: z.string().trim().max(200).nullable().optional(),
   /** true = mark onboarding finished (or skipped). */
   onboarded: z.boolean().optional(),
 });
@@ -97,10 +104,20 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
     throw new ApiError(400, "Enable AI processing first.");
   }
-  const { name: _n, timezone: _t, onboarded, ...rest } = patch;
+  const { name: _n, timezone: _t, onboarded, schoolId, canvasDomain, ...rest } = patch;
   void _n;
   void _t;
   const set: Partial<typeof userSettings.$inferInsert> = { ...rest };
+  if (schoolId !== undefined) {
+    const picked = schoolById(schoolId);
+    if (schoolId !== null && !picked) throw new ApiError(400, "Unknown school.");
+    set.schoolId = schoolId;
+    if (patch.school === undefined) set.school = picked?.name ?? null;
+  } else if (patch.school !== undefined) {
+    // A name typed by hand no longer points at a school from the list.
+    set.schoolId = null;
+  }
+  if (canvasDomain !== undefined) set.canvasDomain = canvasDomain === null || canvasDomain === "" ? null : canvasHost(canvasDomain);
   if (rest.reminderOffsets) set.reminderOffsets = [...new Set(rest.reminderOffsets)].sort((a, b) => b - a);
   if (onboarded !== undefined) set.onboardedAt = onboarded ? new Date() : null;
   if (Object.keys(set).length) {
@@ -120,6 +137,13 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
         .where(and(auto, sql`${integrations.kind} <> 'gradescope'`));
     }
   }
+}
+
+/** "https://canvas.ucsd.edu/calendar" or "canvas.ucsd.edu" → "canvas.ucsd.edu". */
+export function canvasHost(input: string): string {
+  const host = input.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split(/[/?#]/)[0].replace(/:\d+$/, "");
+  if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) throw new ApiError(400, "That doesn’t look like a Canvas address, such as canvas.school.edu.");
+  return host;
 }
 
 /** Create (or rotate) the secret token behind the personal ICS subscription URL. */

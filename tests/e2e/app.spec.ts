@@ -174,6 +174,33 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
   await expect(page.getByText("No deadlines to show yet. Connect a source or add a task.")).toBeVisible();
 });
 
+test("onboarding finds a U.S. school and offers typical term dates to check before adding", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("Email").fill(`e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.edu`);
+  await page.getByLabel("Password").fill("e2e-password-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/welcome/);
+  // Typing before the page is interactive is lost, so retry until the search answers.
+  await expect(async () => {
+    await page.getByLabel("School").fill("ohio state");
+    await expect(page.getByRole("option", { name: /Ohio State University-Main Campus/ })).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await page.getByRole("option", { name: /Ohio State University-Main Campus/ }).click();
+  await expect(page.getByText("Columbus, OH · Semesters")).toBeVisible();
+  await expect(page.getByText(/Typical semester dates/)).toBeVisible();
+  // Typical dates open in the form, prefilled, so they're checked before anything is saved.
+  await page.locator("button[aria-pressed]").first().click();
+  await expect(page.getByLabel("Term name")).toHaveValue(/^(Fall|Spring) \d{4}$/);
+  await expect(page.getByLabel("Term starts")).not.toHaveValue("");
+  await page.getByRole("button", { name: "Add term" }).click();
+  await expect(page.getByLabel("Current term")).toBeVisible();
+  // A school that isn't listed can still be typed in.
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByLabel("School").fill("Zzyzx Night College");
+  await page.getByRole("option", { name: /isn’t listed/ }).click();
+  await expect(page.getByText("Zzyzx Night College")).toBeVisible();
+});
+
 test("the landing preview is the real task row: checking a sample task works without an account", async ({ page }) => {
   await page.goto("/");
   const preview = page.getByRole("region", { name: "Interactive sample workspace" });

@@ -15,7 +15,7 @@ export interface TermPreset extends TermInfo {
   schools: string[];
 }
 
-const UCSD = { school: "UC San Diego", schools: ["UC San Diego", "UCSD", "University of California, San Diego"] };
+const UCSD = { school: "UC San Diego", schools: ["UC San Diego", "UCSD", "University of California, San Diego", "University of California-San Diego"] };
 
 export const TERM_PRESETS: TermPreset[] = [
   {

@@ -121,6 +121,10 @@ export async function connectCanvasIcs(db: DB, user: User, rawUrl: string, label
       nextSyncAt: new Date(),
     })
     .returning();
+  // Remember where this student's Canvas is, for "Open Canvas Calendar" links later.
+  if (/\/feeds\/calendars\//.test(url)) {
+    await db.update(userSettings).set({ canvasDomain: host }).where(and(eq(userSettings.userId, user.id), isNull(userSettings.canvasDomain)));
+  }
   await runSync(db, row.id, user.id, "connect").catch(() => {});
   return (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!;
 }

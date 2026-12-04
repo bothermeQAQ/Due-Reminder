@@ -8,6 +8,7 @@ import { eventIso } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { IntegrationCatalogDTO, IntegrationDTO, TaskDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, LinkButton, Note, PageTitle, Skeleton, StatusLine, cn, useToast } from "@/components/ui";
+import { CanvasCalendarLink } from "@/components/sources/CanvasCalendarLink";
 import { useAppData } from "@/components/app/AppData";
 import { SourceIcon } from "@/components/ui/SourceIcon";
 import { WebAdd } from "@/components/sources/WebAdd";
@@ -230,16 +231,22 @@ export default function SourcesPage() {
             )}
             {canvas!.connections.some((c) => c.kind === "canvas_ics") && <CanvasFeedReport tz={tz} />}
             {!canvas!.connections.some((c) => c.kind === "canvas_ics") && (
-              <>
-                <CanvasConnect disabledReason={method(canvas, "canvas_ics")?.available ? undefined : method(canvas, "canvas_ics")?.unavailableReason} />
-                <Disclosure summary="Where to find the feed link">
-                  <Steps steps={[
-                    <>Sign in to your school’s Canvas and open Calendar.</>,
-                    <>Select your courses in the sidebar, then open Calendar Feed.</>,
-                    <>Copy the .ics link and paste it above.</>,
-                  ]} />
-                </Disclosure>
-              </>
+              <ol className="space-y-5">
+                {!user.isDemo && (
+                  <li>
+                    <h3 className="mb-2 text-body font-medium text-ink">1. Open your Canvas calendar</h3>
+                    <CanvasCalendarLink />
+                  </li>
+                )}
+                <li>
+                  <h3 className="mb-1 text-body font-medium text-ink">{user.isDemo ? "1." : "2."} Copy your Calendar Feed link</h3>
+                  <p className="text-small text-ink-2">In Canvas Calendar, click “Calendar Feed” at the bottom right and copy the link. It ends in .ics.</p>
+                </li>
+                <li>
+                  <h3 className="mb-2 text-body font-medium text-ink">{user.isDemo ? "2." : "3."} Paste it here</h3>
+                  <CanvasConnect disabledReason={method(canvas, "canvas_ics")?.available ? undefined : method(canvas, "canvas_ics")?.unavailableReason} />
+                </li>
+              </ol>
             )}
             {!user.isDemo && (
               <Disclosure summary="Advanced: Canvas API token (optional)">
