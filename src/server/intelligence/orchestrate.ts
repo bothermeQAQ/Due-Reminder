@@ -37,6 +37,8 @@ export interface RunOutcome {
   /** Whether trying again later may help. */
   retryable: boolean;
   extraction: ValidatedExtraction | null;
+  /** The chunks' answers merged, before validation: for benchmark recordings, never stored. */
+  raw?: Record<string, unknown>;
   usage: RunUsage;
   chunks: number;
   model: string | null;
@@ -187,8 +189,8 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
 
   const merged = mergeChunkOutputs(outputs);
   const extraction = validateExtraction(merged, input.documents, ctxOf(input));
-  if (!extraction.ok) return done("failed", "validation", extraction.issues[0]?.message ?? "Invalid result.", false, null, chunks.length);
-  return done("succeeded", null, null, false, extraction, chunks.length);
+  if (!extraction.ok) return { ...done("failed", "validation", extraction.issues[0]?.message ?? "Invalid result.", false, null, chunks.length), raw: merged };
+  return { ...done("succeeded", null, null, false, extraction, chunks.length), raw: merged };
 }
 
 function ctxOf(input: RunInput) {

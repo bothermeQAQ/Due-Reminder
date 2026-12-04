@@ -1,0 +1,2625 @@
+{
+ "label": "gemini-4-neon-fixes-part1",
+ "root": ".",
+ "commit": "6b7615c + uncommitted changes",
+ "ranAt": "2026-12-04T23:37:08.711Z",
+ "kind": "measured",
+ "cases": [
+  {
+   "id": "berkeley-stat243-fa26",
+   "split": "heldout",
+   "sourceType": "web",
+   "difficulty": "hard",
+   "institution": "UC Berkeley",
+   "course": "Stat 243 (Statistical Computing)",
+   "counts": {
+    "truth": 32,
+    "required": 23,
+    "found": 28,
+    "requiredFound": 20,
+    "produced": 42,
+    "ignored": 4,
+    "falsePositives": 10,
+    "dated": 32,
+    "dateCorrect": 20,
+    "dateWrong": 0,
+    "dateMissing": 8,
+    "openDates": 0,
+    "openHandled": 0,
+    "inventedDates": 0,
+    "timed": 6,
+    "timeCorrect": 0,
+    "timeWrong": 0,
+    "timeMissing": 6,
+    "untimed": 26,
+    "inventedTimes": 0,
+    "nonRequired": 9,
+    "nonRequiredMarked": 0,
+    "confidentErrors": 0,
+    "confidentPhantoms": 0
+   },
+   "items": [
+    {
+     "title": "Activity 1",
+     "date": "2026-08-28",
+     "time": null,
+     "requirement": "required",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Activity 3",
+     "date": "2026-08-28",
+     "time": null,
+     "requirement": "required",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Activity 2",
+     "date": "2026-08-28",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Assignment 1",
+     "date": "2026-08-31",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 1",
+      "due": "2026-08-31",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Assignment 2",
+     "date": "2026-09-04",
+     "time": null,
+     "requirement": "required",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Problem Set 1",
+     "date": "2026-09-11",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 1",
+      "due": "2026-09-11",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Sep 16."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 2",
+     "date": "2026-09-25",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 2",
+      "due": "2026-09-25",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Sep 30."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 3",
+     "date": "2026-10-07",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 3",
+      "due": "2026-10-07",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Oct 14."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 4",
+     "date": "2026-10-16",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 4",
+      "due": "2026-10-16",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Oct 19."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 5",
+     "date": "2026-10-30",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 5",
+      "due": "2026-10-30",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Nov 4."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 6",
+     "date": "2026-11-06",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 6",
+      "due": "2026-11-06",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Nov 11."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 7",
+     "date": "2026-11-13",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 7",
+      "due": "2026-11-13",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Nov 18."
+      ]
+     }
+    },
+    {
+     "title": "Problem Set 8",
+     "date": "2026-12-04",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Problem Set 8",
+      "due": "2026-12-04",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row.",
+       "Also listed for Dec 9."
+      ]
+     }
+    },
+    {
+     "title": "Mini-Project",
+     "date": "2026-12-16",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Project",
+      "due": "2026-12-16",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 1",
+     "date": "2026-09-11",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 1",
+      "due": "2026-09-07 → 2026-09-13",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 3 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 2",
+     "date": "2026-09-25",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 2",
+      "due": "2026-09-21 → 2026-09-27",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 5 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 3",
+     "date": "2026-10-09",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 3",
+      "due": "2026-10-05 → 2026-10-11",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 7 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 4",
+     "date": "2026-10-16",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 4",
+      "due": "2026-10-12 → 2026-10-18",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 8 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 5",
+     "date": "2026-10-30",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 5",
+      "due": "2026-10-26 → 2026-11-01",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 10 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 6",
+     "date": "2026-11-06",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 6",
+      "due": "2026-11-02 → 2026-11-08",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 11 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 7",
+     "date": "2026-11-13",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 7",
+      "due": "2026-11-09 → 2026-11-15",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 12 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 8",
+     "date": "2026-12-04",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "missing",
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 8",
+      "due": "2026-11-30 → 2026-12-06",
+      "status": "week_only",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Listed under Week 15 without a specific date."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 1 makeup",
+     "date": "2026-09-16",
+     "time": "10:00",
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-09-16",
+      "status": "time_assumed",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Sep 14 - Wed Sep 16 (10 am: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 2 makeup",
+     "date": "2026-09-30",
+     "time": "10:00",
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-09-30",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Sep 28 - Wed Sep 30 (10 am: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 3 makeup",
+     "date": "2026-10-14",
+     "time": "10:00",
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-10-14",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Oct 12 - Wed Oct 14 (10 am: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 4 makeup",
+     "date": "2026-10-19",
+     "time": null,
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-10-19",
+      "status": "time_assumed",
+      "confidence": 0.55,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 5 makeup",
+     "date": "2026-11-04",
+     "time": "10:00",
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-11-04",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Nov 2 - Wed Nov 4 (10 am: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 6 makeup",
+     "date": "2026-11-11",
+     "time": "10:00",
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-11-11",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Nov 9 - Wed Nov 11 (10 am: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 7 makeup",
+     "date": "2026-11-18",
+     "time": "10:00",
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-11-18",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Nov 16 - Wed Nov 18 (10 am: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 8 makeup",
+     "date": "2026-12-09",
+     "time": null,
+     "requirement": "optional",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": false,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz",
+      "due": "2026-12-09",
+      "status": "time_assumed",
+      "confidence": 0.5,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Window Mon Dec 7 - Wed Dec 9: due at the end of the window.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "243A exam",
+     "date": "2026-10-12",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Exam",
+      "due": "2026-10-12",
+      "status": "time_assumed",
+      "confidence": 0.65,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Exam time not stated.",
+       "Date taken from the schedule row."
+      ]
+     }
+    },
+    {
+     "title": "243B exam",
+     "date": "2026-11-23",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Exam",
+      "due": "2026-11-23",
+      "status": "time_assumed",
+      "confidence": 0.65,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Exam time not stated."
+      ]
+     }
+    }
+   ],
+   "unmatched": [
+    {
+     "title": "Lab 0",
+     "due": "2026-08-28",
+     "status": "time_assumed",
+     "confidence": 0.6,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row."
+     ],
+     "ignored": true,
+     "trusted": false
+    },
+    {
+     "title": "Lab 1",
+     "due": "2026-09-04",
+     "status": "time_assumed",
+     "confidence": 0.6,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row."
+     ],
+     "ignored": true,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 1",
+     "due": "2026-09-16",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Sep 14 - Wed Sep 16 (10 am: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Sep 11."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Lab 3",
+     "due": "2026-09-18",
+     "status": "time_assumed",
+     "confidence": 0.6,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row."
+     ],
+     "ignored": true,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 2",
+     "due": "2026-09-30",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Sep 28 - Wed Sep 30 (10 am: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Sep 25."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Lab 5",
+     "due": "2026-10-02",
+     "status": "time_assumed",
+     "confidence": 0.6,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row."
+     ],
+     "ignored": true,
+     "trusted": false
+    },
+    {
+     "title": "Lab",
+     "due": "2026-10-09",
+     "status": "time_assumed",
+     "confidence": 0.65,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 3",
+     "due": "2026-10-14",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Oct 12 - Wed Oct 14 (10 am: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Oct 7."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 4",
+     "due": "2026-10-19",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row.",
+      "Also listed for Oct 16."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 5",
+     "due": "2026-11-04",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Nov 2 - Wed Nov 4 (10 am: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Oct 30."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 6",
+     "due": "2026-11-11",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Nov 9 - Wed Nov 11 (10 am: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Nov 6."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 7",
+     "due": "2026-11-18",
+     "status": "time_assumed",
+     "confidence": 0.5,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Nov 16 - Wed Nov 18 (10 am: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Nov 13."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Lab",
+     "due": "2026-11-20",
+     "status": "time_assumed",
+     "confidence": 0.55,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "No time given — shown as due end of day.",
+      "Date taken from the schedule row."
+     ],
+     "ignored": false,
+     "trusted": false
+    },
+    {
+     "title": "Problem Set 8",
+     "due": "2026-12-09",
+     "status": "time_assumed",
+     "confidence": 0.45,
+     "extractor": "rules",
+     "requirement": null,
+     "warnings": [
+      "Window Mon Dec 7 - Wed Dec 9: due at the end of the window.",
+      "Date taken from the schedule row.",
+      "Also listed for Dec 4."
+     ],
+     "ignored": false,
+     "trusted": false
+    }
+   ]
+  }
+ ],
+ "simulated": [],
+ "semantic": {
+  "provider": "gemini",
+  "model": "gemini-4-neon",
+  "cases": [
+   {
+    "id": "berkeley-stat243-fa26",
+    "split": "heldout",
+    "sourceType": "web",
+    "difficulty": "hard",
+    "institution": "UC Berkeley",
+    "course": "Stat 243 (Statistical Computing)",
+    "counts": {
+     "truth": 32,
+     "required": 23,
+     "found": 32,
+     "requiredFound": 23,
+     "produced": 41,
+     "ignored": 7,
+     "falsePositives": 2,
+     "dated": 32,
+     "dateCorrect": 32,
+     "dateWrong": 0,
+     "dateMissing": 0,
+     "openDates": 0,
+     "openHandled": 0,
+     "inventedDates": 0,
+     "timed": 6,
+     "timeCorrect": 6,
+     "timeWrong": 0,
+     "timeMissing": 0,
+     "untimed": 26,
+     "inventedTimes": 0,
+     "nonRequired": 9,
+     "nonRequiredMarked": 9,
+     "confidentErrors": 0,
+     "confidentPhantoms": 0
+    },
+    "items": [
+     {
+      "title": "Activity 1",
+      "date": "2026-08-28",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Activity 1: Class Survey",
+       "due": "2026-08-28",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Activity 3",
+      "date": "2026-08-28",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Activity 3: Login to github.berkeley.edu with your CalNet credentials",
+       "due": "2026-08-28",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Activity 2",
+      "date": "2026-08-28",
+      "time": null,
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Activity 2: UNIX basics tutorial",
+       "due": "2026-08-28",
+       "status": "time_assumed",
+       "confidence": 0.45,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Assignment 1",
+      "date": "2026-08-31",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 1",
+       "due": "2026-08-31",
+       "status": "time_assumed",
+       "confidence": 0.6,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row."
+       ]
+      }
+     },
+     {
+      "title": "Assignment 2",
+      "date": "2026-09-04",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 2: Regex tutorial and exercises",
+       "due": "2026-09-04",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Problem Set 1",
+      "date": "2026-09-11",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 1",
+       "due": "2026-09-11",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Sep 16."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 2",
+      "date": "2026-09-25",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 2",
+       "due": "2026-09-25",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Sep 30."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 3",
+      "date": "2026-10-07",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 3",
+       "due": "2026-10-07",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Oct 14."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 4",
+      "date": "2026-10-16",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 4",
+       "due": "2026-10-16",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Oct 19."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 5",
+      "date": "2026-10-30",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 5",
+       "due": "2026-10-30",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Nov 4."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 6",
+      "date": "2026-11-06",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 6",
+       "due": "2026-11-06",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Nov 11."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 7",
+      "date": "2026-11-13",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 7",
+       "due": "2026-11-13",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Nov 18."
+       ]
+      }
+     },
+     {
+      "title": "Problem Set 8",
+      "date": "2026-12-04",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Problem Set 8",
+       "due": "2026-12-04",
+       "status": "time_assumed",
+       "confidence": 0.5,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row.",
+        "Also listed for Dec 9."
+       ]
+      }
+     },
+     {
+      "title": "Mini-Project",
+      "date": "2026-12-16",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Project",
+       "due": "2026-12-16",
+       "status": "time_assumed",
+       "confidence": 0.6,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day.",
+        "Date taken from the schedule row."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 1",
+      "date": "2026-09-11",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 1: PS 1 Quiz",
+       "due": "2026-09-11",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 2",
+      "date": "2026-09-25",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 2: PS 2 Quiz",
+       "due": "2026-09-25",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 3",
+      "date": "2026-10-09",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 3: PS 3 Quiz",
+       "due": "2026-10-09",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 4",
+      "date": "2026-10-16",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 4: PS 4 Quiz",
+       "due": "2026-10-16",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 5",
+      "date": "2026-10-30",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 5: PS 5 Quiz",
+       "due": "2026-10-30",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 6",
+      "date": "2026-11-06",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 6: PS 6 Quiz",
+       "due": "2026-11-06",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 7",
+      "date": "2026-11-13",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 7: PS 7 Quiz",
+       "due": "2026-11-13",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 8",
+      "date": "2026-12-04",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 8: PS 8 Quiz",
+       "due": "2026-12-04",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": []
+      }
+     },
+     {
+      "title": "Quiz 1 makeup",
+      "date": "2026-09-16",
+      "time": "10:00",
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 1alt: PS 1 Quiz Makeup/Retake",
+       "due": "2026-09-16 10:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 2 makeup",
+      "date": "2026-09-30",
+      "time": "10:00",
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 2alt: PS 2 Quiz Makeup/Retake",
+       "due": "2026-09-30 10:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 3 makeup",
+      "date": "2026-10-14",
+      "time": "10:00",
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 3alt: PS 3 Quiz Makeup/Retake",
+       "due": "2026-10-14 10:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 4 makeup",
+      "date": "2026-10-19",
+      "time": null,
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 4alt: PS 4 Quiz Makeup",
+       "due": "2026-10-19",
+       "status": "time_assumed",
+       "confidence": 0.45,
+       "extractor": "semantic",
+       "requirement": "conditional",
+       "warnings": [
+        "Only if: Makeup only (no retake option)"
+       ]
+      }
+     },
+     {
+      "title": "Quiz 5 makeup",
+      "date": "2026-11-04",
+      "time": "10:00",
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 5alt: PS 5 Quiz Makeup/Retake",
+       "due": "2026-11-04 10:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 6 makeup",
+      "date": "2026-11-11",
+      "time": "10:00",
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 6alt: PS 6 Quiz Makeup/Retake",
+       "due": "2026-11-11 10:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 7 makeup",
+      "date": "2026-11-18",
+      "time": "10:00",
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 7alt: PS 7 Quiz Makeup/Retake",
+       "due": "2026-11-18 10:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 8 makeup",
+      "date": "2026-12-09",
+      "time": null,
+      "requirement": "optional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 8alt: PS 8 Quiz Makeup/Retake",
+       "due": "2026-12-09",
+       "status": "time_assumed",
+       "confidence": 0.45,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ]
+      }
+     },
+     {
+      "title": "243A exam",
+      "date": "2026-10-12",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Exam",
+       "due": "2026-10-12",
+       "status": "time_assumed",
+       "confidence": 0.65,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Exam time not stated.",
+        "Date taken from the schedule row."
+       ]
+      }
+     },
+     {
+      "title": "243B exam",
+      "date": "2026-11-23",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Exam",
+       "due": "2026-11-23",
+       "status": "time_assumed",
+       "confidence": 0.65,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Exam time not stated."
+       ]
+      }
+     }
+    ],
+    "unmatched": [
+     {
+      "title": "Lab 0: Software installation/setup and UNIX-style command line basics",
+      "due": "2026-08-28",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "optional",
+      "warnings": [
+       "Optional."
+      ],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "Event 1: Library Introduction to LaTeX with Overleaf session",
+      "due": "2026-08-28 13:00",
+      "status": "confirmed",
+      "confidence": 0.5,
+      "extractor": "semantic",
+      "requirement": "optional",
+      "warnings": [
+       "Optional."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "Lab 1",
+      "due": "2026-09-04",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row."
+      ],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "Event 2: Library Introduction to LaTeX with Overleaf session",
+      "due": "2026-09-09 12:00",
+      "status": "confirmed",
+      "confidence": 0.5,
+      "extractor": "semantic",
+      "requirement": "optional",
+      "warnings": [
+       "Optional."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "Lab 2: Exceptions and Testing",
+      "due": "2026-09-11",
+      "status": "time_assumed",
+      "confidence": 0.55,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "Lab 3",
+      "due": "2026-09-18",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row."
+      ],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "Lab 4: Reproducibility",
+      "due": "2026-09-25",
+      "status": "time_assumed",
+      "confidence": 0.55,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "Lab 5",
+      "due": "2026-10-02",
+      "status": "time_assumed",
+      "confidence": 0.6,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day.",
+       "Date taken from the schedule row."
+      ],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "Lab 6: Simulation Studies",
+      "due": "2026-10-30",
+      "status": "time_assumed",
+      "confidence": 0.55,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [],
+      "ignored": true,
+      "trusted": false
+     }
+    ],
+    "run": {
+     "status": "succeeded",
+     "error": null,
+     "model": "gemini-4-neon",
+     "chunks": 1,
+     "usage": {
+      "requests": 1,
+      "retries": 0,
+      "inputTokens": 7864,
+      "outputTokens": 13531,
+      "reasoningTokens": 2365,
+      "cachedInputTokens": 0,
+      "costUsd": 0.226557
+     },
+     "ms": 74933,
+     "validation": {
+      "received": 41,
+      "kept": 41,
+      "dropped": 0,
+      "issues": []
+     }
+    },
+    "alone": {
+     "id": "berkeley-stat243-fa26",
+     "split": "heldout",
+     "sourceType": "web",
+     "difficulty": "hard",
+     "institution": "UC Berkeley",
+     "course": "Stat 243 (Statistical Computing)",
+     "counts": {
+      "truth": 32,
+      "required": 23,
+      "found": 32,
+      "requiredFound": 23,
+      "produced": 41,
+      "ignored": 7,
+      "falsePositives": 2,
+      "dated": 32,
+      "dateCorrect": 32,
+      "dateWrong": 0,
+      "dateMissing": 0,
+      "openDates": 0,
+      "openHandled": 0,
+      "inventedDates": 0,
+      "timed": 6,
+      "timeCorrect": 6,
+      "timeWrong": 0,
+      "timeMissing": 0,
+      "untimed": 26,
+      "inventedTimes": 0,
+      "nonRequired": 9,
+      "nonRequiredMarked": 9,
+      "confidentErrors": 0,
+      "confidentPhantoms": 0
+     },
+     "items": [
+      {
+       "title": "Activity 1",
+       "date": "2026-08-28",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Activity 1: Class Survey",
+        "due": "2026-08-28",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Activity 3",
+       "date": "2026-08-28",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Activity 3: Login to github.berkeley.edu with your CalNet credentials",
+        "due": "2026-08-28",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Activity 2",
+       "date": "2026-08-28",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Activity 2: UNIX basics tutorial",
+        "due": "2026-08-28",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Assignment 1",
+       "date": "2026-08-31",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 1: Bash shell tutorial and exercises",
+        "due": "2026-08-31",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 2",
+       "date": "2026-09-04",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 2: Regex tutorial and exercises",
+        "due": "2026-09-04",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 1",
+       "date": "2026-09-11",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 1",
+        "due": "2026-09-11",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 2",
+       "date": "2026-09-25",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 2",
+        "due": "2026-09-25",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 3",
+       "date": "2026-10-07",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 3",
+        "due": "2026-10-07",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 4",
+       "date": "2026-10-16",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 4",
+        "due": "2026-10-16",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 5",
+       "date": "2026-10-30",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 5",
+        "due": "2026-10-30",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 6",
+       "date": "2026-11-06",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 6",
+        "due": "2026-11-06",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 7",
+       "date": "2026-11-13",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 7",
+        "due": "2026-11-13",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Problem Set 8",
+       "date": "2026-12-04",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Problem Set 8",
+        "due": "2026-12-04",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Mini-Project",
+       "date": "2026-12-16",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Mini-Project",
+        "due": "2026-12-16",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 1",
+       "date": "2026-09-11",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 1: PS 1 Quiz",
+        "due": "2026-09-11",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 2",
+       "date": "2026-09-25",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 2: PS 2 Quiz",
+        "due": "2026-09-25",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 3",
+       "date": "2026-10-09",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 3: PS 3 Quiz",
+        "due": "2026-10-09",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 4",
+       "date": "2026-10-16",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 4: PS 4 Quiz",
+        "due": "2026-10-16",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 5",
+       "date": "2026-10-30",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 5: PS 5 Quiz",
+        "due": "2026-10-30",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 6",
+       "date": "2026-11-06",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 6: PS 6 Quiz",
+        "due": "2026-11-06",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 7",
+       "date": "2026-11-13",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 7: PS 7 Quiz",
+        "due": "2026-11-13",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 8",
+       "date": "2026-12-04",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 8: PS 8 Quiz",
+        "due": "2026-12-04",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 1 makeup",
+       "date": "2026-09-16",
+       "time": "10:00",
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 1alt: PS 1 Quiz Makeup/Retake",
+        "due": "2026-09-16 10:00",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Quiz 2 makeup",
+       "date": "2026-09-30",
+       "time": "10:00",
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 2alt: PS 2 Quiz Makeup/Retake",
+        "due": "2026-09-30 10:00",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Quiz 3 makeup",
+       "date": "2026-10-14",
+       "time": "10:00",
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 3alt: PS 3 Quiz Makeup/Retake",
+        "due": "2026-10-14 10:00",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Quiz 4 makeup",
+       "date": "2026-10-19",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 4alt: PS 4 Quiz Makeup",
+        "due": "2026-10-19",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "conditional",
+        "warnings": [
+         "Only if: Makeup only (no retake option)"
+        ]
+       }
+      },
+      {
+       "title": "Quiz 5 makeup",
+       "date": "2026-11-04",
+       "time": "10:00",
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 5alt: PS 5 Quiz Makeup/Retake",
+        "due": "2026-11-04 10:00",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Quiz 6 makeup",
+       "date": "2026-11-11",
+       "time": "10:00",
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 6alt: PS 6 Quiz Makeup/Retake",
+        "due": "2026-11-11 10:00",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Quiz 7 makeup",
+       "date": "2026-11-18",
+       "time": "10:00",
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 7alt: PS 7 Quiz Makeup/Retake",
+        "due": "2026-11-18 10:00",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Quiz 8 makeup",
+       "date": "2026-12-09",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 8alt: PS 8 Quiz Makeup/Retake",
+        "due": "2026-12-09",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "243A exam",
+       "date": "2026-10-12",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "243A Exam (in class)",
+        "due": "2026-10-12",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "243B exam",
+       "date": "2026-11-23",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "243B Exam (in class)",
+        "due": "2026-11-23",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      }
+     ],
+     "unmatched": [
+      {
+       "title": "Lab 0: Software installation/setup and UNIX-style command line basics",
+       "due": "2026-08-28",
+       "status": "time_assumed",
+       "confidence": 0.45,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ],
+       "ignored": true,
+       "trusted": false
+      },
+      {
+       "title": "Event 1: Library Introduction to LaTeX with Overleaf session",
+       "due": "2026-08-28 13:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Lab 1: Using Git and Quarto and problem set submission",
+       "due": "2026-09-04",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": true,
+       "trusted": false
+      },
+      {
+       "title": "Event 2: Library Introduction to LaTeX with Overleaf session",
+       "due": "2026-09-09 12:00",
+       "status": "confirmed",
+       "confidence": 0.5,
+       "extractor": "semantic",
+       "requirement": "optional",
+       "warnings": [
+        "Optional."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Lab 2: Exceptions and Testing",
+       "due": "2026-09-11",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": true,
+       "trusted": false
+      },
+      {
+       "title": "Lab 3: Debugging",
+       "due": "2026-09-18",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": true,
+       "trusted": false
+      },
+      {
+       "title": "Lab 4: Reproducibility",
+       "due": "2026-09-25",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": true,
+       "trusted": false
+      },
+      {
+       "title": "Lab 5: Linux Cluster/Slurm",
+       "due": "2026-10-02",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": true,
+       "trusted": false
+      },
+      {
+       "title": "Lab 6: Simulation Studies",
+       "due": "2026-10-30",
+       "status": "time_assumed",
+       "confidence": 0.55,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": true,
+       "trusted": false
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

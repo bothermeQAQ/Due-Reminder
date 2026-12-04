@@ -72,7 +72,17 @@ export function normalizeForMatch(s: string): string {
 
 /** Whole text of a document as the model sees it, normalised for quote checks. */
 export function documentText(doc: SourceDocument): string {
-  return normalizeForMatch(doc.blocks.map(blockLine).join("\n"));
+  // The lines a chunk shows the model, table headers included: a quote from a header is in the source.
+  const lines: string[] = [];
+  let header = "";
+  for (const b of doc.blocks) {
+    if (b.kind === "table_row" && b.header?.length) {
+      const head = `| ${b.header.join(" | ")} |`;
+      if (head !== header) lines.push((header = head));
+    }
+    lines.push(blockLine(b));
+  }
+  return normalizeForMatch(lines.join("\n"));
 }
 
 /** Whether `quote` appears in `doc`. Tolerates the ellipsis a model may use to skip words. */

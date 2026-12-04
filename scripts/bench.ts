@@ -406,7 +406,7 @@ async function liveProvider(): Promise<{ provider: unknown; config: ReturnType<I
 
 /** Rules plus a reading by the configured provider, through the production path. MEASURED. */
 async function runLive(live: { provider: unknown; config: unknown }, rules: Candidate[], courseCode: string | null, truth: Truth, snap: Snapshot, dump?: string): Promise<{ candidates: Candidate[]; alone: Candidate[]; run: LiveRun }> {
-  const { runSemanticExtraction } = await load<{ runSemanticExtraction: (input: unknown) => Promise<{ status: LiveRun["status"]; error: string | null; model: string | null; chunks: number; usage: LiveRun["usage"]; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[]; issues: Array<{ code: string; message: string }>; dropped: number; received: number } | null; timings: { totalMs: number } }> }>(HERE, "src/server/intelligence/orchestrate.ts");
+  const { runSemanticExtraction } = await load<{ runSemanticExtraction: (input: unknown) => Promise<{ status: LiveRun["status"]; error: string | null; model: string | null; chunks: number; usage: LiveRun["usage"]; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[]; issues: Array<{ code: string; message: string }>; dropped: number; received: number } | null; raw?: unknown; timings: { totalMs: number } }> }>(HERE, "src/server/intelligence/orchestrate.ts");
   const { materialize } = await load<{ materialize: (items: unknown[], ctx: unknown) => Candidate[] }>(HERE, "src/server/intelligence/materialize.ts");
   const { reconcileSemantic } = await load<{ reconcileSemantic: (rules: Candidate[], semantic: Candidate[]) => { candidates: Candidate[] } }>(HERE, "src/server/intelligence/merge.ts");
   const { toSourceDocuments } = await load<{ toSourceDocuments: (docs: unknown[]) => unknown[] }>(HERE, "src/server/intelligence/service.ts");
@@ -422,7 +422,7 @@ async function runLive(live: { provider: unknown; config: unknown }, rules: Cand
   const semantic = materialize(x.obligations, { timezone: tz, term: truth.term, sourceType: snap.kind === "pdf" ? "syllabus_pdf" : snap.kind, externalIdPrefix: "bench", documents });
   if (dump) {
     mkdirSync(dump, { recursive: true });
-    writeFileSync(path.join(dump, `${truth.id}.json`), JSON.stringify({ run, extraction: x, materialized: semantic }, null, 1));
+    writeFileSync(path.join(dump, `${truth.id}.json`), JSON.stringify({ run, raw: out.raw, extraction: x, materialized: semantic }, null, 1));
   }
   return { candidates: reconcileSemantic(rules, semantic).candidates, alone: semantic, run };
 }
@@ -435,7 +435,7 @@ async function runLive(live: { provider: unknown; config: unknown }, rules: Cand
 async function runReplay(dir: string, rules: Candidate[], truth: Truth, snap: Snapshot): Promise<{ candidates: Candidate[]; alone: Candidate[]; run: LiveRun } | null> {
   const file = path.join(dir, `${truth.id}.json`);
   if (!existsSync(file)) return null;
-  const rec = JSON.parse(readFileSync(file, "utf8")) as { run: LiveRun; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[] } };
+  const rec = JSON.parse(readFileSync(file, "utf8")) as { run: LiveRun; raw?: unknown; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[] } };
   const { validateExtraction } = await load<{ validateExtraction: (raw: unknown, docs: unknown[], ctx: unknown) => { ok: boolean; obligations: unknown[]; issues: Array<{ code: string; message: string }>; dropped: number; received: number } }>(HERE, "src/server/intelligence/validate.ts");
   const { materialize } = await load<{ materialize: (items: unknown[], ctx: unknown) => Candidate[] }>(HERE, "src/server/intelligence/materialize.ts");
   const { reconcileSemantic } = await load<{ reconcileSemantic: (rules: Candidate[], semantic: Candidate[]) => { candidates: Candidate[] } }>(HERE, "src/server/intelligence/merge.ts");
@@ -443,7 +443,9 @@ async function runReplay(dir: string, rules: Candidate[], truth: Truth, snap: Sn
   const { CONTRACT_VERSION } = await load<{ CONTRACT_VERSION: string }>(HERE, "src/server/intelligence/versions.ts");
   const tz = truth.term.timezone;
   const documents = toSourceDocuments(snap.docs);
-  const x = validateExtraction({ contractVersion: CONTRACT_VERSION, obligations: rec.extraction.obligations, meetings: rec.extraction.meetings, policies: rec.extraction.policies }, documents, { timezone: tz, term: truth.term, reference: DateTime.fromISO(truth.reference, { zone: tz }) });
+  // The provider's own answer when it was recorded; older recordings hold only the validated reading.
+  const input = rec.raw ?? { contractVersion: CONTRACT_VERSION, obligations: rec.extraction.obligations, meetings: rec.extraction.meetings, policies: rec.extraction.policies };
+  const x = validateExtraction(input, documents, { timezone: tz, term: truth.term, reference: DateTime.fromISO(truth.reference, { zone: tz }) });
   const run: LiveRun = { ...rec.run, replayed: true, validation: { received: x.received, kept: x.obligations.length, dropped: x.dropped, issues: x.issues.map((i) => ({ code: i.code, message: i.message })) } };
   const semantic = materialize(x.obligations, { timezone: tz, term: truth.term, sourceType: snap.kind === "pdf" ? "syllabus_pdf" : snap.kind, externalIdPrefix: "bench", documents });
   return { candidates: reconcileSemantic(rules, semantic).candidates, alone: semantic, run };

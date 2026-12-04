@@ -6,8 +6,9 @@ How the benchmark works: [README.md](README.md). Raw results: `results/*.json`.
 
 Every number here is **measured** unless marked **simulated**. The sections up to "Known gaps" are
 the rule-based extractor. The first real model reading (Gemini 4 Neon) is in
-[Gemini 4 Neon, first reading](#gemini-4-neon-first-reading), and the second, AI-first, in
-[Gemini 4 Neon, AI-first](#gemini-4-neon-ai-first).
+[Gemini 4 Neon, first reading](#gemini-4-neon-first-reading), the second, AI-first, in
+[Gemini 4 Neon, AI-first](#gemini-4-neon-ai-first), and the fixes after it in
+[Fixes after the AI-first run](#fixes-after-the-ai-first-run).
 
 - **Baseline**: commit 41c3c01, before V2.
 - **V2**: the V2 engine at commit da45dce (rule-based; semantic extraction off, as in production).
@@ -263,3 +264,65 @@ The new reading was a little worse than the first on these two courses (below).
 
 Input was about the same (87,203 and 88,587 tokens). Thinking went from 78% of output to 32%, and no
 reading was cut off. The four new readings cost $0.78, plus a $0.0008 probe of the thinking setting.
+
+## Fixes after the AI-first run
+
+**Measured** on 2026-12-04: one new reading each of Berkeley, DSC 190 and DSC 180A, scored through
+the final code. Raw results: `results/gemini-4-neon-fixes-part1.json` to `-part3.json` (the live runs)
+and `results/gemini-4-neon-fixes.json` (the same readings, recorded with Gemini's own answer, run
+through the final code with no request). Instructions and processing version 1.2.0. Not enabled in
+production.
+
+**What changed.**
+- Validation reads either end of a written date range.
+- A series count or end the source doesn't give leaves the series unresolved, instead of running it
+  to the end of term.
+- A relative item's time is checked like any other. A relative date that would fall on a holiday is
+  left open.
+- Quotes from a table's header are found: the model is shown headers, but validation didn't check
+  them.
+- A time stated once in a course-wide rule supports the items on the days that rule names.
+- A reading item that names several deliverables the rules found apart stays several items, and the
+  instructions ask for one item per deliverable.
+- Required, optional and conditional work under one name are never merged.
+
+**Integrity.**
+- Each defect has a unit test that fails on the previous code.
+- The table-header bug turned up while inspecting the new DSC 180A reading (a dev case). Its fix is
+  general.
+- One attempt per request. DSC 190 ran with 7,000 output tokens per request instead of 16,000, so
+  the worst case stayed within the $1 budget; no request reached that limit.
+
+**The same three courses, AI-first with rules:**
+
+| | Found | Precision | Right date | Right time | Invented time | Invented date | Optional/conditional marked |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| AI-first run (`6b7615c`) | 78/78 | 93% | 67/75 | 33/40 | 7 | 1 | 19/19 |
+| **New readings, final code** | **78/78** | **96%** | **75/75** | **40/40** | **0** | **0** | 19/19 |
+
+- Berkeley: the seven makeup windows now keep their dates and 10 AM times, still optional (32/32
+  dates, 6/6 times; before, 25/32 and 0/6).
+- DSC 190: no Assignments 9–12. Redemption quizzes have no invented time, and Quiz 8's, which would
+  fall on Thanksgiving, is left open.
+- DSC 180A: Q1 Project and Q2 Project Proposal are separate items, both at 11:59 PM. Gemini alone now
+  keeps 10 of 18 times (2 before), because its quotes from the table header are accepted.
+- The first readings of all six courses, run through the final code, stay at 105/105 found and 100%
+  precision; invented times fall from 8 to 1, invented dates from 1 to 0.
+
+**Left:**
+- DSC 190: Gemini still reports Assignments 3–8 as a rule with a count the source doesn't give. It
+  is now one undated item in Review: the one false positive here.
+- Berkeley: two optional library workshops reported (not in the label).
+- UIUC Homework 4 (first reading): Gemini quoted the Tuesday 9 PM homework rule as the Thursday
+  item's own evidence, and a time in any of an item's quotes is accepted. Not one of the defects
+  addressed here.
+- DSC 180A: abbreviated titles ("MA 1") still count as misses when the reading is scored alone.
+
+**Usage:**
+
+| Case | Input | Output (thinking) | Cost | Seconds |
+|---|---:|---:|---:|---:|
+| UC Berkeley Stat 243 | 7,864 | 13,531 (2,365) | $0.227 | 74.9 |
+| UCSD DSC 190 (5 chunks) | 64,956 | 10,678 (5,337) | $0.355 | 89.9 |
+| UCSD DSC 180A | 8,118 | 4,436 (2,154) | $0.091 | 31.2 |
+| **Total** | 80,938 | 28,645 (9,856) | **$0.673** | 196.0 |

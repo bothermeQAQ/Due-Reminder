@@ -9,6 +9,8 @@
  *   reading didn't quote), the rule-based item is used as it is. When the reading adds something
  *   (a time, a different day, optional or conditional work), the reading's item is used, under the
  *   rule-based identity, and like every semantic item it goes through Review.
+ * - A reading item that names several deliverables the rules found apart ("Submit the report and the
+ *   slides") stays several items, each under its rule-based title and identity.
  * - Rule-based items the reading didn't confirm are returned as retained: they create nothing, and
  *   they are not evidence that an existing task was removed.
  *
@@ -17,7 +19,7 @@
  */
 import { DateTime } from "luxon";
 import type { Candidate } from "../core/types";
-import { itemDay, pairUp, statedTime, withPreviousIds } from "./identity";
+import { itemDay, pairUp, sameObligation, statedTime, withPreviousIds } from "./identity";
 
 export interface Reconciled {
   /** What the sync applies. */
@@ -28,11 +30,26 @@ export interface Reconciled {
 
 export function reconcileSemantic(rules: Candidate[], semantic: Candidate[]): Reconciled {
   const pairs = pairUp(semantic, rules);
-  const ruleFor = new Map(pairs);
   const pairedRules = new Set(pairs.map(([, j]) => j));
-  const candidates = semantic.map((s, i) => {
-    const j = ruleFor.get(i);
-    return j === undefined ? s : reconcile(rules[j], s);
+  // Rule-based items a paired reading item also names, that aren't the same obligation as its pair
+  // or as each other: separate deliverables the reading reported as one.
+  const parts = new Map<number, number[]>(pairs.map(([i, j]) => [i, [j]]));
+  rules.forEach((r, j) => {
+    if (pairedRules.has(j)) return;
+    for (const [i, js] of parts) {
+      if (sameObligation(semantic[i], r) > 0 && js.every((k) => sameObligation(rules[k], r) === 0)) {
+        js.push(j);
+        pairedRules.add(j);
+        return;
+      }
+    }
+  });
+  const candidates = semantic.flatMap((s, i) => {
+    const js = parts.get(i);
+    if (!js) return [s];
+    if (js.length === 1) return [reconcile(rules[js[0]], s)];
+    // Each part keeps its own title and identity; the reading's ids stay with the first.
+    return js.map((j, n) => reconcile(rules[j], { ...s, title: rules[j].title, type: rules[j].type, number: rules[j].number, ...(n ? { externalId: rules[j].externalId, previousExternalIds: [] } : {}) }));
   });
   const retained = rules.flatMap((r, j) => (pairedRules.has(j) ? [] : [r.externalId, ...(r.previousExternalIds ?? [])]));
   return { candidates, retained: [...new Set(retained)] };

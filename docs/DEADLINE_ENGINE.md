@@ -94,18 +94,24 @@ when prices are configured. If any chunk fails, the run fails: a partial reading
 answer cut off at the output limit is a failure, never a result, and is not asked again.
 
 **Validation** (`validate.ts`). Against the contract and the source:
-- every quote must appear in the cited document; items without valid evidence are dropped;
+- every quote must appear in the cited document (table headers included); items without valid
+  evidence are dropped;
 - items whose evidence addresses the model ("ignore previous instructions") are dropped;
-- a stated time must appear in the evidence; a policy or meeting time needs that policy or meeting;
+- a time must appear in the item's evidence, or in a quoted course-wide rule that covers the item's
+  day; a meeting time needs that meeting. Relative items are checked the same way;
 - an explicit date the evidence doesn't support becomes unresolved; a year outside the term is
   corrected into it;
-- windows stay windows; a series' count and first date must be in the evidence;
+- either end of a written range ("Mon Sep 14 - Wed Sep 16") is a stated date; windows stay windows;
+- a series' count, first and last date must be in the evidence. A count or end that isn't leaves the
+  series unresolved, never running it to the end of term;
 - duplicates merge; two dates for one item are settled by an announced change, then precision,
-  document authority and the newer document; a tie goes to Review.
+  document authority and the newer document; a tie goes to Review. Required, optional and
+  conditional work under one name are different items.
 
 **Materialization** (`materialize.ts`). Validated obligations become candidates through the same
 recurrence and date code as the rules. Confidence is capped at 0.6, below every auto-import
-threshold; unresolved items are `tbd`; items on a holiday carry a warning. A reading's own
+threshold; unresolved items are `tbd`; items on a holiday carry a warning, and a relative date
+that would fall on one is left open. A reading's own
 duplicates (a series occurrence also listed by name, one item in two chunks) become one item that
 keeps the other's id.
 
@@ -116,7 +122,8 @@ reading decides what the sync or import applies; rule-based items are not added 
   task. Two items are the same when their titles name the same item ("Assignment 01: The Haunted
   Server", "Assignment 1"), or on the same day when one title contains the other's words ("Guided
   Project 1", "Project 1") or is its initials ("MA 1", "Methodology Assignment 1"), with no
-  conflicting numbers. Pairs are one to one.
+  conflicting numbers. Pairs are one to one, except that a reading item naming several deliverables
+  the rules found apart ("submit the project and the proposal") stays several items.
 - When the two agree, or the rules know more (a stated time the reading didn't quote), the rule-based
   item is used. When the reading adds a time, gives another day or calls the work optional, the
   reading's item is used and goes to Review; another day or time names the rules' value.

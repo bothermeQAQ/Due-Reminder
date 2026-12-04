@@ -77,6 +77,7 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
     byId.set(o.id, [...(byId.get(o.id) ?? []), c]);
   };
   const key = (o: ValidatedObligation) => `${ctx.externalIdPrefix}:sem:${normalizeTitle(o.title)}`;
+  const holidays = new Map((ctx.term?.holidays ?? []).map((h) => [h.date, h.name]));
 
   // Relative items last: they need their target's dates.
   const ordered = [...items.filter((o) => o.schedule.type !== "relative"), ...items.filter((o) => o.schedule.type === "relative")];
@@ -166,26 +167,26 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
         const day = DateTime.fromISO(t.dueAt!, { zone }).plus({ days: s.offsetDays });
         const due = at({ date: day.toISODate()!, time: s.time ?? null, timeBasis: s.timeBasis }, zone, exam);
         const n = t.number ?? String(i + 1);
-        push(o, {
+        const one = {
           ...b,
           externalId: `${key(o)}:${t.number ? `n${t.number}` : day.toISODate()}`,
           title: dated.length > 1 ? `${o.title} ${n}` : o.title,
           number: dated.length > 1 ? n : b.number,
-          dueAt: toIso(due.at),
-          startAt: exam && !due.allDay ? toIso(due.at) : null,
-          allDay: due.allDay,
-          dateStatus: "derived",
           seriesKey: dated.length > 1 ? `${normalizeTitle(o.title)}:sem-relative` : null,
-          confidence: confidence(o, "derived"),
-          warnings,
-        });
+        };
+        // A date worked out here that lands on a holiday isn't one the source gives: left open for review.
+        const holiday = holidays.get(day.toISODate()!);
+        if (holiday) {
+          push(o, { ...one, dateStatus: "tbd", allDay: true, confidence: confidence(o, "tbd"), warnings: [...warnings, `Would fall on ${holiday}.`] });
+          return;
+        }
+        push(o, { ...one, dueAt: toIso(due.at), startAt: exam && !due.allDay ? toIso(due.at) : null, allDay: due.allDay, dateStatus: "derived", confidence: confidence(o, "derived"), warnings });
       });
       continue;
     }
     push(o, { ...b, externalId: key(o), title: o.title, dateStatus: "tbd", allDay: true, confidence: confidence(o, "tbd"), warnings });
   }
   // A date on a holiday needs a person to check it, whatever produced it.
-  const holidays = new Map((ctx.term?.holidays ?? []).map((h) => [h.date, h.name]));
   for (const c of out) {
     const day = c.dueAt ? DateTime.fromISO(c.dueAt, { zone }).toISODate() : null;
     const name = day ? holidays.get(day) : undefined;

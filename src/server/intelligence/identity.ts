@@ -180,7 +180,8 @@ export function dedupeReading(items: Candidate[]): Candidate[] {
   const keptAt: number[] = [];
   for (const i of order) {
     const c = items[i];
-    const dup = kept.findIndex((k) => sameObligation(k, c) >= 3);
+    // Required, optional and conditional work under one name are different obligations.
+    const dup = kept.findIndex((k) => (k.requirement ?? "required") === (c.requirement ?? "required") && sameObligation(k, c) >= 3);
     if (dup >= 0) {
       kept[dup] = withPreviousIds(kept[dup], c.externalId, ...(c.previousExternalIds ?? []));
       continue;

@@ -162,6 +162,76 @@ describe("validation of model output", () => {
     expect(v.issues.map((i) => i.code)).toContain("conflict");
   });
 
+  it("reads either end of a written date range", () => {
+    const table = doc("| Mon Oct 12 - Wed Oct 14 (10 am): | Quiz 3 makeup |");
+    const makeup = ob({ id: "m3", title: "Quiz 3 makeup", kind: "quiz", requirement: "optional", precision: "datetime", schedule: { type: "window", opens: { date: "2026-10-12", time: null, timeBasis: "none" }, closes: { date: "2026-10-14", time: "10:00", timeBasis: "stated" } }, evidence: [{ document: "D1", quote: "| Mon Oct 12 - Wed Oct 14 (10 am): | Quiz 3 makeup |" }] });
+    const v = validateExtraction(result([makeup]), [table], vctx);
+    expect(v.issues).toEqual([]);
+    expect(v.obligations[0]).toMatchObject({ requirement: "optional", schedule: { type: "window", opens: { date: "2026-10-12" }, closes: { date: "2026-10-14", time: "10:00" } } });
+    // A day outside the range is still not in the evidence.
+    const wrong = { ...makeup, schedule: { type: "window", opens: { date: "2026-10-12", time: null, timeBasis: "none" }, closes: { date: "2026-10-15", time: null, timeBasis: "none" } } };
+    expect(validateExtraction(result([wrong]), [table], vctx).obligations[0].schedule.type).toBe("unknown");
+  });
+
+  it("takes a time from a course-wide rule quoted in another passage, only on the days it names", () => {
+    const rule = { appliesTo: "assignments", weekday: 4, time: "17:00", evidence: [{ document: "D1", quote: "Assignments are due on Fridays at 5:00 PM." }] };
+    const p1 = ob({ id: "p1", title: "Project 1", kind: "project", schedule: { type: "point", due: { date: "2026-10-30", time: "17:00", timeBasis: "stated" } }, evidence: [{ document: "D1", quote: "Project 1 is due October 30." }] });
+    const v = validateExtraction(result([p1], { policies: [rule] }), [syllabus], vctx);
+    expect(v.obligations[0].schedule).toMatchObject({ due: { time: "17:00", timeBasis: "course_policy" } });
+    expect(v.obligations[0].evidence.map((e) => e.quote)).toEqual(["Project 1 is due October 30.", "Assignments are due on Fridays at 5:00 PM."]);
+    // A Wednesday item doesn't get the Friday rule's time.
+    const quiz = ob({ id: "q2", title: "Quiz 2", kind: "quiz", schedule: { type: "point", due: { date: "2026-10-14", time: "17:00", timeBasis: "stated" } }, evidence: [{ document: "D1", quote: "Quiz 2 is on Wednesday, October 14." }] });
+    expect(validateExtraction(result([quiz], { policies: [rule] }), [syllabus], vctx).obligations[0].schedule).toMatchObject({ due: { time: null } });
+  });
+
+  it("leaves a series unresolved when its stated count or end isn't in the source, instead of running it to the end of term", () => {
+    const src = doc("There will also be 8 weekly assignments, due on Tuesday at 11:59 pm.");
+    const rule = { frequency: "weekly", interval: 1, weekdays: [1], time: "23:59", timeBasis: "stated", numbering: { template: "Assignment {n}", start: 3 }, holidays: "unknown" };
+    const series = (over: Record<string, unknown>) => ob({ id: "a", title: "Weekly Assignments (03–08)", kind: "assignment", status: "derived", schedule: { type: "recurring", rule: { ...rule, ...over } }, evidence: [{ document: "D1", quote: "There will also be 8 weekly assignments, due on Tuesday at 11:59 pm." }] });
+    for (const [over, code] of [[{ count: 6 }, "count_unsupported"], [{ lastDate: "2026-12-01" }, "last_date_unsupported"]] as const) {
+      const v = validateExtraction(result([series(over)]), [src], vctx);
+      expect(v.obligations[0]).toMatchObject({ status: "unresolved", review: true, schedule: { type: "unknown" } });
+      expect(v.issues.map((i) => i.code)).toContain(code);
+      const cands = materialize(v.obligations, { timezone: tz, term, sourceType: "web", externalIdPrefix: "w", documents: [src] });
+      expect(cands.map((c) => [c.title, c.dateStatus, c.dueAt ?? null])).toEqual([["Weekly Assignments (03–08)", "tbd", null]]);
+    }
+    // A count the source states still bounds the series.
+    expect(validateExtraction(result([series({ count: 8, firstDate: null })]), [src], vctx).obligations[0].schedule.type).toBe("recurring");
+  });
+
+  it("checks a relative item's time like any other: a meeting it doesn't name gives it none", () => {
+    const src = doc("The redemption quiz is held the week after each quiz, during discussion.\nDiscussion: Fridays, 4:00–4:50pm.\nQuiz 1 is on Friday, October 2.\nThe peer review is due two days after Quiz 1, at 5:00 PM.");
+    const quiz = ob({ id: "q1", title: "Quiz 1", kind: "quiz", schedule: { type: "point", due: { date: "2026-10-02", time: null, timeBasis: "none" } }, evidence: [{ document: "D1", quote: "Quiz 1 is on Friday, October 2." }] });
+    const redemption = ob({ id: "r", title: "Redemption Quiz", kind: "quiz", requirement: "optional", status: "derived", schedule: { type: "relative", to: "q1", offsetDays: 7, time: "16:00", timeBasis: "meeting" }, evidence: [{ document: "D1", quote: "The redemption quiz is held the week after each quiz, during discussion." }, { document: "D1", quote: "Discussion: Fridays, 4:00–4:50pm." }] });
+    const peer = ob({ id: "p", title: "Peer review", kind: "assignment", status: "derived", schedule: { type: "relative", to: "q1", offsetDays: 2, time: "17:00", timeBasis: "stated" }, evidence: [{ document: "D1", quote: "The peer review is due two days after Quiz 1, at 5:00 PM." }] });
+    const v = validateExtraction(result([quiz, redemption, peer]), [src], vctx);
+    expect(v.obligations.find((o) => o.id === "r")!.schedule).toMatchObject({ type: "relative", time: null, timeBasis: "none" });
+    expect(v.obligations.find((o) => o.id === "p")!.schedule).toMatchObject({ type: "relative", time: "17:00", timeBasis: "stated" });
+    const cands = materialize(v.obligations, { timezone: tz, term, sourceType: "web", externalIdPrefix: "w", documents: [src] });
+    expect(cands.find((c) => c.title === "Redemption Quiz")).toMatchObject({ allDay: true, requirement: "optional", dateStatus: "derived" });
+  });
+
+  it("keeps required and optional work under one name apart", () => {
+    const src = doc("Final Project is due Friday, December 4.\nAn optional Final Project extension is due Friday, December 11 at 5:00 PM.");
+    const req = ob({ id: "f", title: "Final Project", kind: "project", schedule: { type: "point", due: { date: "2026-12-04", time: null, timeBasis: "none" } }, evidence: [{ document: "D1", quote: "Final Project is due Friday, December 4." }] });
+    const opt = { ...req, id: "fo", requirement: "optional", schedule: { type: "point", due: { date: "2026-12-11", time: "17:00", timeBasis: "stated" } }, evidence: [{ document: "D1", quote: "An optional Final Project extension is due Friday, December 11 at 5:00 PM." }] };
+    const v = validateExtraction(result([req, opt]), [src], vctx);
+    // Not two dates for one item: two items.
+    expect(v.obligations.map((o) => [o.requirement, o.review])).toEqual([["required", false], ["optional", true]]);
+    expect(v.issues.map((i) => i.code)).not.toEqual(expect.arrayContaining(["conflict_resolved"]));
+    expect(v.issues.map((i) => i.code)).not.toEqual(expect.arrayContaining(["conflict"]));
+  });
+
+  it("finds a quote in a table's header, where the source states a due time for the rows below", () => {
+    const header = ["Week", "Assignments are due a week later on Mondays at 11:59PM."];
+    const table: SourceDocument = { id: "D1", url: "https://example.edu/course", title: "Course", blocks: [{ text: "1 | MA 1 (due Oct. 5th)", kind: "table_row", cells: ["1", "MA 1 (due Oct. 5th)"], header }] };
+    const ma = ob({ id: "ma1", title: "MA 1", kind: "assignment", schedule: { type: "point", due: { date: "2026-10-05", time: "23:59", timeBasis: "course_policy" } }, evidence: [{ document: "D1", quote: "MA 1 (due Oct. 5th)" }, { document: "D1", quote: "Assignments are due a week later on Mondays at 11:59PM." }] });
+    const rule = { appliesTo: "assignments", weekday: 0, time: "23:59", evidence: [{ document: "D1", quote: "Assignments are due a week later on Mondays at 11:59PM." }] };
+    const v = validateExtraction(result([ma], { policies: [rule] }), [table], vctx);
+    expect(v.policies).toHaveLength(1);
+    expect(v.obligations[0].schedule).toMatchObject({ due: { date: "2026-10-05", time: "23:59" } });
+  });
+
   it("reads clock times, including ranges that state the meridiem once", () => {
     expect(clocksIn("Discussion: Fridays, 4:00–4:50pm in Pepper Canyon Hall")).toEqual(["16:00", "16:50"]);
     expect(clocksIn("Lecture 11-12:20pm; due 11.59pm or at noon; lab 13:00")).toEqual(["11:00", "12:20", "23:59", "12:00", "13:00"]);
@@ -296,10 +366,12 @@ describe("DSC 190 downstream of a provider (simulated structured output)", () =>
     expect(quizzes.every((c) => DateTime.fromISO(c.endAt!).diff(DateTime.fromISO(c.dueAt!), "minutes").minutes === 10)).toBe(true);
     const redemption = cands.filter((c) => c.title.startsWith("Redemption Quiz"));
     expect(redemption).toHaveLength(8);
-    expect(redemption.every((c) => c.requirement === "optional" && c.dateStatus === "derived")).toBe(true);
-    // Quiz 8's redemption would fall on Thanksgiving Friday: flagged, not trusted.
-    expect(redemption[7]).toMatchObject({ title: "Redemption Quiz 8" });
-    expect(redemption[7].warnings).toContain("Falls on Thanksgiving.");
+    expect(redemption.every((c) => c.requirement === "optional")).toBe(true);
+    expect(redemption.slice(0, 7).every((c) => c.dateStatus === "derived" && c.allDay)).toBe(true);
+    // Quiz 8's redemption would fall on Thanksgiving Friday: the source gives no date for it, so it has none.
+    expect(redemption[7]).toMatchObject({ title: "Redemption Quiz 8", dateStatus: "tbd" });
+    expect(redemption[7].dueAt).toBeUndefined();
+    expect(redemption[7].warnings).toContain("Would fall on Thanksgiving.");
     const oral = cands.find((c) => c.title.startsWith("Oral exam"))!;
     expect(oral).toMatchObject({ requirement: "conditional", dateStatus: "week_only" });
     expect(cands.filter((c) => c.title.startsWith("Assignment 0")).map((c) => c.dueAt)).toHaveLength(8);
@@ -357,12 +429,27 @@ describe("a reading and the rule-based result for one source, reading first", ()
     expect(optional).toMatchObject({ requirement: "optional", extractor: "semantic", externalId: "r:Homework 11:2026-11-17T06:59:00Z" });
   });
 
+  it("keeps deliverables apart that the reading reported as one", () => {
+    const rules = [c("Project", "2026-12-05T07:59:00Z"), c("Proposal", "2026-12-05T07:59:00Z", { dateStatus: "time_assumed" })];
+    const both = s("Q1 project and Q2 project proposal", "2026-12-05T07:59:00Z", { type: "project" });
+    const { candidates, retained } = reconcileSemantic(rules, [both]);
+    expect(candidates.map((o) => [o.title, o.externalId])).toEqual(expect.arrayContaining([["Project", "r:Project:2026-12-05T07:59:00Z"], ["Proposal", "r:Proposal:2026-12-05T07:59:00Z"]]));
+    expect(candidates).toHaveLength(2);
+    expect(retained).toEqual([]);
+    // Two rule-based names for one deliverable stay one item.
+    const one = reconcileSemantic([c("Project Report", "2026-11-07T07:59:00Z"), c("Report", "2026-11-07T07:59:00Z")], [s("Project Report", "2026-11-07T07:59:00Z")]);
+    expect(one.candidates.map((o) => o.title)).toEqual(["Project Report"]);
+    expect(one.retained).toEqual(["r:Report:2026-11-07T07:59:00Z"]);
+  });
+
   it("removes a reading's own duplicates: a series occurrence that is also listed by name", () => {
     const out = dedupeReading([s("Assignment 1", "2026-10-07T06:59:00Z", { dateStatus: "derived", externalId: "s:series:n1" }), s("Assignment 01: The Haunted Server", "2026-10-07T06:59:00Z"), s("Assignment 2", "2026-10-14T06:59:00Z", { dateStatus: "derived" })]);
     expect(out.map((o) => o.title)).toEqual(["Assignment 01: The Haunted Server", "Assignment 2"]);
     expect(out[0].previousExternalIds).toEqual(["s:series:n1"]);
     // Unnumbered weekly items on different days stay separate.
     expect(dedupeReading([s("Reading Response", "2026-10-05T06:59:00Z"), s("Reading Response", "2026-10-12T06:59:00Z")])).toHaveLength(2);
+    // So do required and optional work under one name.
+    expect(dedupeReading([s("Homework 5", "2026-10-14T06:59:00Z"), s("Homework 5", "2026-10-14T06:59:00Z", { externalId: "s:hw5:opt", requirement: "optional" })])).toHaveLength(2);
   });
 });
 

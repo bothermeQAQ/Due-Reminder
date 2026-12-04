@@ -25,9 +25,11 @@ mock is never measured. A reading that fails adds nothing, as in production, and
 Token counts are recorded only as the provider reports them, cost only when prices are configured. A
 measured run scores the provider's reading alone as well as merged with the rules, and records
 tokens (thinking included), cost, time and what validation dropped. `--dump <dir>` writes each
-validated reading to a folder outside the repository for inspection. `--replay <dir>` runs those
-readings again through this checkout's validation, materialization and reconciliation, with no
-request: it measures the code after the provider on the provider's earlier output.
+reading to a folder outside the repository: the provider's answer before validation, and what
+validation kept. `--replay <dir>` runs those answers again through this checkout's validation,
+materialization and reconciliation, with no request: it measures the code after the provider on
+the provider's earlier output. Recordings made before the answer was kept hold only the validated
+reading, so they can't show a change to what validation keeps.
 
 ## Cases
 

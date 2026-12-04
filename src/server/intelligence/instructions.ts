@@ -24,6 +24,7 @@ WHAT TO REPORT
 - meetings: recurring class meetings with days and times (lecture, discussion, lab), so a phrase like "at the start of discussion" can be resolved.
 - policies: course-wide due times ("Assignments are due on Mondays at 11:59 PM"). A course-wide time applies only to the items and days it names.
 - Report each obligation once. When the source lists items one by one with their own dates, report each listed item and no recurring rule for them; use a recurring rule only for occurrences the source doesn't list one by one.
+- One obligation per deliverable: when one sentence names several things to submit or take ("submit the report and the slides by Friday"), report each, quoting that sentence for each.
 
 DATES AND TIMES
 - Copy only what the source writes. Never compute a date. Never invent a time. Never assume 11:59 PM, midnight, or end of day.

@@ -38,6 +38,7 @@ export interface ValidationIssue {
     | "outside_term"
     | "count_unsupported"
     | "first_date_unsupported"
+    | "last_date_unsupported"
     | "meeting_unknown"
     | "relative_target"
     | "week_out_of_range"
@@ -118,10 +119,13 @@ function supportedDate(point: Point, evidence: string, dctx: DateContext): { dat
   if (!want.isValid) return null;
   for (const d of findDates(evidence, dctx)) {
     if (!d.dayCertain) continue;
-    if (d.at.month === want.month && d.at.day === want.day) {
-      // findDates places a date written without a year in the term.
-      const year = d.at.year;
-      return { date: DateTime.fromObject({ year, month: want.month, day: want.day }, { zone: dctx.timezone }).toISODate()!, corrected: year !== want.year };
+    // Either end of a written range ("Mon Sep 14 - Wed Sep 16") is a date the source states.
+    for (const day of d.end ? [d.at, d.end] : [d.at]) {
+      if (day.month === want.month && day.day === want.day) {
+        // findDates places a date written without a year in the term.
+        const year = day.year;
+        return { date: DateTime.fromObject({ year, month: want.month, day: want.day }, { zone: dctx.timezone }).toISODate()!, corrected: year !== want.year };
+      }
     }
   }
   return null;
@@ -210,22 +214,30 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
       notes.push(note);
       review = true;
     };
-    /** Keeps a time only when the source supports it. */
-    const checkTime = (time: string | null | undefined, basis: Point["timeBasis"], weekday: number | null, dateLabel: string): { time: string | null; basis: Point["timeBasis"] } => {
+    const withPolicy = (pl: Policy, time: string) => {
+      for (const e of pl.evidence) if (!o.evidence.some((x) => x.quote === e.quote) && o.evidence.length < 6) o.evidence.push(e);
+      return { time, basis: "course_policy" as const };
+    };
+    /**
+     * Keeps a time only when the source supports it. `weekday` is the item's day (0 = Monday), null
+     * when it has several, "unknown" when code works the day out later (relative items): then only a
+     * rule that holds on every day can give the time.
+     */
+    const checkTime = (time: string | null | undefined, basis: Point["timeBasis"], weekday: number | null | "unknown", dateLabel: string): { time: string | null; basis: Point["timeBasis"] } => {
       if (!time) return { time: null, basis: "none" };
       if (basis === "meeting") {
         issues.push({ code: "time_unsupported", item: o.id, message: `The time for ${dateLabel} names a meeting but no meeting is referenced.` });
         return { time: null, basis: "none" };
       }
-      if (basis === "course_policy") {
-        const fits = policies.find((pl) => pl.time === time && (pl.weekday == null || weekday == null || pl.weekday === weekday));
-        if (fits) return { time, basis };
-      }
+      const policy = policies.find((pl) => pl.time === time && (pl.weekday == null || (weekday !== "unknown" && (weekday == null || pl.weekday === weekday))));
+      if (basis === "course_policy" && policy) return withPolicy(policy, time);
       if (clocks.includes(time)) return { time, basis: "stated" };
       if (time === "00:00" && /\bmidnight\b/i.test(ev)) {
         issues.push({ code: "midnight", item: o.id, message: "Midnight is read as 11:59 PM of the named day." });
         return { time: "23:59", basis: "stated" };
       }
+      // The date in one passage, the time in a course-wide rule quoted in another: the rule's quote supports it.
+      if (policy) return withPolicy(policy, time);
       issues.push({ code: "time_unsupported", item: o.id, message: `${time} for ${dateLabel} is not in the evidence.` });
       notes.push("No time given.");
       return { time: null, basis: "none" };
@@ -280,9 +292,15 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
       }
       case "recurring": {
         const r = { ...s.rule };
+        // A bound the evidence doesn't support isn't dropped: without it the series would run to the
+        // end of term and add occurrences the source never states.
         if (r.count != null && !new RegExp(`\\b(${r.count}|${["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"][r.count] ?? "@"})\\b`, "i").test(ev)) {
-          issues.push({ code: "count_unsupported", item: o.id, message: `The count ${r.count} for "${o.title}" is not in the evidence.` });
-          r.count = null;
+          unresolve("count_unsupported", `The count ${r.count} for "${o.title}" is not in the evidence.`, "The source doesn't say how many.");
+          break;
+        }
+        if (r.lastDate && !supportedDate({ date: r.lastDate, time: null, timeBasis: "none" }, ev, dctx)) {
+          unresolve("last_date_unsupported", `The last date ${r.lastDate} for "${o.title}" is not in the evidence.`, "The source doesn't say when this ends.");
+          break;
         }
         if (r.firstDate) {
           const ok = supportedDate({ date: r.firstDate, time: null, timeBasis: "none" }, ev, dctx);
@@ -291,7 +309,6 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
             r.firstDate = null;
           } else r.firstDate = ok.date;
         }
-        if (r.lastDate && !supportedDate({ date: r.lastDate, time: null, timeBasis: "none" }, ev, dctx)) r.lastDate = null;
         if (r.meeting) {
           const m = meetingNamed(r.meeting.meeting);
           if (!m) {
@@ -320,11 +337,16 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
         if (o.status === "explicit") o.status = "derived";
         break;
       }
-      case "relative":
+      case "relative": {
         if (!top.data.obligations.some((x) => (x as { id?: string })?.id === s.to) || s.to === o.id) {
           unresolve("relative_target", `"${o.title}" is relative to an item that isn't in the result.`, "Date depends on another item.");
-        } else if (o.status === "explicit") o.status = "derived";
+          break;
+        }
+        const t = checkTime(s.time, s.timeBasis, "unknown", "the relative date");
+        o.schedule = { ...s, time: t.time, timeBasis: t.basis };
+        if (o.status === "explicit") o.status = "derived";
         break;
+      }
       case "finals":
         if (o.status === "explicit") o.status = "derived";
         break;
@@ -406,7 +428,7 @@ function reconcile(items: ValidatedObligation[], docs: Map<string, SourceDocumen
 function settle(items: ValidatedObligation[], docs: Map<string, SourceDocument>, issues: ValidationIssue[], became: Map<string, string>): ValidatedObligation[] {
   const groups = new Map<string, ValidatedObligation[]>();
   for (const o of items) {
-    const key = `${normalizeTitle(o.title)}|${o.number ?? ""}|${o.kind}`;
+    const key = `${normalizeTitle(o.title)}|${o.number ?? ""}|${o.kind}|${o.requirement}`;
     groups.set(key, [...(groups.get(key) ?? []), o]);
   }
   const out: ValidatedObligation[] = [];
