@@ -17,3 +17,17 @@ These rules apply to every screen, component, sheet, dialog, empty state and onb
 - Don't add copy to fill space. When copy is removed, remove the container that held it.
 - Treat unnecessary interface copy as a product quality defect.
 - Change the same copy on both platforms together.
+
+## Deadline engine
+
+These hold for every change to extraction, sync and ingest. How the engine works: `docs/DEADLINE_ENGINE.md`.
+
+- Code does the date math. A model may only describe what a source says, quoting it; deterministic code validates that and computes every date, recurrence, time zone and holiday.
+- Never invent precision: no assumed 11:59 PM, no window collapsed to a day, no date for an item the source leaves open. What can't be resolved goes to Review.
+- Unvalidated model output never becomes trusted state. Semantic, optional and conditional items always go through Review, and a model never writes to the database.
+- No provider, model or vendor SDK in the core, and none chosen by default. Semantic extraction stays off until the owner configures and validates a provider. The test mock never runs in production, and mock or fixture results are never reported as model accuracy.
+- Fix the general case: no course codes, titles or URLs in the extractor. DSC 190 and DSC 180A are regression cases.
+- Share only public sources. Never merge different terms or uncertain course offerings, and never subscribe a student to anything.
+- A student's edits, completions, reminders and Review decisions survive re-syncs, extractor changes and migrations. Migrations are additive and tested on a populated database.
+- When the contract, instructions, processing or rules change behaviour, bump their version in `src/server/intelligence/versions.ts`.
+- Check extraction changes with `npm run bench`, and never tune on held-out cases. Label results measured, simulated or pending.

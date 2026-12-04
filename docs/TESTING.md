@@ -37,6 +37,11 @@ Integration tests run against an **in-process PostgreSQL (PGlite)** with the rea
 | API authentication | `integration/canvas-api.test.ts` (401 → *Authorization required*), `integration/gmail.test.ts` (token refresh, `invalid_grant`, revoke), `integration/services.test.ts` (password hashing, login) |
 | Normalisation / matching | `unit/matching.test.ts`, `integration/engine.test.ts` |
 | Date parsing / timezones | `unit/syllabus.test.ts`, `unit/email.test.ts`, `unit/canvas-ics.test.ts`, `unit/gradescope.test.ts` |
+| Recurrence | `unit/recurrence.test.ts`: weekly series in local wall time across DST, counts, holidays, numbering, stable keys |
+| Semantic extraction (off) | `unit/semantic.test.ts`: availability, validation, chunking, orchestration with the test-only mock, merge with the rules, cache keys |
+| Shared course sources | `integration/shared-sources.test.ts`: one fetch per window, privacy of private links, term rollover, queue and retries, identity across extractor versions on the DSC 190 and DSC 180A snapshots |
+| Migrations | `integration/migration-upgrade.test.ts`: 0004 applied to a populated database |
+| Extraction accuracy | `npm run bench` on real course snapshots ([bench/README.md](../bench/README.md)) |
 | Deduplication | `integration/engine.test.ts`, `integration/services.test.ts` (demo merge) |
 | Deadline change detection | `integration/engine.test.ts`, `integration/gmail.test.ts`, `integration/canvas-api.test.ts` (announcement) |
 | Conflict resolution | `integration/engine.test.ts`, `integration/services.test.ts` |
@@ -44,7 +49,7 @@ Integration tests run against an **in-process PostgreSQL (PGlite)** with the rea
 | Notification delivery | `integration/notifications.test.ts`: email over real SMTP, exactly once |
 | User data isolation | `integration/services.test.ts`: read/update/delete across users, export contents |
 | Error handling / API failure recovery | `integration/feed-outage.test.ts`, `integration/canvas-api.test.ts` (throttling retry, busy lease), `integration/web.test.ts` (redirect to private IP, size cap, unreachable host) |
-| Security | `unit/safe-fetch.test.ts` (SSRF ranges, schemes, ports, credentials), `unit/ai.test.ts` (prompt-injected/hallucinated items dropped) |
+| Security | `unit/safe-fetch.test.ts` (SSRF ranges, schemes, ports, credentials), `unit/semantic.test.ts` (injected and unsupported items dropped, mock refused in production) |
 | Persistence | Every integration test runs on real Postgres semantics (PGlite + migrations) |
 | Frontend interactions | `e2e/app.spec.ts`: demo start, dashboard, task drawer (sources, evidence, history, mark done), import review commit, calendar list, paste-email update, integrations honesty, auth redirect, on desktop and mobile |
 

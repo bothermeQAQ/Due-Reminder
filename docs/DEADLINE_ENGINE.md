@@ -1,0 +1,192 @@
+# Deadline engine
+
+How Due Reminder turns course sources into deadlines (Intelligent Deadline Engine V2). Data model,
+API and jobs in general: [ARCHITECTURE.md](ARCHITECTURE.md). Connecting a language model:
+[AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md). Measured accuracy: [bench/RESULTS.md](../bench/RESULTS.md).
+
+## Principles
+
+1. **Structured sources are read by code.** Canvas, Gradescope and calendar feeds carry their own
+   dates; nothing interprets them.
+2. **A model may understand; code decides.** A language model may describe what a document says
+   ("8 weekly quizzes at the start of Friday discussion, the first on October 2"). It never computes
+   a date. Date arithmetic, recurrence, holidays, time zones and DST are deterministic code.
+3. **No invented precision.** No time is assumed (a missing time is stored as end of day and marked
+   `time_assumed`), a window stays a window, a week stays a week, and an open date stays open.
+4. **Evidence or nothing.** Every semantic item quotes the source verbatim. Unvalidated model output
+   never becomes trusted state: semantic, optional and conditional items always go through Review.
+5. **Provider-independent.** No vendor SDK in the core, no default provider or model. Semantic
+   extraction is off until the owner configures and validates a provider.
+6. **General fixes only.** No course codes, titles or URLs in the extractor. DSC 190 and DSC 180A
+   are regression cases, not special cases.
+7. **The student's state is theirs.** Edits, completions, reminders and Review decisions survive
+   every re-sync and every extractor change.
+
+## Pipeline
+
+```
+source ──fetch──▶ documents ──rules──▶ candidates ─┐
+   │  (public: shared,     (core/extract.ts)        ├─▶ merge ─▶ route ─▶ ingest ─▶ tasks
+   │   versioned)                                   │  (rules win   (Review or    (identity, dedup,
+   └──────▶ semantic run (off) ─▶ validate ─▶ materialize   when dated)  apply)      change detection)
+            (intelligence/)        (evidence,   (recurrence,
+                                    contract)    confidence ≤ 0.6)
+```
+
+| Stage | Code |
+|---|---|
+| Fetch, parse to blocks (headings, lists, table rows, PDF text) | `adapters/web.ts`, `adapters/html.ts`, `adapters/syllabus.ts` |
+| Shared fetch and versions for public sources | `intelligence/public-sources.ts` |
+| Rule-based extraction | `core/extract.ts`, `core/dates.ts`, `core/series.ts`, `core/recurrence.ts` |
+| Semantic extraction | `intelligence/` (contract, instructions, context, orchestrate, validate, materialize) |
+| Merge | `intelligence/merge.ts` |
+| Routing | `services/imports.ts` `routeCandidates` |
+| Ingest | `engine/ingest.ts`, `core/matching.ts` |
+
+## Rule-based extraction
+
+Deterministic, cheap and always on. Besides single dated statements it reads document-level
+structure:
+
+- **Series** stated once: "There will be 8 weekly quizzes … at the beginning of discussion … The
+  first quiz is on Friday, October 2" becomes Quiz 1–8 at the discussion's start time, even when the
+  count, the first date and the meeting time are in different blocks (`core/series.ts`).
+- **Course-wide policies**: "Assignments are due on Mondays at 11:59PM" in a column header or a
+  paragraph gives a time to items listed without one, on matching days only.
+- **Meetings**: "Discussion: Friday 4:00–4:50pm" resolves "at the start of discussion".
+- **Abbreviations** defined by the document itself (MA, PA), never by a built-in list of courses.
+- **Recurrence** (`core/recurrence.ts`): weekly rules expanded in local wall time (4 PM stays 4 PM
+  across DST), bounded by the stated count, first and last dates, or the term's weeks. Holidays from
+  the term (`terms.holidays`) follow the source's policy; when it states none, an occurrence on a
+  holiday is kept and flagged for Review. Each occurrence keeps a stable key (its number, or its
+  original date), so a moved quiz updates the same task.
+- A stated time must be written as one (11:59, 5pm, noon, at 5): a week number in front of a date
+  is not a time.
+- One numbered item listed on two different days in a document goes to Review with both days.
+
+Items the rules see but can't date are `tbd` or `week_only`, and go to Review.
+
+## Semantic extraction (off)
+
+Available only when `SEMANTIC_EXTRACTION_ENABLED=true`, a provider adapter is registered and a model
+is configured. The test-only mock is refused in production whatever the configuration says.
+
+**Contract** (`contract.ts`, `CONTRACT_VERSION`). The model reports what the source states:
+obligations with requirement (required, optional, conditional), lifecycle (scheduled, tentative,
+cancelled), status (explicit, derived, unresolved), precision, and a schedule that is a point, a
+window, a week, finals week, a recurring rule, a relative rule ("the week after each quiz") or
+unknown. Time comes with its basis: stated, course policy, meeting, or none. Meetings and policies
+are reported alongside, with evidence.
+
+**Instructions** (`instructions.ts`, `INSTRUCTIONS_VERSION`). Provider-neutral. Source text is
+fenced between random boundary markers and declared untrusted; the model is told to copy dates,
+never compute them, and never assume 11:59 PM.
+
+**Context and chunking** (`context.ts`). Documents are split along their structure (heading
+sections, tables kept whole), never truncated. Each chunk repeats the course context (course, term,
+week 1, holidays, time zone) and the course-wide statements (meetings, policies). A source larger
+than `SEMANTIC_MAX_SOURCE_CHARS` is skipped, not cut.
+
+**Orchestration** (`orchestrate.ts`). Per chunk: timeout, retries with backoff (honouring
+Retry-After), requests per minute, a token cap per run and a daily token budget checked before any
+request, an optional daily cost limit. Usage is recorded only as the provider reports it; cost only
+when prices are configured. If any chunk fails, the run fails: a partial reading is never used.
+
+**Validation** (`validate.ts`). Against the contract and the source:
+- every quote must appear in the cited document; items without valid evidence are dropped;
+- items whose evidence addresses the model ("ignore previous instructions") are dropped;
+- a stated time must appear in the evidence; a policy or meeting time needs that policy or meeting;
+- an explicit date the evidence doesn't support becomes unresolved; a year outside the term is
+  corrected into it;
+- windows stay windows; a series' count and first date must be in the evidence;
+- duplicates merge; two dates for one item are settled by an announced change, then precision,
+  document authority and the newer document; a tie goes to Review.
+
+**Materialization** (`materialize.ts`). Validated obligations become candidates through the same
+recurrence and date code as the rules. Confidence is capped at 0.6, below every auto-import
+threshold; unresolved items are `tbd`; items on a holiday carry a warning.
+
+**Merge** (`merge.ts`). A dated rule-based item stays as it is. A semantic item adds what the rules
+missed; it gives a date to an item the rules found undated (under the rule-based item's identity);
+when both date one item differently, the rule-based item goes to Review naming the other day.
+
+**Consent.** Only for students who turned on AI help in Settings (shown only when a provider is
+configured); email content needs a second permission; never for the sample workspace.
+
+## Shared course intelligence
+
+Public course websites and repositories are fetched once per window and read once per content
+version, for everyone who follows them (migration `0004_shared_course_intelligence`).
+
+| Table | Holds |
+|---|---|
+| `public_sources` | One row per canonical public URL; fetch lease, last error, current version, offering |
+| `source_versions` | Parsed documents per distinct content (hash), with fetch time |
+| `course_offerings` | Institution + term + course (+ section). The term is always part of the key |
+| `extraction_runs` | One semantic reading per cache key: status, lease, attempts, result, usage, timings |
+| `source_obligations` | Per run: each obligation's stable key and signature, for change detection |
+
+- **Only public sources are shared.** `shareableUrl` returns null for credentials in the URL,
+  key-like parameters, long random values, link-shared documents (Google Docs and Drive, Dropbox,
+  OneDrive, SharePoint, Box, Notion, iCloud), learning platforms (Canvas, Gradescope, Piazza, Ed,
+  Campuswire), schedule sheets and private hosts. Those stay private to the student and nothing from
+  them enters the shared tables.
+- **Terms never merge.** A page that moves on to Winter 2027 gets a new offering; the student's
+  Fall 2026 tasks stay unchanged and the source goes back to Review ("This page now shows Winter 2027.").
+- **Nobody is subscribed automatically.** Shared rows serve students who added the source themselves.
+- **Per-student state stays per student**: tasks, edits, Review decisions and reminders.
+- Private uploads and pasted text get private runs: keyed by owner, never shared, deleted with the
+  account and after 30 days.
+
+## Caching
+
+- **Fetch**: a stored copy is reused for 20 minutes by automatic syncs; Sync now always fetches. One
+  sync fetches under a 2-minute lease; others reuse the copy or read without storing. A failed or
+  partial fetch never replaces the stored copy.
+- **Semantic runs**: the cache key is a hash of the content, time zone, term (including holidays),
+  detected course, contract, instructions, processing and rules versions, provider, model, and the
+  owner for private runs. Bump a version in `versions.ts` when its behaviour changes; old results
+  are never rewritten.
+- **Failures are not cached as results.** A failed or skipped run is tried again after 24 hours,
+  never sooner.
+- **Rules are not cached**: they are fast, deterministic and depend on each student's course and
+  term settings.
+- Retention: 5 versions per source plus the current one; failed and skipped runs 30 days.
+
+## Jobs
+
+Public semantic runs are queued during sync and processed by the scheduler tick (`semanticRuns`, two
+per tick) under a 10-minute lease, with retries (5 minutes doubling, up to 6 hours, 4 attempts).
+When a run succeeds, followers with automatic sync are synced soon after. A sync never waits on a
+provider. Private runs execute during the upload, since the student is waiting.
+
+## Change detection and identity
+
+- A changed source is a new version; a reading of it is a new run. `source_obligations` diffs two
+  readings by stable key (added, removed, changed), recorded with the run.
+- Ingest keeps one task per obligation: items match on source identity first, then on number, title
+  and type (`core/matching.ts`). Two qualified series ("Methodology Assignment 2" and "Participation
+  Assignment 2") never match.
+- When the extractor improves and an item's identity changes ("Quiz" becomes "Quiz 1"), the
+  candidate carries its previous ids, so the student's task, edits and reminders move with it instead
+  of being removed and re-added.
+- Items missing from a complete fetch are marked removed at the source. A large share missing at
+  once must be confirmed by 3 syncs over 6 hours first; a partial fetch never counts as evidence of
+  removal.
+
+## Testing
+
+- Unit: `tests/unit/semantic.test.ts` (availability, validation, chunking, orchestration with the
+  mock, merge, cache keys), `recurrence.test.ts`, `matching.test.ts`, `syllabus.test.ts`,
+  `public-courses.test.ts`.
+- Integration: `shared-sources.test.ts` (shared fetch, privacy, term rollover, queue, reuse,
+  retries, identity transitions on the DSC 190 and DSC 180A snapshots), `ai-email-consent.test.ts`,
+  `migration-upgrade.test.ts` (0004 on a populated database).
+- Benchmark: `npm run bench` on real snapshots with dev and held-out splits ([bench/](../bench/README.md));
+  `--semantic` measures a configured provider through the same path as production.
+
+## Limitations
+
+- Model accuracy is unmeasured: no provider is configured. The DSC 190 semantic numbers are simulated.
+- Private web sources (shared sheets, links with keys) get rule-based extraction only.
+- Rule-based gaps found on held-out cases are listed in [bench/RESULTS.md](../bench/RESULTS.md).

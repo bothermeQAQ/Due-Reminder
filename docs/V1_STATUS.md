@@ -23,7 +23,7 @@ This file is the honest record of what works, what was verified and how, and wha
 | Email notifications (SMTP) | ✅ | — | ✅ (real SMTP server) | ✅ local SMTP sink, sent by the background worker with no browser open | An SMTP provider for real inboxes |
 | Web Push | ✅ | — | — | ❌ not verified with a browser push service | A browser session that allows notifications (and VAPID keys in prod) |
 | Background jobs (worker / cron / in-process) | ✅ | — | ✅ | ✅ worker + cron endpoint | A scheduler on the deployment host |
-| Optional AI extraction | ✅ | ✅ (guardrails, with a stub client) | — | ❌ not called live | `ANTHROPIC_API_KEY` + `AI_PROVIDER=anthropic` |
+| Optional AI extraction | ✅ | ✅ (guardrails, with a stub client) | — | ❌ not called live | Replaced in V2 by provider-independent semantic extraction, off until a provider is chosen ([AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md)) |
 | Demo mode | ✅ | — | ✅ | ✅ | — |
 | Deployment / GitHub Pages | ❌ | — | — | — | Your go-ahead (repo stays local and private for now) |
 
@@ -60,7 +60,7 @@ This file is the honest record of what works, what was verified and how, and wha
 3. **Google Cloud OAuth client** (steps in [SETUP.md §3](SETUP.md#3-connect-gmail-steps-only-you-can-do-google-cloud-console)) and your consent on the Google screen, to verify Gmail live.
 4. A **saved Gradescope course page** (⌘S), to verify the Gradescope import against the real markup.
 5. An **SMTP provider** (or Gmail app password) for real-inbox email, and approval to deploy (hosting + Postgres) and to publish the GitHub repo/Pages when you're ready.
-6. Optional: `ANTHROPIC_API_KEY` if you want AI-assisted extraction evaluated.
+6. Optional: an AI provider, if you want AI-assisted extraction evaluated. Since V2 the choice is open ([AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md)).
 
 ## Suggested next steps
 

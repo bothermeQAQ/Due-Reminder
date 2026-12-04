@@ -15,7 +15,7 @@ src/
    ├─ core/                 Pure domain logic, no I/O: types, normalisation, dates, extraction, matching policy, terms
    ├─ engine/               ingest.ts (dedupe / change detection / conflicts / removal), courses.ts
    ├─ adapters/             One module per source: canvas-ics, canvas-api, gmail, email, gradescope, syllabus, web, html
-   ├─ ai/                   Optional LLM extraction with guardrails
+   ├─ intelligence/         Deadline engine V2: shared public sources, semantic extraction (off), validation, merge
    ├─ notifications/        queue (idempotent create), scheduler (reminders/overdue/digest/delivery), channels (SMTP, Web Push)
    ├─ services/             Use-cases called by routes: tasks, imports, uploads, integrations (sync runner), catalog, dashboard, settings, accounts, demo
    ├─ jobs/tick.ts          The background tick
@@ -62,8 +62,10 @@ Every adapter produces the same shape: course hint, title, type, number, `dueAt`
 | `import_batches`, `import_items` | Import Review (content hash for duplicate files, engine preview per item, user edits/decisions) |
 | `notifications`, `notification_deliveries`, `push_subscriptions` | Idempotent notifications (`unique(user_id, dedupe_key)`), per-channel delivery state, Web Push endpoints |
 | `oauth_states`, `rate_limits` | OAuth CSRF/PKCE state; rate-limit windows and job leases |
+| `public_sources`, `source_versions`, `course_offerings` | Shared: one row per public course URL (fetch lease, current version), its parsed content by hash, and the offering it belongs to (institution, term, course) |
+| `extraction_runs`, `source_obligations` | Semantic readings keyed by everything that can change a result, with status, lease, attempts and reported usage; each reading's obligations for change detection. Public runs are shared; private runs belong to one user |
 
-Every user-owned row carries `user_id`, and every service query filters on it. That column is the isolation boundary, and the tests check it.
+Every user-owned row carries `user_id`, and every service query filters on it. That column is the isolation boundary, and the tests check it. The shared tables hold only public content and what was read from it; private links and files never enter them ([DEADLINE_ENGINE.md](DEADLINE_ENGINE.md#shared-course-intelligence)).
 
 ## Engine rules (engine/ingest.ts, core/matching.ts)
 
@@ -94,11 +96,11 @@ chrono-node finds date expressions; Due Reminder decides the year, timezone and 
 
 ## Background jobs
 
-`jobs/tick.ts` runs syncs that are due, then reminders (only the *current* offset window, deduplicated by `reminder:<task>:<offset>:<dueAt>` so a changed deadline re-arms), overdue alerts, daily digests, email/push delivery with retries, and cleanup. A DB lease prevents overlapping ticks. Integration leases prevent double syncs, and unique dedupe keys prevent duplicate notifications. There are three triggers: `npm run worker`, `GET|POST /api/cron/tick` with `CRON_SECRET`, or `ENABLE_INPROCESS_SCHEDULER=true` (`src/instrumentation.ts`).
+`jobs/tick.ts` runs syncs that are due, then reminders (only the *current* offset window, deduplicated by `reminder:<task>:<offset>:<dueAt>` so a changed deadline re-arms), overdue alerts, daily digests, email/push delivery with retries, queued semantic readings (only when a provider is configured), and cleanup. A DB lease prevents overlapping ticks. Integration leases prevent double syncs, and unique dedupe keys prevent duplicate notifications. There are three triggers: `npm run worker`, `GET|POST /api/cron/tick` with `CRON_SECRET`, or `ENABLE_INPROCESS_SCHEDULER=true` (`src/instrumentation.ts`).
 
-## AI (optional)
+## Deadline engine and semantic extraction
 
-`ai/extract-ai.ts` is off unless `AI_PROVIDER=anthropic` is set and the user opts in. Gmail content needs a second opt-in. The source text is passed as an untrusted document. The output must match a Zod schema, every item must quote its evidence verbatim (otherwise it is dropped), and dates are re-parsed deterministically. AI items are capped below the auto-import threshold, so they always go through review. Server-side refusal fallbacks are enabled.
+Rule-based extraction runs on every source. Semantic extraction (`server/intelligence/`) is provider-independent and off: no provider is integrated, and it needs the owner's configuration and each student's opt-in (email a second one). A model only describes what a source says, with verbatim evidence; deterministic code validates it and computes every date, and its items always go through review. See [DEADLINE_ENGINE.md](DEADLINE_ENGINE.md) and [AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md).
 
 ## Demo mode
 

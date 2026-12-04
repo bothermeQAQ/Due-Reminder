@@ -89,7 +89,7 @@ Regenerate with `PLAYWRIGHT_CHROMIUM_PATH=… npx tsx scripts/screenshots.ts` wh
 
 ## Tech
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Zod · Luxon + chrono-node · ical.js · unpdf/pdf.js + tesseract · mailparser · Nodemailer · web-push · Vitest + PGlite · Playwright. The AI extraction is optional: Anthropic Claude with schema-validated output, off by default.
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Zod · Luxon + chrono-node · ical.js · unpdf/pdf.js + tesseract · mailparser · Nodemailer · web-push · Vitest + PGlite · Playwright. Semantic extraction is provider-independent and off; no AI provider is integrated ([docs/AI_PROVIDER_INTEGRATION.md](docs/AI_PROVIDER_INTEGRATION.md)).
 
 ## License
 

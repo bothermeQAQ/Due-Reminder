@@ -31,7 +31,7 @@ All variables are listed with comments in [`.env.example`](../.env.example).
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`GOOGLE_REDIRECT_URI`) | for Gmail | OAuth client (see §3) |
 | `CANVAS_OAUTH_CONFIG` | for Canvas OAuth | JSON list of `{baseUrl, clientId, clientSecret}` (needs a school developer key) |
 | `GITHUB_TOKEN` | optional | Raises the GitHub API limit for repo imports (60 → 5000 req/h) |
-| `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, `AI_MODEL` | optional | AI-assisted extraction (users must still opt in) |
+| `SEMANTIC_*` | optional | Semantic extraction. Off; no provider is integrated (see [AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md)) |
 | `ENABLE_INPROCESS_SCHEDULER`, `TICK_INTERVAL_SECONDS` | optional | Run the tick inside the web process |
 | `TESSERACT_PATH` | optional | Location of the tesseract binary |
 | `DEMO_RATE_LIMIT_PER_HOUR` | optional | Demo sandboxes per IP per hour (default 20) |
