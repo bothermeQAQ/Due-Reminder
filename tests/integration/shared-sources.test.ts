@@ -266,6 +266,24 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
     expect(await db.select().from(s.extractionRuns)).toHaveLength(2);
   });
 
+  it("leads the sync once it succeeds, and never removes a task only the rules found", async () => {
+    pages.set(COURSE, web(COURSE, [...FALL, "The midterm exam is Thursday, October 22, 2026 at 7:00 PM."]));
+    const a = await aiOn();
+    const { integration, batchId } = await addWebSource(db, a, COURSE);
+    await accept(a.id, batchId!);
+    const tasks = async () => (await db.select().from(s.tasks).where(eq(s.tasks.userId, a.id))).map((t) => [t.title, t.lifecycle]).sort();
+    expect(await tasks()).toEqual([["Homework 1", "active"], ["Midterm Exam", "active"]]);
+
+    // The scripted reading has Homework 1 and the peer review, not the midterm.
+    await processSemanticQueue(db, new Date(), { sleep: async () => {} });
+    await runSync(db, integration.id, a.id, "manual");
+    expect(await tasks()).toEqual([["Homework 1", "active"], ["Midterm Exam", "active"]]);
+    const live = await db.select().from(s.taskSources).where(and(eq(s.taskSources.userId, a.id), isNull(s.taskSources.removedAt)));
+    expect(live).toHaveLength(2);
+    // Homework 1, found by both, is one item; only the peer review waits for review.
+    expect((await pendingItems(a.id)).map((c) => c.title)).toEqual(["Peer review"]);
+  });
+
   it("never reuses a failed reading, and tries it again only after a day", async () => {
     const t0 = new Date("2026-10-01T12:00:00Z");
     const input = { scope: "public" as const, contentHash: "h", context: { timezone: "America/Los_Angeles", term: null } };

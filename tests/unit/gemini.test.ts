@@ -71,6 +71,8 @@ describe("Gemini adapter", () => {
     expect(body.contents).toEqual([{ role: "user", parts: [{ text: "SOURCE" }] }]);
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.generationConfig.maxOutputTokens).toBe(1000);
+    // Google's documented thinking level for Gemini 4, low unless configured.
+    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
     expect(body.tools).toBeUndefined();
     expect(String(init.body)).not.toContain(KEY);
   });
@@ -138,6 +140,17 @@ describe("Gemini adapter", () => {
     }) as unknown as typeof fetch;
     const n = await failure(geminiExtract("m", req(), offline));
     expect([n.kind, n.retryable]).toEqual(["unavailable", true]);
+  });
+
+  it("takes the thinking level from GEMINI_THINKING_LEVEL and refuses an unknown one", async () => {
+    process.env.GEMINI_THINKING_LEVEL = "medium";
+    const { fetchImpl, calls } = reply(200, ok(JSON.stringify(empty)));
+    await geminiExtract("m", req(), fetchImpl);
+    expect(JSON.parse(String(calls[0].init.body)).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "medium" });
+    process.env.GEMINI_THINKING_LEVEL = "minimal";
+    const e = await failure(geminiExtract("m", req(), reply(200, ok("{}")).fetchImpl));
+    expect([e.kind, e.retryable]).toEqual(["invalid_request", false]);
+    delete process.env.GEMINI_THINKING_LEVEL;
   });
 
   it("refuses to run without a key", async () => {

@@ -129,7 +129,6 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
   }
 
   const outputs: unknown[] = [];
-  let truncated = false;
   const limiter = limiterFor(config.requestsPerMinute);
   for (const chunk of chunks) {
     const t0 = Date.now();
@@ -161,10 +160,12 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
         } else reported = false;
         if (res.model) model = res.model;
         if (res.finishReason === "refused") throw new ProviderError("refused", "The provider declined this source.", false);
+        // An answer cut off at the output limit is never used, even if what arrived parses: its missing
+        // part would look like deleted work. Asking again with the same limit would be cut off again.
+        if (res.finishReason === "length") throw new ProviderError("output_invalid", "The answer was cut off at the output token limit.", false);
         // A response that isn't the contract may be a one-off: try again within the attempt budget.
         const check = validateExtraction(res.output, input.documents, ctxOf(input));
         if (!check.ok) throw new ProviderError("output_invalid", check.issues[0]?.message ?? "Invalid output.", true);
-        if (res.finishReason === "length") truncated = true;
         outputs.push(typeof res.output === "string" ? JSON.parse(res.output) : res.output);
         break;
       } catch (e) {
@@ -185,7 +186,7 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
   }
 
   const merged = mergeChunkOutputs(outputs);
-  const extraction = validateExtraction(merged, input.documents, ctxOf(input), { truncated });
+  const extraction = validateExtraction(merged, input.documents, ctxOf(input));
   if (!extraction.ok) return done("failed", "validation", extraction.issues[0]?.message ?? "Invalid result.", false, null, chunks.length);
   return done("succeeded", null, null, false, extraction, chunks.length);
 }

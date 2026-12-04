@@ -54,11 +54,20 @@ describe("matching", () => {
     expect(scoreMatch({ title: "Homework 3", type: "homework" }, "c1", T("Written Homework 3"))).not.toBeNull();
     expect(differentSeries(normalizeTitle("Group Project 2"), normalizeTitle("Project 2: Proposal"))).toBe(false);
   });
+  it("never takes a redemption quiz a week later for the quiz it redeems, but matches a qualified title on the same day", () => {
+    const quiz = T("Quiz 1", { type: "quiz", dueAt: new Date("2026-10-02T23:00:00Z") });
+    expect(scoreMatch({ title: "Weekly Quiz Redemption 1", type: "quiz", dueAt: "2026-10-09T23:00:00Z" }, "c1", quiz)).toBeNull();
+    const project = T("Project 1", { type: "project", dueAt: new Date("2026-09-04T06:45:00Z") });
+    expect(scoreMatch({ title: "Guided Project 1", type: "project", dueAt: "2026-09-04T06:45:00Z" }, "c1", project)!.score).toBeGreaterThanOrEqual(0.7);
+    const assignment = T("Assignment 08", { dueAt: new Date("2026-11-25T07:59:00Z") });
+    expect(scoreMatch({ title: "Assignment 08: Logging Into a Remote Server with SSH", type: "assignment", dueAt: "2026-12-02T07:59:00Z" }, "c1", assignment)).not.toBeNull();
+  });
   it("tells from titles alone when two readings name the same item", () => {
     expect(sameItemTitle({ title: "Assignment 01", type: "assignment" }, { title: "Assignment 01: The Haunted Server", type: "assignment" })).toBe(true);
     expect(sameItemTitle({ title: "HW3", type: "homework" }, { title: "Homework 3", type: "homework" })).toBe(true);
     expect(sameItemTitle({ title: "Quiz 1", type: "quiz" }, { title: "Quiz 10", type: "quiz" })).toBe(false);
     expect(sameItemTitle({ title: "Quiz 1", type: "quiz" }, { title: "Redemption Quiz 1", type: "quiz" })).toBe(false);
+    expect(sameItemTitle({ title: "Quiz 1", type: "quiz" }, { title: "Weekly Quiz Redemption 1", type: "quiz" })).toBe(false);
     expect(sameItemTitle({ title: "Participation Assignment 2", type: "assignment" }, { title: "Methodology Assignment 2", type: "assignment" })).toBe(false);
     expect(sameItemTitle({ title: "Project", type: "project" }, { title: "Project Proposal", type: "project" })).toBe(false);
   });

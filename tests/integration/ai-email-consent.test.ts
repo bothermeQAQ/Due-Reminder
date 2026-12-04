@@ -67,7 +67,7 @@ describe("with AI help turned on", () => {
     expect(mock.requests).toHaveLength(1);
   });
 
-  it("uses it for a pasted syllabus, records the run under the student, and adds what the rules missed for review", async () => {
+  it("uses it for a pasted syllabus, records the run under the student, and imports an item both found once", async () => {
     const u = await aiUser();
     const text = "DEMO 101 syllabus. Homework 1 is due Friday, December 4 at 5 PM.\nThe reflection essay is due the last day of class, Friday, December 11.";
     mock = registerMockProvider({
@@ -85,10 +85,10 @@ describe("with AI help turned on", () => {
     const { batchId } = await importText(db, u, { kind: "syllabus", text });
     expect(mock.requests).toHaveLength(1);
     const items = await db.select().from(s.importItems).where(eq(s.importItems.batchId, batchId));
-    const essay = items.find((i) => (i.candidate as { title: string }).title === "Reflection essay");
-    expect(essay).toBeDefined();
-    expect((essay!.candidate as { extractor: string; confidence: number }).extractor).toBe("semantic");
-    expect((essay!.candidate as { confidence: number }).confidence).toBeLessThanOrEqual(0.6);
+    // The rules read it as "Essay" on the same day: one item, under the rule-based identity, not two.
+    const essays = items.filter((i) => /essay/i.test((i.candidate as { title: string }).title));
+    expect(essays).toHaveLength(1);
+    expect((essays[0].candidate as { previousExternalIds?: string[] }).previousExternalIds?.some((id) => id.includes(":sem:"))).toBe(true);
     const runs = await db.select().from(s.extractionRuns).where(eq(s.extractionRuns.userId, u.id));
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ scope: "private", status: "succeeded", provider: "mock", model: "mock-model" });

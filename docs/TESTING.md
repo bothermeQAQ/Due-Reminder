@@ -38,7 +38,7 @@ Integration tests run against an **in-process PostgreSQL (PGlite)** with the rea
 | Normalisation / matching | `unit/matching.test.ts`, `integration/engine.test.ts` |
 | Date parsing / timezones | `unit/syllabus.test.ts`, `unit/email.test.ts`, `unit/canvas-ics.test.ts`, `unit/gradescope.test.ts` |
 | Recurrence | `unit/recurrence.test.ts`: weekly series in local wall time across DST, counts, holidays, numbering, stable keys |
-| Semantic extraction (off) | `unit/semantic.test.ts`: availability, validation, chunking, orchestration with the test-only mock, merge with the rules, cache keys |
+| Semantic extraction (off) | `unit/semantic.test.ts`: availability, validation, chunking, orchestration with the test-only mock, identity and reconciliation with the rules, cache keys |
 | Shared course sources | `integration/shared-sources.test.ts`: one fetch per window, privacy of private links, term rollover, queue and retries, identity across extractor versions on the DSC 190 and DSC 180A snapshots |
 | Migrations | `integration/migration-upgrade.test.ts`: 0004 applied to a populated database |
 | Extraction accuracy | `npm run bench` on real course snapshots ([bench/README.md](../bench/README.md)) |

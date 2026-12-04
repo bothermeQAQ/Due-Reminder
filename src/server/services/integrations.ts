@@ -31,7 +31,7 @@ import { extractFromEmail, parseRawEmail } from "../adapters/email";
 import { extractFromDocuments, fetchSource, isScheduleSheetUrl, googleSheetCsvUrl, parseGithubUrl, SourceAccessError, type WebDocument } from "../adapters/web";
 import { adoptRenamedSources, findMissing, markMissingAsRemoved } from "../engine/ingest";
 import { semanticConfig, semanticStatus } from "../intelligence";
-import { mergeSemantic } from "../intelligence/merge";
+import { reconcileSemantic } from "../intelligence/merge";
 import { attachPublicSource, FRESH_MS, fetchShared, linkOffering, shareableUrl, type SharedFetch, type SourceVersion } from "../intelligence/public-sources";
 import { ensureRun, materializeRun, toSourceDocuments } from "../intelligence/service";
 
@@ -537,7 +537,10 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
       courseCode: r.detected.courseCode,
       label: integ.label,
     });
-    if (semantic.candidates.length) r.candidates = mergeSemantic(r.candidates, semantic.candidates);
+    // A complete reading of this content decides what the sync applies; the rules give identity and
+    // are the fallback. Rule-based items the reading didn't confirm are kept as they are, not removed.
+    let retained: string[] = [];
+    if (semantic.candidates.length) ({ candidates: r.candidates, retained } = reconcileSemantic(r.candidates, semantic.candidates));
     // An empty extraction may be a temporary maintenance or sign-in page, not a deleted schedule.
     if (!r.candidates.length) {
       r.warnings.unshift(firstSync
@@ -546,7 +549,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     }
     if (!r.candidates.length || src.warnings.length) delete r.snapshotIds;
     else {
-      r.snapshotIds = r.candidates.map((c) => c.externalId);
+      r.snapshotIds = [...r.candidates.map((c) => c.externalId), ...retained];
       // Items an earlier semantic reading found stay until a reading of the current content says otherwise.
       if (!semantic.current) r.snapshotIds.push(...(await trackedSemanticIds(db, user.id, integ.id)));
     }

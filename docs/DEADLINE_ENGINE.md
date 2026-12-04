@@ -26,9 +26,9 @@ API and jobs in general: [ARCHITECTURE.md](ARCHITECTURE.md). Connecting a langua
 
 ```
 source ──fetch──▶ documents ──rules──▶ candidates ─┐
-   │  (public: shared,     (core/extract.ts)        ├─▶ merge ─▶ route ─▶ ingest ─▶ tasks
-   │   versioned)                                   │  (rules win   (Review or    (identity, dedup,
-   └──────▶ semantic run (off) ─▶ validate ─▶ materialize   when dated)  apply)      change detection)
+   │  (public: shared,     (core/extract.ts)        ├─▶ reconcile ─▶ route ─▶ ingest ─▶ tasks
+   │   versioned)                                   │  (reading     (Review or    (identity, dedup,
+   └──────▶ semantic run (off) ─▶ validate ─▶ materialize   first)    apply)      change detection)
             (intelligence/)        (evidence,   (recurrence,
                                     contract)    confidence ≤ 0.6)
 ```
@@ -39,7 +39,7 @@ source ──fetch──▶ documents ──rules──▶ candidates ─┐
 | Shared fetch and versions for public sources | `intelligence/public-sources.ts` |
 | Rule-based extraction | `core/extract.ts`, `core/dates.ts`, `core/series.ts`, `core/recurrence.ts` |
 | Semantic extraction | `intelligence/` (contract, instructions, context, orchestrate, validate, materialize) |
-| Merge | `intelligence/merge.ts` |
+| Reconcile with the rules | `intelligence/merge.ts`, `intelligence/identity.ts` |
 | Routing | `services/imports.ts` `routeCandidates` |
 | Ingest | `engine/ingest.ts`, `core/matching.ts` |
 
@@ -90,7 +90,8 @@ than `SEMANTIC_MAX_SOURCE_CHARS` is skipped, not cut.
 **Orchestration** (`orchestrate.ts`). Per chunk: timeout, retries with backoff (honouring
 Retry-After), requests per minute, a token cap per run and a daily token budget checked before any
 request, an optional daily cost limit. Usage is recorded only as the provider reports it; cost only
-when prices are configured. If any chunk fails, the run fails: a partial reading is never used.
+when prices are configured. If any chunk fails, the run fails: a partial reading is never used. An
+answer cut off at the output limit is a failure, never a result, and is not asked again.
 
 **Validation** (`validate.ts`). Against the contract and the source:
 - every quote must appear in the cited document; items without valid evidence are dropped;
@@ -104,11 +105,24 @@ when prices are configured. If any chunk fails, the run fails: a partial reading
 
 **Materialization** (`materialize.ts`). Validated obligations become candidates through the same
 recurrence and date code as the rules. Confidence is capped at 0.6, below every auto-import
-threshold; unresolved items are `tbd`; items on a holiday carry a warning.
+threshold; unresolved items are `tbd`; items on a holiday carry a warning. A reading's own
+duplicates (a series occurrence also listed by name, one item in two chunks) become one item that
+keeps the other's id.
 
-**Merge** (`merge.ts`). A dated rule-based item stays as it is. A semantic item adds what the rules
-missed; it gives a date to an item the rules found undated (under the rule-based item's identity);
-when both date one item differently, the rule-based item goes to Review naming the other day.
+**Reconciliation** (`merge.ts`, `identity.ts`). Canvas, calendar feeds and other structured sources
+use the rules alone. For a website, repository, syllabus or email with a successful reading, the
+reading decides what the sync or import applies; rule-based items are not added next to it.
+- Where both found an obligation, it keeps the rule-based identity, so the student's task stays one
+  task. Two items are the same when their titles name the same item ("Assignment 01: The Haunted
+  Server", "Assignment 1"), or on the same day when one title contains the other's words ("Guided
+  Project 1", "Project 1") or is its initials ("MA 1", "Methodology Assignment 1"), with no
+  conflicting numbers. Pairs are one to one.
+- When the two agree, or the rules know more (a stated time the reading didn't quote), the rule-based
+  item is used. When the reading adds a time, gives another day or calls the work optional, the
+  reading's item is used and goes to Review; another day or time names the rules' value.
+- Rule-based items the reading didn't confirm create nothing, and they are not evidence that a task
+  was removed.
+- Without a successful reading (AI off, not yet run, failed or cut off), the rules are used alone.
 
 **Consent.** Only for students who turned on AI help in Settings (shown only when a provider is
 configured); email content needs a second permission; never for the sample workspace.
@@ -189,7 +203,7 @@ provider. Private runs execute during the upload, since the student is waiting.
 
 ## Limitations
 
-- Semantic extraction is off in production. Gemini 4 Neon has one measured benchmark reading, with
-  its failures, in [bench/RESULTS.md](../bench/RESULTS.md). The DSC 190 fixture numbers are simulated.
+- Semantic extraction is off in production. Gemini 4 Neon has two measured benchmark readings, with
+  their failures, in [bench/RESULTS.md](../bench/RESULTS.md). The DSC 190 fixture numbers are simulated.
 - Private web sources (shared sheets, links with keys) get rule-based extraction only.
 - Rule-based gaps found on held-out cases are listed in [bench/RESULTS.md](../bench/RESULTS.md).

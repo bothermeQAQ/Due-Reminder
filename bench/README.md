@@ -10,6 +10,7 @@ npm run bench -- --root <other checkout> --label old  # e.g. a git worktree of a
 npm run bench -- --report baseline,v2                 # markdown tables from saved results
 npm run bench -- --semantic --label <provider-model>  # also read each case with the configured AI provider
 npm run bench -- --semantic --case a,b --max-cost 1   # some cases; start no reading after $1 is spent
+npm run bench -- --replay <dir> --label <label>       # readings saved with --dump, through this checkout's code
 ```
 
 By default: no network, no AI provider, no database. Scoring always uses this checkout's scorer, so
@@ -17,14 +18,16 @@ two checkouts are compared on the same terms.
 
 `--semantic` sends every snapshot to the provider configured in the environment (`SEMANTIC_*`, see
 [AI_PROVIDER_INTEGRATION.md](../docs/AI_PROVIDER_INTEGRATION.md)) through the production path:
-chunking, orchestration, validation, materialization, and the merge with the rule-based result. It
+chunking, orchestration, validation, materialization, and reconciliation with the rule-based result. It
 costs money and shares course material with that provider, so it runs only when asked. Without a
 configured provider it reports the semantic results as pending and scores the rules alone; the test
 mock is never measured. A reading that fails adds nothing, as in production, and is listed as failed.
 Token counts are recorded only as the provider reports them, cost only when prices are configured. A
 measured run scores the provider's reading alone as well as merged with the rules, and records
 tokens (thinking included), cost, time and what validation dropped. `--dump <dir>` writes each
-validated reading to a folder outside the repository for inspection.
+validated reading to a folder outside the repository for inspection. `--replay <dir>` runs those
+readings again through this checkout's validation, materialization and reconciliation, with no
+request: it measures the code after the provider on the provider's earlier output.
 
 ## Cases
 

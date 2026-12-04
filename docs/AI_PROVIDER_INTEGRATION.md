@@ -38,11 +38,11 @@ Server-side environment variables only (`semanticConfig` in `src/server/intellig
 | `SEMANTIC_PROVIDER` | none | Name of a registered adapter |
 | `SEMANTIC_MODEL` | none | Model identifier passed to the adapter. There is no default model |
 | `SEMANTIC_SERVICE_LABEL` | none | Service name in the Settings consent text ("… is sent to *label* to find dates") |
-| `SEMANTIC_TIMEOUT_MS` | 60000 | Per request |
+| `SEMANTIC_TIMEOUT_MS` | 180000 | Per request |
 | `SEMANTIC_MAX_ATTEMPTS` | 3 (1–5) | Attempts per chunk for retryable errors |
 | `SEMANTIC_MAX_CHUNK_CHARS` | 24000 (min 2000) | Chunk size; documents split along headings and tables |
 | `SEMANTIC_MAX_SOURCE_CHARS` | 400000 | A larger source is skipped, never cut |
-| `SEMANTIC_MAX_OUTPUT_TOKENS` | 8000 | Per request |
+| `SEMANTIC_MAX_OUTPUT_TOKENS` | 16000 | Per request, thinking included |
 | `SEMANTIC_MAX_TOKENS_PER_RUN` | 250000 | Checked before the first request (worst case) and after each one |
 | `SEMANTIC_DAILY_TOKEN_BUDGET` | 2000000 | All runs since 00:00 UTC, checked before a run starts |
 | `SEMANTIC_REQUESTS_PER_MINUTE` | 20 | Per server process |
@@ -69,19 +69,22 @@ is `GEMINI_API_KEY`, read only there and sent in the `x-goog-api-key` header.
 - Gemini rejects the full contract schema as too complex ("too many states for serving"). It gets the
   structure (types, properties, required fields, enums, unions) without lengths, item limits,
   patterns and defaults. Validation still checks every response against the complete contract.
+- Thinking is set with `thinkingConfig.thinkingLevel`: `low` unless `GEMINI_THINKING_LEVEL` says
+  `medium`, `high` or `xhigh` (the model's own default is `high`; it has no `minimal`).
 - Thinking is billed as output. `outputTokens` is answer plus thinking (`thoughtsTokenCount`), so
   budgets and cost count what is billed; `reasoningTokens` records the thinking part.
-- Safety, recitation and prompt blocks are refusals. A cut-off answer is reported as truncated.
-- Thinking makes answers slow and long. On the benchmark a one-chunk course took 26 to 136 seconds
-  and 3,100 to 16,000 output tokens, most of it thinking; two of eight readings were cut off at
-  16,000. The defaults (60-second timeout, 8,000 output tokens) are too low for this model.
+- Safety, recitation and prompt blocks are refusals. An answer cut off at the output limit fails the
+  run, even if what arrived parses, and is not asked again: the same limit would cut it off again.
+- At the model's default (`high`), a one-chunk course took 26 to 136 seconds and 3,100 to 16,000
+  output tokens, most of it thinking, and two of eight readings were cut off. At `low`, four courses
+  took 39 to 86 seconds and 5,700 to 10,000 output tokens, a third of it thinking, with none cut off
+  ([RESULTS.md](../bench/RESULTS.md)).
 
 Local benchmark run (never in production):
 
 ```bash
 SEMANTIC_EXTRACTION_ENABLED=true SEMANTIC_PROVIDER=gemini SEMANTIC_MODEL=gemini-4-neon \
 SEMANTIC_PRICE_INPUT_PER_MTOK=3 SEMANTIC_PRICE_OUTPUT_PER_MTOK=15 \
-SEMANTIC_MAX_OUTPUT_TOKENS=16000 SEMANTIC_TIMEOUT_MS=480000 \
 npx tsx --env-file=.env scripts/bench.ts --semantic --label <label> --max-cost <usd>
 ```
 
@@ -123,7 +126,7 @@ npx tsx --env-file=.env scripts/bench.ts --semantic --label <label> --max-cost <
 **Response.** `output` is the parsed JSON (or its text). `usage` is exactly what the provider
 reports (`inputTokens`, `outputTokens`, `cachedInputTokens` when given), or `null`. `model` is the
 identifier the provider says it used. `finishReason`: `complete`, `length` (output cut off: the
-result is checked as truncated), `refused`, or `other`.
+run fails, with no further request), `refused`, or `other`.
 
 **Errors.**
 
@@ -191,12 +194,12 @@ starts new runs (both are part of the cache key) and never rewrites old ones.
 | Model | `gemini-4-neon` |
 | Price per million tokens (input / output) | $3 / $15, thinking billed as output (owner's figures, Paid Tier 1) |
 | Data retention and training terms reviewed | Not yet |
-| Benchmark run (`bench/results/<label>.json`) | `gemini-4-neon.json`, 2026-12-04 ([RESULTS.md](../bench/RESULTS.md)) |
+| Benchmark runs (`bench/results/<label>.json`) | `gemini-4-neon.json` and `gemini-4-neon-ai-first.json`, 2026-12-04 ([RESULTS.md](../bench/RESULTS.md)) |
 | Enabled in production on | Not enabled |
 
 Ready now: the provider interface and registry, configuration, the versioned contract and
 instructions, chunking without truncation, orchestration (timeouts, retries, rate limit, budgets,
-usage and cost accounting), validation, materialization, the merge with the rule-based result,
+usage and cost accounting), validation, materialization, reconciliation with the rule-based result,
 shared reading of public sources, the job queue with leases and retries, caching, consent and
 disclosure, retention, the test-only mock, and the measured benchmark mode.
 

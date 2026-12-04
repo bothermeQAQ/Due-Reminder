@@ -90,7 +90,17 @@ export function sameItemTitle(a: { title: string; type: TaskType }, b: { title: 
   const sb = SERIES_ITEM.exec(nb);
   if (sa && sb && (sa[2] !== sb[2] || identityTokens(sa[1]).join(" ") !== identityTokens(sb[1]).join(" "))) return false;
   const xa = extractNumber(ta);
-  return !!xa && xa === extractNumber(tb) && tokenContainment(na, nb) >= 0.99;
+  return !!xa && xa === extractNumber(tb) && subtitleOnly(na, nb);
+}
+
+/**
+ * Normalized titles that differ only by words after the shorter one ("assignment 08" and "assignment
+ * 08 the haunted server"). Words added before or inside it name another item: "weekly quiz
+ * redemption 1" is not "quiz 1".
+ */
+function subtitleOnly(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return long === short || long.startsWith(`${short} `);
 }
 
 /**
@@ -128,6 +138,8 @@ export function scoreMatch(
     reasons.push("identical title");
   } else if (cn && tn) {
     // Same number: a title that only adds/omits a subtitle ("Assignment 08" vs "Assignment 08: SSH") is the same item.
+    // Other added words ("Weekly Quiz Redemption 1" next to "Quiz 1") name the same item only on the same day ("Guided Project 1").
+    if (!subtitleOnly(nc, task.normalizedTitle) && cand.dueAt && task.dueAt && Math.abs(new Date(cand.dueAt).getTime() - task.dueAt.getTime()) >= DAY) return null;
     const s2 = Math.max(sim, tokenContainment(nc, task.normalizedTitle));
     score = 0.45 + 0.3 * s2 + (typeFamily(cand.type) === typeFamily(task.type) ? 0.15 : 0);
     reasons.push(`same number ${cn}`, `title similarity ${s2.toFixed(2)}`);

@@ -79,7 +79,7 @@ function args() {
     return i >= 0 ? a[i + 1] : undefined;
   };
   const maxCost = get("--max-cost");
-  return { root: path.resolve(get("--root") ?? HERE), label: get("--label") ?? "current", only: get("--case")?.split(","), verbose: a.includes("--verbose"), report: get("--report"), save: !a.includes("--no-save"), semantic: a.includes("--semantic"), maxCostUsd: maxCost ? Number(maxCost) : null, dump: get("--dump") };
+  return { root: path.resolve(get("--root") ?? HERE), label: get("--label") ?? "current", only: get("--case")?.split(","), verbose: a.includes("--verbose"), report: get("--report"), save: !a.includes("--no-save"), semantic: a.includes("--semantic"), maxCostUsd: maxCost ? Number(maxCost) : null, dump: get("--dump"), replay: get("--replay") };
 }
 
 // ── scoring ──────────────────────────────────────────────────────────────────────────────────────
@@ -364,14 +364,14 @@ function runRules(x: Extractors, truth: Truth, snap: Snapshot): { candidates: Ca
 async function runSimulated(root: string, rules: Candidate[], truth: Truth, snap: Snapshot, fixture: unknown): Promise<Candidate[]> {
   const { validateExtraction } = await load<{ validateExtraction: (raw: unknown, docs: unknown[], ctx: unknown) => { obligations: unknown[] } }>(root, "src/server/intelligence/validate.ts");
   const { materialize } = await load<{ materialize: (items: unknown[], ctx: unknown) => Candidate[] }>(root, "src/server/intelligence/materialize.ts");
-  const { mergeSemantic } = await load<{ mergeSemantic: (rules: Candidate[], semantic: Candidate[]) => Candidate[] }>(root, "src/server/intelligence/merge.ts");
+  const { reconcileSemantic } = await load<{ reconcileSemantic: (rules: Candidate[], semantic: Candidate[]) => { candidates: Candidate[] } }>(root, "src/server/intelligence/merge.ts");
   const { toSourceDocuments } = await load<{ toSourceDocuments: (docs: unknown[]) => unknown[] }>(root, "src/server/intelligence/service.ts");
   const tz = truth.term.timezone;
   // The documents exactly as a sync hands them to the semantic path.
   const docs = toSourceDocuments(snap.docs);
   const v = validateExtraction(fixture, docs, { timezone: tz, term: truth.term, reference: DateTime.fromISO(truth.reference, { zone: tz }) });
   const semantic = materialize(v.obligations, { timezone: tz, term: truth.term, sourceType: snap.kind === "pdf" ? "syllabus_pdf" : snap.kind, externalIdPrefix: "bench", documents: docs });
-  return mergeSemantic(rules, semantic);
+  return reconcileSemantic(rules, semantic).candidates;
 }
 
 interface LiveRun {
@@ -382,6 +382,8 @@ interface LiveRun {
   /** As the provider reported it; null when it didn't. Cost only when prices are configured. */
   usage: { requests: number; retries: number; inputTokens: number | null; outputTokens: number | null; reasoningTokens?: number | null; cachedInputTokens?: number | null; costUsd: number | null };
   ms: number;
+  /** A recorded reading run again through current code (--replay): no request was made. */
+  replayed?: boolean;
   /** What validation received, dropped and why. */
   validation?: { received: number; kept: number; dropped: number; issues: Array<{ code: string; message: string }> };
 }
@@ -406,7 +408,7 @@ async function liveProvider(): Promise<{ provider: unknown; config: ReturnType<I
 async function runLive(live: { provider: unknown; config: unknown }, rules: Candidate[], courseCode: string | null, truth: Truth, snap: Snapshot, dump?: string): Promise<{ candidates: Candidate[]; alone: Candidate[]; run: LiveRun }> {
   const { runSemanticExtraction } = await load<{ runSemanticExtraction: (input: unknown) => Promise<{ status: LiveRun["status"]; error: string | null; model: string | null; chunks: number; usage: LiveRun["usage"]; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[]; issues: Array<{ code: string; message: string }>; dropped: number; received: number } | null; timings: { totalMs: number } }> }>(HERE, "src/server/intelligence/orchestrate.ts");
   const { materialize } = await load<{ materialize: (items: unknown[], ctx: unknown) => Candidate[] }>(HERE, "src/server/intelligence/materialize.ts");
-  const { mergeSemantic } = await load<{ mergeSemantic: (rules: Candidate[], semantic: Candidate[]) => Candidate[] }>(HERE, "src/server/intelligence/merge.ts");
+  const { reconcileSemantic } = await load<{ reconcileSemantic: (rules: Candidate[], semantic: Candidate[]) => { candidates: Candidate[] } }>(HERE, "src/server/intelligence/merge.ts");
   const { toSourceDocuments } = await load<{ toSourceDocuments: (docs: unknown[]) => unknown[] }>(HERE, "src/server/intelligence/service.ts");
   const tz = truth.term.timezone;
   const documents = toSourceDocuments(snap.docs);
@@ -422,7 +424,29 @@ async function runLive(live: { provider: unknown; config: unknown }, rules: Cand
     mkdirSync(dump, { recursive: true });
     writeFileSync(path.join(dump, `${truth.id}.json`), JSON.stringify({ run, extraction: x, materialized: semantic }, null, 1));
   }
-  return { candidates: mergeSemantic(rules, semantic), alone: semantic, run };
+  return { candidates: reconcileSemantic(rules, semantic).candidates, alone: semantic, run };
+}
+
+/**
+ * A reading recorded earlier with --dump, run again through this checkout's validation,
+ * materialization and reconciliation. No request is made: it measures the code after the provider,
+ * on the provider's earlier output.
+ */
+async function runReplay(dir: string, rules: Candidate[], truth: Truth, snap: Snapshot): Promise<{ candidates: Candidate[]; alone: Candidate[]; run: LiveRun } | null> {
+  const file = path.join(dir, `${truth.id}.json`);
+  if (!existsSync(file)) return null;
+  const rec = JSON.parse(readFileSync(file, "utf8")) as { run: LiveRun; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[] } };
+  const { validateExtraction } = await load<{ validateExtraction: (raw: unknown, docs: unknown[], ctx: unknown) => { ok: boolean; obligations: unknown[]; issues: Array<{ code: string; message: string }>; dropped: number; received: number } }>(HERE, "src/server/intelligence/validate.ts");
+  const { materialize } = await load<{ materialize: (items: unknown[], ctx: unknown) => Candidate[] }>(HERE, "src/server/intelligence/materialize.ts");
+  const { reconcileSemantic } = await load<{ reconcileSemantic: (rules: Candidate[], semantic: Candidate[]) => { candidates: Candidate[] } }>(HERE, "src/server/intelligence/merge.ts");
+  const { toSourceDocuments } = await load<{ toSourceDocuments: (docs: unknown[]) => unknown[] }>(HERE, "src/server/intelligence/service.ts");
+  const { CONTRACT_VERSION } = await load<{ CONTRACT_VERSION: string }>(HERE, "src/server/intelligence/versions.ts");
+  const tz = truth.term.timezone;
+  const documents = toSourceDocuments(snap.docs);
+  const x = validateExtraction({ contractVersion: CONTRACT_VERSION, obligations: rec.extraction.obligations, meetings: rec.extraction.meetings, policies: rec.extraction.policies }, documents, { timezone: tz, term: truth.term, reference: DateTime.fromISO(truth.reference, { zone: tz }) });
+  const run: LiveRun = { ...rec.run, replayed: true, validation: { received: x.received, kept: x.obligations.length, dropped: x.dropped, issues: x.issues.map((i) => ({ code: i.code, message: i.message })) } };
+  const semantic = materialize(x.obligations, { timezone: tz, term: truth.term, sourceType: snap.kind === "pdf" ? "syllabus_pdf" : snap.kind, externalIdPrefix: "bench", documents });
+  return { candidates: reconcileSemantic(rules, semantic).candidates, alone: semantic, run };
 }
 
 // ── reporting ────────────────────────────────────────────────────────────────────────────────────
@@ -571,14 +595,27 @@ async function main() {
     printCase(r, a.verbose);
     const fixturePath = path.join(CASES, id, "semantic-fixture.json");
     // The hand-written reading is left out of a run that has a real one, so the two are never mixed up.
-    if (hasSemantic && !live && existsSync(fixturePath)) {
+    if (hasSemantic && !live && !a.replay && existsSync(fixturePath)) {
       const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
       const s = score(truth, await runSimulated(a.root, rules, truth, snap, fixture));
       simulated.push({ ...s, kind: "simulated", note: "hand-written provider output; not model accuracy" });
       console.log("  ↳ with the SIMULATED semantic fixture:");
       printCase(s, a.verbose);
     }
-    if (live && a.maxCostUsd != null && spentUsd >= a.maxCostUsd) console.log(`  ↳ semantic reading not started: $${spentUsd.toFixed(4)} spent, cap $${a.maxCostUsd}.`);
+    if (a.replay) {
+      const rep = await runReplay(a.replay, rules, truth, snap);
+      if (!rep) console.log("  ↳ no recorded reading to replay.");
+      else {
+        const m = score(truth, rep.candidates);
+        const s = score(truth, rep.alone);
+        measured.push({ ...m, run: rep.run, alone: s });
+        console.log(`  ↳ REPLAYED recorded reading (no request); validation kept ${rep.run.validation?.kept} of ${rep.run.validation?.received}`);
+        console.log("  ↳ semantic alone, replayed:");
+        printCase(s, a.verbose);
+        console.log("  ↳ AI-first with rules, replayed:");
+        printCase(m, a.verbose);
+      }
+    } else if (live && a.maxCostUsd != null && spentUsd >= a.maxCostUsd) console.log(`  ↳ semantic reading not started: $${spentUsd.toFixed(4)} spent, cap $${a.maxCostUsd}.`);
     else if (live) {
       const { candidates, alone, run } = await runLive(live, rules, courseCode, truth, snap, a.dump);
       spentUsd += run.usage.costUsd ?? 0;
@@ -591,11 +628,11 @@ async function main() {
         console.log("  ↳ semantic alone, MEASURED:");
         printCase(s, a.verbose);
       }
-      console.log("  ↳ rules + semantic, MEASURED:");
+      console.log("  ↳ AI-first with rules, MEASURED:");
       printCase(m, a.verbose);
     }
   }
-  if (live) console.log(`\n${a.label}, rules + semantic: ${table(groups(measured))}`);
+  if (measured.length) console.log(`\n${a.label}, AI-first with rules: ${table(groups(measured))}`);
   const total = cases.reduce((acc, c) => add(acc, c.counts), zero());
   console.log(`\n${a.label}: ${table(groups(cases))}\n\nall: ${total.found}/${total.truth} found, ${total.falsePositives} false positives`);
   if (!a.save) return;
@@ -609,6 +646,7 @@ async function main() {
   mkdirSync(RESULTS, { recursive: true });
   const saved: SavedRun = { label: a.label, root: a.root === HERE ? "." : "another checkout", commit, ranAt: new Date().toISOString(), kind: "measured", cases, simulated };
   if (live) saved.semantic = { provider: live.config.provider ?? "unknown", model: measured.find((c) => c.run.model)?.run.model ?? live.config.model, cases: measured };
+  else if (a.replay && measured.length) saved.semantic = { provider: "replayed recorded readings", model: measured.find((c) => c.run.model)?.run.model ?? null, cases: measured };
   writeFileSync(path.join(RESULTS, `${a.label}.json`), JSON.stringify(saved, null, 1) + "\n");
 }
 

@@ -88,6 +88,8 @@ const topLevel = z.object({
 /** Every clock time written in a text ("4:00pm", "11:59 PM", "11.59pm", "noon", "midnight", "23:59"). */
 export function clocksIn(text: string): string[] {
   const out = new Set<string>();
+  // Seconds are dropped before reading: "3:00:00PM" is 15:00, not 03:00.
+  text = text.replace(/(\d{1,2}[:.][0-5]\d)[:.][0-5]\d(?!\d)/g, "$1");
   const fmt = (c: { hour: number; minute: number }) => `${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")}`;
   // A range takes its meridiem from its end: "4:00–4:50pm" is 16:00 to 16:50.
   const RANGE = /\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])/gi;

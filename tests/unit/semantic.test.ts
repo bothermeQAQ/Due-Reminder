@@ -11,7 +11,8 @@ import { semanticConfig, semanticProvider, semanticStatus, unregisterSemanticPro
 import { clocksIn, validateExtraction } from "../../src/server/intelligence/validate";
 import { diffObligations, obligationSignature, semanticCacheKey, toSourceDocuments } from "../../src/server/intelligence/service";
 import { CONTRACT_VERSION } from "../../src/server/intelligence/versions";
-import { mergeSemantic } from "../../src/server/intelligence/merge";
+import { reconcileSemantic } from "../../src/server/intelligence/merge";
+import { dedupeReading, sameObligation } from "../../src/server/intelligence/identity";
 import type { TextBlock } from "../../src/server/core/extract";
 import type { Candidate } from "../../src/server/core/types";
 
@@ -164,6 +165,9 @@ describe("validation of model output", () => {
   it("reads clock times, including ranges that state the meridiem once", () => {
     expect(clocksIn("Discussion: Fridays, 4:00–4:50pm in Pepper Canyon Hall")).toEqual(["16:00", "16:50"]);
     expect(clocksIn("Lecture 11-12:20pm; due 11.59pm or at noon; lab 13:00")).toEqual(["11:00", "12:20", "23:59", "12:00", "13:00"]);
+    // Seconds don't hide the meridiem.
+    expect(clocksIn("| Exam 1 | 9/22/2026 from 3:00:00PM to 4:15:00PM |")).toEqual(["15:00", "16:15"]);
+    expect(clocksIn("due 11:59:59 PM")).toEqual(["23:59"]);
   });
 
   it("rejects output that is not the contract", () => {
@@ -253,7 +257,7 @@ describe("orchestration with the test-only mock", () => {
   it("never stores a partial result: one failed chunk fails the run", async () => {
     const big = caseDocs("ucsd-dsc190-fa26");
     const mock = registerMockProvider({ steps: [{ kind: "success", output: result([]) }, { kind: "error", retryable: false }] });
-    const r = await runSemanticExtraction({ runId: "r", documents: big, context: cctx, provider: mock, config: config({ maxChunkChars: 6000 }), sleep: noSleep });
+    const r = await runSemanticExtraction({ runId: "r", documents: big, context: cctx, provider: mock, config: config({ maxChunkChars: 6000, maxOutputTokens: 4000 }), sleep: noSleep });
     expect(r.status).toBe("failed");
     expect(r.extraction).toBeNull();
   });
@@ -267,6 +271,15 @@ describe("orchestration with the test-only mock", () => {
     const boundary = /<<(SOURCE-[0-9A-F]+):SOURCE>>/.exec(req.input)![1];
     expect(req.instructions).toContain(boundary);
     expect(req.input).toContain("Homework 3 is due Friday, October 16 at 11:59 PM.");
+  });
+});
+
+describe("answers cut off at the output limit", () => {
+  it("fail the run without asking again", async () => {
+    const mock = registerMockProvider({ steps: [{ kind: "truncated", output: result([]) }] });
+    const out = await runSemanticExtraction({ runId: "t", documents: [doc("Homework 1 is due Friday, October 2, 2026 at 5pm.")], context: cctx, provider: mock, config: config(), sleep: noSleep });
+    expect(out).toMatchObject({ status: "failed", errorKind: "output_invalid", retryable: false, extraction: null });
+    expect(out.usage.requests).toBe(1);
   });
 });
 
@@ -296,38 +309,60 @@ describe("DSC 190 downstream of a provider (simulated structured output)", () =>
   });
 });
 
-describe("combining rule-based and semantic readings of one source", () => {
-  const c = (title: string, dueAt: string | null, over: Partial<Candidate> = {}): Candidate => ({ sourceType: "web", externalId: `r:${title}:${dueAt}`, title, type: /quiz/i.test(title) ? "quiz" : "assignment", dueAt, timezone: tz, dateStatus: dueAt ? "confirmed" : "tbd", evidence: title, confidence: 0.9, extractor: "rules", ...over });
+describe("a reading and the rule-based result for one source, reading first", () => {
+  const c = (title: string, dueAt: string | null, over: Partial<Candidate> = {}): Candidate => ({ sourceType: "web", externalId: `r:${title}:${dueAt}`, title, type: /quiz/i.test(title) ? "quiz" : /project/i.test(title) ? "project" : "assignment", dueAt, timezone: tz, dateStatus: dueAt ? "confirmed" : "tbd", evidence: title, confidence: 0.9, extractor: "rules", ...over });
   const s = (title: string, dueAt: string | null, over: Partial<Candidate> = {}) => c(title, dueAt, { externalId: `s:${title}:${dueAt}`, extractor: "semantic", confidence: 0.6, ...over });
 
-  it("keeps the rule-based item when both name it, with or without a subtitle, on the same day", () => {
-    const out = mergeSemantic([c("Assignment 01", "2026-10-07T06:59:00Z")], [s("Assignment 01: The Haunted Server", "2026-10-07T06:59:00Z")]);
-    expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ title: "Assignment 01", extractor: "rules", confidence: 0.9 });
+  it("keeps the rule-based item when both name it the same way or differently on the same day", () => {
+    const rules = [c("Assignment 01", "2026-10-07T06:59:00Z"), c("Methodology Assignment 1", "2026-10-06T06:59:00Z"), c("Project 1", "2026-09-04T06:45:00Z")];
+    const semantic = [s("Assignment 01: The Haunted Server", "2026-10-07T06:59:00Z"), s("MA 1", "2026-10-06T06:59:00Z"), s("Guided Project 1", "2026-09-04T06:45:00Z")];
+    const { candidates, retained } = reconcileSemantic(rules, semantic);
+    expect(candidates.map((o) => [o.title, o.extractor, o.confidence])).toEqual([["Assignment 01", "rules", 0.9], ["Methodology Assignment 1", "rules", 0.9], ["Project 1", "rules", 0.9]]);
+    // The reading's own ids move with the item, so a task made from either stays one task.
+    expect(candidates[1].previousExternalIds).toContain("s:MA 1:2026-10-06T06:59:00Z");
+    expect(retained).toEqual([]);
   });
 
-  it("suggests the semantic date under the rule-based identity when the rules found no date", () => {
-    const out = mergeSemantic([c("Final Project", null, { seriesKey: "k" })], [s("Final Project", "2026-12-10T07:59:00Z")]);
-    expect(out).toEqual([expect.objectContaining({ externalId: "r:Final Project:null", extractor: "semantic", dueAt: "2026-12-10T07:59:00Z", seriesKey: "k" })]);
+  it("uses the reading, under the rule-based identity, when it adds a time the rules assumed", () => {
+    const [o] = reconcileSemantic([c("Proposal", "2026-12-05T07:59:00Z", { dateStatus: "time_assumed" })], [s("Q2 Project Proposal", "2026-12-05T07:59:00Z")]).candidates;
+    expect(o).toMatchObject({ externalId: "r:Proposal:2026-12-05T07:59:00Z", title: "Q2 Project Proposal", extractor: "semantic", confidence: 0.6 });
   });
 
-  it("sends an item to review when the two readings give it different days", () => {
-    const [o] = mergeSemantic([c("Quiz 3", "2026-10-16T23:00:00Z")], [s("Quiz 3", "2026-10-23T23:00:00Z")]);
-    expect(o.confidence).toBeLessThan(0.6);
-    expect(o.warnings).toContain("The source also gives Oct 23.");
+  it("keeps a stated time the rules found when the reading has none", () => {
+    const [o] = reconcileSemantic([c("Exam 1", "2026-09-22T22:00:00Z")], [s("Exam 1", "2026-09-23T06:59:00Z", { dateStatus: "time_assumed" })]).candidates;
+    expect(o).toMatchObject({ extractor: "rules", dueAt: "2026-09-22T22:00:00Z" });
   });
 
-  it("adds another instance of an item the rules list on several days, without doubting the others", () => {
-    const rules = [c("Participation Assignment", "2026-10-05T06:59:00Z"), c("Participation Assignment", "2026-10-12T06:59:00Z")];
-    const out = mergeSemantic(rules, [s("Participation Assignment", "2026-10-19T06:59:00Z")]);
-    expect(out).toHaveLength(3);
-    expect(out.slice(0, 2).every((o) => o.confidence === 0.9 && !o.warnings?.length)).toBe(true);
+  it("keeps quizzes and redemption quizzes apart, with no conflict", () => {
+    const rules = [c("Quiz 1", "2026-10-02T23:00:00Z"), c("Quiz 2", "2026-10-09T23:00:00Z")];
+    const semantic = [s("Quiz 1", "2026-10-02T23:00:00Z"), s("Quiz 2", "2026-10-09T23:00:00Z"), s("Weekly Quiz Redemption 1", "2026-10-09T23:00:00Z", { requirement: "optional" })];
+    const { candidates } = reconcileSemantic(rules, semantic);
+    expect(candidates.map((o) => o.title)).toEqual(["Quiz 1", "Quiz 2", "Weekly Quiz Redemption 1"]);
+    expect(candidates.slice(0, 2).every((o) => o.extractor === "rules" && !o.warnings?.length)).toBe(true);
+    expect(sameObligation(c("Quiz 1", "2026-10-02T23:00:00Z"), s("Weekly Quiz Redemption 1", "2026-10-09T23:00:00Z"))).toBe(0);
   });
 
-  it("never folds a differently named item into a rule-based one", () => {
-    const out = mergeSemantic([c("Quiz 1", "2026-10-02T23:00:00Z")], [s("Redemption Quiz 1", "2026-10-09T23:00:00Z", { requirement: "optional" })]);
-    expect(out.map((o) => o.title)).toEqual(["Quiz 1", "Redemption Quiz 1"]);
-    expect(out[0].warnings ?? []).toEqual([]);
+  it("creates nothing from rule-based items the reading didn't confirm, and returns them as retained", () => {
+    const rules = [c("Assignment 1", "2026-10-07T06:59:00Z", { previousExternalIds: ["old:a1"] }), c("Lecture 3", "2026-10-08T17:00:00Z")];
+    const { candidates, retained } = reconcileSemantic(rules, [s("Assignment 1", "2026-10-07T06:59:00Z")]);
+    expect(candidates.map((o) => o.title)).toEqual(["Assignment 1"]);
+    expect(retained).toEqual(["r:Lecture 3:2026-10-08T17:00:00Z"]);
+  });
+
+  it("sends a different day or optional work to Review under the rule-based identity", () => {
+    const [moved] = reconcileSemantic([c("Quiz 3", "2026-10-16T23:00:00Z")], [s("Quiz 3", "2026-10-23T23:00:00Z")]).candidates;
+    expect(moved).toMatchObject({ externalId: "r:Quiz 3:2026-10-16T23:00:00Z", dueAt: "2026-10-23T23:00:00Z", confidence: 0.6 });
+    expect(moved.warnings).toContain("The source also gives Oct 16.");
+    const [optional] = reconcileSemantic([c("Homework 11", "2026-11-17T06:59:00Z")], [s("Homework 11", "2026-11-17T06:59:00Z", { requirement: "optional" })]).candidates;
+    expect(optional).toMatchObject({ requirement: "optional", extractor: "semantic", externalId: "r:Homework 11:2026-11-17T06:59:00Z" });
+  });
+
+  it("removes a reading's own duplicates: a series occurrence that is also listed by name", () => {
+    const out = dedupeReading([s("Assignment 1", "2026-10-07T06:59:00Z", { dateStatus: "derived", externalId: "s:series:n1" }), s("Assignment 01: The Haunted Server", "2026-10-07T06:59:00Z"), s("Assignment 2", "2026-10-14T06:59:00Z", { dateStatus: "derived" })]);
+    expect(out.map((o) => o.title)).toEqual(["Assignment 01: The Haunted Server", "Assignment 2"]);
+    expect(out[0].previousExternalIds).toEqual(["s:series:n1"]);
+    // Unnumbered weekly items on different days stay separate.
+    expect(dedupeReading([s("Reading Response", "2026-10-05T06:59:00Z"), s("Reading Response", "2026-10-12T06:59:00Z")])).toHaveLength(2);
   });
 });
 

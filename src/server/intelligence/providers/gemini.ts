@@ -6,6 +6,10 @@
  * server-side only, sent in the x-goog-api-key header. Request and response bodies are never logged
  * or put in error messages.
  *
+ * Thinking: GEMINI_THINKING_LEVEL (low, medium, high, xhigh; Google's documented levels for Gemini 4
+ * models), "low" when unset. The model's own default is "high", which spent most of the output on
+ * thinking and cut answers off at the output limit, a limit that includes thinking.
+ *
  * Usage: Gemini reports thinking tokens (thoughtsTokenCount) apart from the answer
  * (candidatesTokenCount), and bills both as output. outputTokens is their sum, so budgets and cost
  * count what is billed; reasoningTokens is the thinking part of it.
@@ -13,6 +17,8 @@
 import { ProviderError, registerSemanticProvider, type SemanticRequest, type SemanticResponse } from "../provider";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
+
+const THINKING_LEVELS = new Set(["low", "medium", "high", "xhigh"]);
 
 const REFUSED = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"]);
 
@@ -71,6 +77,8 @@ function reason(body: GeminiResponse | null, status: number): string {
 export async function geminiExtract(model: string, req: SemanticRequest, fetchImpl: typeof fetch = fetch): Promise<SemanticResponse> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new ProviderError("unauthorized", "GEMINI_API_KEY is not set.", false);
+  const thinkingLevel = (process.env.GEMINI_THINKING_LEVEL ?? "").trim().toLowerCase() || "low";
+  if (!THINKING_LEVELS.has(thinkingLevel)) throw new ProviderError("invalid_request", "GEMINI_THINKING_LEVEL must be low, medium, high or xhigh.", false);
   let res: Response;
   try {
     res = await fetchImpl(`${API}/${encodeURIComponent(model)}:generateContent`, {
@@ -84,6 +92,7 @@ export async function geminiExtract(model: string, req: SemanticRequest, fetchIm
           responseJsonSchema: responseSchema(req.schema),
           maxOutputTokens: req.maxOutputTokens,
           candidateCount: 1,
+          thinkingConfig: { thinkingLevel },
         },
       }),
       signal: req.signal,

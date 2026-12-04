@@ -1,52 +1,60 @@
 /**
- * Rule-based and semantic results for the same source, combined:
- * - Deterministic results stay as they are when they have a date.
- * - Semantic results add what the rules didn't find.
- * - When the rules found an item but no date, the semantic date is suggested under the rule-based
- *   item's id, so the student's task stays one task.
- * - When both give one item a date and the days differ, neither is trusted: the rule-based item goes
- *   to Review with the other date. For an item the rules list several times (a weekly item without
- *   numbers), another day is another instance, suggested on its own.
- * Every semantic suggestion goes through Review (see routeCandidates).
+ * A semantic reading and the rule-based result for the same unstructured source (a course website,
+ * repository or syllabus), reconciled with the reading first:
+ *
+ * - The reading decides which obligations the sync applies. Rule-based items are not added next to
+ *   it, so a deadline the two name differently ("MA 1", "Methodology Assignment 1") is one item.
+ * - Where both found the same obligation (identity.ts), it keeps the rule-based identity, so the
+ *   student's task stays one task. When the two agree, or the rules know more (a stated time the
+ *   reading didn't quote), the rule-based item is used as it is. When the reading adds something
+ *   (a time, a different day, optional or conditional work), the reading's item is used, under the
+ *   rule-based identity, and like every semantic item it goes through Review.
+ * - Rule-based items the reading didn't confirm are returned as retained: they create nothing, and
+ *   they are not evidence that an existing task was removed.
+ *
+ * Only a successful, complete reading reaches this function; otherwise the rule-based result is
+ * used alone.
  */
 import { DateTime } from "luxon";
-import { sameItemTitle } from "../core/matching";
 import type { Candidate } from "../core/types";
+import { itemDay, pairUp, statedTime, withPreviousIds } from "./identity";
 
-/** Below every auto-import threshold, so the item is reviewed. */
-const DISAGREEMENT_CONFIDENCE = 0.45;
+export interface Reconciled {
+  /** What the sync applies. */
+  candidates: Candidate[];
+  /** Ids of rule-based items the reading didn't confirm: kept as they are, never removed for that. */
+  retained: string[];
+}
 
-const day = (c: Candidate) => (c.dueAt ? DateTime.fromISO(c.dueAt, { zone: c.timezone ?? "UTC" }).toISODate() : null);
+export function reconcileSemantic(rules: Candidate[], semantic: Candidate[]): Reconciled {
+  const pairs = pairUp(semantic, rules);
+  const ruleFor = new Map(pairs);
+  const pairedRules = new Set(pairs.map(([, j]) => j));
+  const candidates = semantic.map((s, i) => {
+    const j = ruleFor.get(i);
+    return j === undefined ? s : reconcile(rules[j], s);
+  });
+  const retained = rules.flatMap((r, j) => (pairedRules.has(j) ? [] : [r.externalId, ...(r.previousExternalIds ?? [])]));
+  return { candidates, retained: [...new Set(retained)] };
+}
 
-export function mergeSemantic(rules: Candidate[], semantic: Candidate[]): Candidate[] {
-  const out = rules.map((c) => ({ ...c }));
-  for (const s of semantic) {
-    const same = rules.flatMap((_, i) => (sameItemTitle(out[i], s) ? [i] : []));
-    if (!same.length) {
-      out.push(s);
-      continue;
-    }
-    const sDay = day(s);
-    if (!sDay) continue;
-    const dated = same.filter((i) => day(out[i]));
-    if (!dated.length) {
-      // The rules know the item but not its date: the semantic date, as a suggestion, under the same identity.
-      if (same.length === 1) {
-        const i = same[0];
-        out[i] = { ...s, externalId: out[i].externalId, previousExternalIds: out[i].previousExternalIds, seriesKey: out[i].seriesKey ?? s.seriesKey };
-      }
-      continue;
-    }
-    if (dated.some((i) => day(out[i]) === sDay)) continue;
-    if (dated.length > 1) {
-      out.push(s);
-      continue;
-    }
-    // One item, two dates: ask the student rather than pick one.
-    const o = out[dated[0]];
-    o.confidence = Math.min(o.confidence, DISAGREEMENT_CONFIDENCE);
-    const note = `The source also gives ${DateTime.fromISO(sDay).toFormat("LLL d")}.`;
-    if (!(o.warnings ?? []).includes(note)) o.warnings = [...(o.warnings ?? []), note];
+/** One obligation found by both. */
+function reconcile(rule: Candidate, s: Candidate): Candidate {
+  const asRule = () => withPreviousIds(rule, s.externalId, ...(s.previousExternalIds ?? []));
+  const asReading = (warning?: string) => {
+    const c = withPreviousIds({ ...s, externalId: rule.externalId, previousExternalIds: rule.previousExternalIds, seriesKey: rule.seriesKey ?? s.seriesKey }, s.externalId, ...(s.previousExternalIds ?? []));
+    return warning && !(c.warnings ?? []).includes(warning) ? { ...c, warnings: [...(c.warnings ?? []), warning] } : c;
+  };
+  if ((s.requirement && s.requirement !== "required") || (s.intent ?? "new") !== (rule.intent ?? "new")) return asReading();
+  const sDay = itemDay(s);
+  const rDay = itemDay(rule);
+  if (sDay !== rDay) {
+    // The reading says the source leaves the date open, or gives another day: it decides, and Review shows the rules' day.
+    return asReading(sDay && rDay ? `The source also gives ${DateTime.fromISO(rDay).toFormat("LLL d")}.` : undefined);
   }
-  return out;
+  const sTime = statedTime(s);
+  const rTime = statedTime(rule);
+  if (sTime && rTime && sTime !== rTime) return asReading(`The source also gives ${DateTime.fromFormat(rTime, "HH:mm").toFormat("h:mm a")}.`);
+  if (sTime && !rTime) return asReading();
+  return asRule();
 }

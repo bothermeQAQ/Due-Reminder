@@ -6,7 +6,8 @@ How the benchmark works: [README.md](README.md). Raw results: `results/*.json`.
 
 Every number here is **measured** unless marked **simulated**. The sections up to "Known gaps" are
 the rule-based extractor. The first real model reading (Gemini 4 Neon) is in
-[Gemini 4 Neon, first reading](#gemini-4-neon-first-reading).
+[Gemini 4 Neon, first reading](#gemini-4-neon-first-reading), and the second, AI-first, in
+[Gemini 4 Neon, AI-first](#gemini-4-neon-ai-first).
 
 - **Baseline**: commit 41c3c01, before V2.
 - **V2**: the V2 engine at commit da45dce (rule-based; semantic extraction off, as in production).
@@ -177,3 +178,88 @@ included in output; not checked against the Google billing console.
 | **Total** | 12 | 117,418 | 105,149 | 78,177 | **$1.93** | 847.7 |
 
 Thinking was 74% of output tokens and about 61% of the cost.
+
+## Gemini 4 Neon, AI-first
+
+**Measured** on 2026-12-04 on four courses, one new reading each: DSC 190, DSC 180A, Berkeley and
+UT Austin. Raw results: `results/gemini-4-neon-ai-first.json` (UT Austin ran separately after the
+first part reached its $0.60 cap) and `results/gemini-4-neon-replay.json` (the first readings run
+again through the new code, with no request). Not enabled in production.
+
+**What changed** (instructions and processing version 1.1.0):
+- Request: thinking level `low` (the model's default is `high`), 16,000 output tokens and 180
+  seconds per request. An answer cut off at the limit fails the run and is not asked again.
+- Websites, repositories, syllabi and emails: a successful reading decides what the sync applies.
+  The rules give identity and are the fallback. Items only the rules found are kept, but neither
+  created nor removed because of the reading.
+- Identity: subtitles, leading zeros, initials ("MA 1") and contained words ("Guided Project 1") on
+  the same day. Different numbers never pair, and pairs are one to one. The same logic removes a
+  reading's own duplicates.
+- Validation reads "3:00:00PM" as 15:00. The instructions ask for each obligation once, exceptions
+  and changes inside the recurring rule (code applies them), and a quote for every passage a date or
+  time comes from.
+
+**Integrity.**
+- The identity rules come from the defects listed under the first reading.
+- The initials check was corrected after a replay of the DSC 180A reading showed that title
+  normalisation expands "PA". That is a bug in the new code, found on a dev case.
+- One reading per course; nothing was changed after seeing it.
+- Berkeley was inspected earlier and is not clean held-out data.
+
+**Four courses** (a failed reading leaves the rules alone, as in production):
+
+| | Readings | Found | Precision | F1 | Right date | Right time | Invented time | Invented date | Optional/conditional marked |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Rules only | – | 94/108 | 89% | 88% | 86/105 | 33/40 | 0 | 0 | 0/19 |
+| First reading + old merge | 2 of 4 | 96/108 | 76% | 82% | 86/105 | 33/40 | 0 | 0 | 2/19 |
+| New reading alone | 4 of 4 | 100/108 | 88% | 90% | 89/105 | 18/40 | 7 | 1 | 19/19 |
+| **New reading, AI-first with rules** | 4 of 4 | **108/108** | **95%** | **97%** | **97/105** | 33/40 | 7 | 1 | **19/19** |
+
+On the two courses read both times (DSC 190, DSC 180A), with the new code:
+
+| | Found | Precision | Right date | Right time |
+|---|---:|---:|---:|---:|
+| First reading (replayed, no request) | 46/46 | 100% | 43/43 | 34/34 |
+| New reading | 46/46 | 92% | 42/43 | 33/34 |
+
+The new code removed every duplicate: DSC 180A had 19 extra items under the old merge, DSC 190 had 8
+inside the reading, and 0 remain. The 8 DSC 190 redemption quizzes are kept, with no false conflict.
+The new reading was a little worse than the first on these two courses (below).
+
+**Errors left, by inspection.**
+
+*Model errors:*
+- DSC 190: the first chunk sees only Assignments 01–02, so it reported the other six as a weekly
+  rule, "Weekly Assignments (03–08)". Validation removed its count of 6, which the source doesn't
+  give. The rule then ran to the end of term, adding Assignments 9–12 (4 false positives, sent to
+  Review). The new "list items once" instruction made this possible across chunks.
+- DSC 180A: "Submit your Q1 project as well as the Q2 project proposal" was reported as one item.
+  It pairs with the rules' "Proposal", so the rules' separate "Project" is kept, not created: a new
+  follower would miss it.
+- DSC 190: redemption quizzes at 16:00 (from "during discussion"; the label has no time), and
+  Redemption Quiz 8 dated on Thanksgiving (flagged). Unchanged from the first reading.
+- Berkeley: two optional library workshops reported (not in the label).
+- DSC 180A: Methodology Assignments 1–7 came back at 23:59, the right time. Gemini quoted only the
+  dates ("MA 1 (due Oct. 5th)"), not the sentence with the time ("Assignments are due … Mondays at
+  11:59PM"), despite the new instruction. Validation removed the times as unsupported, and AI-first
+  keeps the rules' 23:59.
+- DSC 180A: abbreviated titles ("MA 1", "PA for Week 2") still count as misses when the reading is
+  scored alone. Their dates are right, and they pair under AI-first.
+
+*Application errors:*
+- Berkeley: 7 quiz makeup windows ("Mon Sep 14 - Wed Sep 16 (10 am)") became undated. Validation
+  checks only the first day of a written range, so the closing day looks unsupported. The rules had
+  these dates, but under AI-first their items are kept, not applied. Not fixed here.
+
+**Usage**, as Gemini reported it, at $3 / $15 per million input / output tokens, thinking included:
+
+| Case | First: output (thinking) | First: cost, seconds | New: output (thinking) | New: cost, seconds |
+|---|---:|---:|---:|---:|
+| UCSD DSC 190 (5 chunks) | 21,418 (17,434) | $0.513, 180.5 | 9,795 (4,480) | $0.341, 86.0 |
+| UCSD DSC 180A | 9,059 (5,927) | $0.160, 96.9 | 5,733 (2,014) | $0.110, 39.2 |
+| UC Berkeley Stat 243 | 16,000 (11,998), cut off | $0.263, 135.9 | 8,739 (2,706) | $0.155, 59.1 |
+| UT Austin CS 303E | 16,000 (13,100), cut off | $0.263, 117.7 | 10,033 (1,927) | $0.174, 61.0 |
+| **Total** | 62,477 (48,459) | **$1.20**, 531.0 | 34,300 (11,127) | **$0.78**, 245.3 |
+
+Input was about the same (87,203 and 88,587 tokens). Thinking went from 78% of output to 32%, and no
+reading was cut off. The four new readings cost $0.78, plus a $0.0008 probe of the thinking setting.

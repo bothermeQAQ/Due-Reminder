@@ -22,7 +22,8 @@ WHAT TO REPORT
 - requirement: "required"; "optional" for optional or extra-credit work (redemption quizzes, bonus work); "conditional" when it applies only if something holds (an opt-in, a choice between alternatives). Put the condition in "condition".
 - lifecycle: "tentative" when the source says the date may change or is subject to change for this item; "cancelled" when it says the item is cancelled.
 - meetings: recurring class meetings with days and times (lecture, discussion, lab), so a phrase like "at the start of discussion" can be resolved.
-- policies: course-wide due times ("Assignments are due on Mondays at 11:59 PM").
+- policies: course-wide due times ("Assignments are due on Mondays at 11:59 PM"). A course-wide time applies only to the items and days it names.
+- Report each obligation once. When the source lists items one by one with their own dates, report each listed item and no recurring rule for them; use a recurring rule only for occurrences the source doesn't list one by one.
 
 DATES AND TIMES
 - Copy only what the source writes. Never compute a date. Never invent a time. Never assume 11:59 PM, midnight, or end of day.
@@ -30,7 +31,8 @@ DATES AND TIMES
 - schedule.type "window": an exam or submission window with an opening and a closing moment. Never collapse a window into one date.
 - schedule.type "week": "due Friday of Week 3", "during Week 10" (weekday 0 = Monday … 6 = Sunday).
 - schedule.type "finals": "during finals week".
-- schedule.type "recurring": a repeating obligation ("8 weekly quizzes", "due every Sunday"). Fill frequency, weekdays, first date or first week, last date or last week, count, numbering ("Quiz {n}"), exceptions, changes to single occurrences, meeting, duration, and what happens on holidays, only as the source states them. Report the series once, not each occurrence.
+- schedule.type "recurring": a repeating obligation ("8 weekly quizzes", "due every Sunday"). Fill frequency, weekdays, first date or first week, last date or last week, count, numbering ("Quiz {n}"), meeting, duration, and what happens on holidays, only as the source states them. Report the series once, not each occurrence.
+- Exceptions to a recurring rule go in the rule, not in obligations: weeks or dates with no occurrence ("no homework this week", a cancelled class, a holiday the source names) in except; one occurrence moved, given another time, or cancelled in changes. Code applies them; never shift the remaining dates yourself.
 - schedule.type "relative": relative to another obligation in your result ("the redemption quiz is the week after each quiz": to = that obligation's id, offsetDays = 7).
 - schedule.type "unknown": the source names the obligation but gives no usable date ("details later", "TBD").
 - Year: use the year the source states; if it states none, use the year that places the date within the term given in the context.
@@ -40,7 +42,8 @@ DATES AND TIMES
 - release and late: the release date and the late or hard deadline, only if stated.
 
 EVIDENCE
-- Every obligation, meeting and policy needs evidence: the document id ("D1") and a quote copied exactly from that document (no paraphrase, no changed spelling), long enough to show the date, the time and what the item is. Up to six quotes when the facts are spread over several places. Use "..." only to skip words inside one quote.
+- Every obligation, meeting and policy needs evidence: the document id ("D1") and a quote copied exactly from that document (no paraphrase, no changed spelling), long enough to show the date, the time and what the item is. Use "..." only to skip words inside one quote.
+- Quote every passage a fact comes from, up to six quotes: when the date is in one place and the time in another (a course-wide due time, a column header, a meeting time), quote both. A date or time not shown in the quotes is removed.
 - If you can't quote it, don't report it.
 
 CONTEXT

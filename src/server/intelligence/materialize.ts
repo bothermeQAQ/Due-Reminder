@@ -13,6 +13,7 @@ import { EXAM_TYPES } from "../core/types";
 import type { Point } from "./contract";
 import type { SourceDocument } from "./context";
 import type { ValidatedObligation } from "./validate";
+import { dedupeReading } from "./identity";
 
 export interface MaterializeContext {
   timezone: string;
@@ -193,5 +194,6 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
       c.confidence = Math.min(c.confidence, 0.35);
     }
   }
-  return out;
+  // The same obligation reported twice (a series occurrence that is also listed by name) is one item.
+  return dedupeReading(out);
 }

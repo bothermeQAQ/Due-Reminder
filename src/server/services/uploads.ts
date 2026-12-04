@@ -18,7 +18,7 @@ import { parseGradescopeHtml, parseGradescopeText } from "../adapters/gradescope
 import { htmlToBlocks } from "../adapters/html";
 import { extractSyllabus, readPdf } from "../adapters/syllabus";
 import { materialize } from "../intelligence/materialize";
-import { mergeSemantic } from "../intelligence/merge";
+import { reconcileSemantic } from "../intelligence/merge";
 import { semanticStatus } from "../intelligence";
 import { runPrivateSemantic } from "../intelligence/service";
 import { createBatch, findPreviousImport } from "./imports";
@@ -52,8 +52,9 @@ function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
 
 /**
  * Semantic reading of a student's own file or text, when the server has it and the student turned it
- * on. Email text needs its own consent on top. The sample workspace never uses it. Its results only
- * add to the rule-based ones, and every one of them goes through Review.
+ * on. Email text needs its own consent on top. The sample workspace never uses it. A complete reading
+ * decides what is imported, under the rule-based identity where both found an item (merge.ts); the
+ * rule-based result is the fallback. Every semantic item goes through Review.
  */
 async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof userContext>>, content: string | TextBlock[], rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
   if (!semanticStatus().available || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
@@ -67,7 +68,7 @@ async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof 
       return rules;
     }
     const semantic = materialize(extraction.obligations, { timezone: ctx.tz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label, documents });
-    return mergeSemantic(rules, semantic);
+    return semantic.length ? reconcileSemantic(rules, semantic).candidates : rules;
   } catch (e) {
     console.error("semantic extraction failed", e instanceof Error ? e.message : e);
     warnings.push("AI help wasn't available for this import.");
