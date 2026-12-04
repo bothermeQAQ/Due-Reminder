@@ -631,6 +631,15 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     patch.startAt = d(c.startAt);
     patch.endAt = d(c.endAt);
     patch.dateText = c.dateText ?? task.dateText;
+  } else if (
+    decision.action === "ignore" && incomingDue && sameInstant(task.dueAt, incomingDue) && !task.dueLockedByUser && !c.inheritTime
+    && (task.dateStatus === "time_assumed" || task.dateStatus === "derived") && c.dateStatus === "confirmed" && !c.allDay
+  ) {
+    // Same instant, now stated by a source (an assumed 11:59 PM the page states after all): the time
+    // is confirmed. The deadline itself doesn't move, so no notification.
+    patch.dateStatus = "confirmed";
+    patch.allDay = false;
+    out.applied.push(`time confirmed: ${fmtDue(incomingDue, tz)}`);
   }
 
   // ── Late due date ──

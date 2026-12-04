@@ -170,6 +170,8 @@ provider. Private runs execute during the upload, since the student is waiting.
 - When the extractor improves and an item's identity changes ("Quiz" becomes "Quiz 1"), the
   candidate carries its previous ids, so the student's task, edits and reminders move with it instead
   of being removed and re-added.
+- A source that now states the time a task had assumed (the same 11:59 PM) confirms it. The deadline
+  doesn't move, so nothing is announced, and a date the student set is left alone.
 - Items missing from a complete fetch are marked removed at the source. A large share missing at
   once must be confirmed by 3 syncs over 6 hours first; a partial fetch never counts as evidence of
   removal.

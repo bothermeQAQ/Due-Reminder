@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createTestDb, createUser } from "../helpers/db";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
@@ -148,6 +148,33 @@ describe("deadline change detection", () => {
     const conflicts = await db.select().from(s.taskConflicts).where(eq(s.taskConflicts.taskId, task.id));
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0].status).toBe("pending");
+  });
+
+  it("confirms an assumed time once the source states it, without moving or announcing the deadline", async () => {
+    const dec4 = "2026-12-05T07:59:00.000Z"; // Fri Dec 4, 11:59 PM PT
+    const item = (over: Partial<Candidate>) =>
+      base({ sourceType: "web", externalId: "web:project", title: "Project", type: "project", course: { code: "DSC 180A" }, dueAt: dec4, confidence: 0.85, ...over });
+    await ingestCandidates(db, userId, [item({ dateStatus: "time_assumed", allDay: true, evidence: "Project due Dec 4th" })]);
+    const r = await ingestCandidates(db, userId, [item({ dateStatus: "confirmed", allDay: false, evidence: "Submit your Q1 project (By 11.59pm, Friday, Dec 4th)" })], { notify: true });
+    expect(r.results[0].action).toBe("updated");
+    const [task] = await db.select().from(s.tasks).where(eq(s.tasks.userId, userId));
+    expect(task.dueAt?.toISOString()).toBe(dec4);
+    expect(task).toMatchObject({ dateStatus: "confirmed", allDay: false, dueLockedByUser: false });
+    expect(await db.select().from(s.notifications).where(eq(s.notifications.userId, userId))).toHaveLength(0);
+    expect(await db.select().from(s.taskChanges).where(eq(s.taskChanges.taskId, task.id))).toHaveLength(0);
+    const again = await ingestCandidates(db, userId, [item({ dateStatus: "confirmed", allDay: false })]);
+    expect(again.results[0].action).toBe("unchanged");
+  });
+
+  it("leaves an assumed time alone when the student set the date, or when only an all-day event shows it", async () => {
+    const dec4 = "2026-12-05T07:59:00.000Z";
+    const item = (externalId: string, title: string, over: Partial<Candidate>) =>
+      base({ sourceType: "web", externalId, title, type: "project", course: { code: "DSC 180A" }, dueAt: dec4, confidence: 0.85, ...over });
+    await ingestCandidates(db, userId, [item("a", "Proposal", { dateStatus: "time_assumed", allDay: true }), item("b", "Poster", { dateStatus: "time_assumed", allDay: true })]);
+    await db.update(s.tasks).set({ dueLockedByUser: true }).where(and(eq(s.tasks.userId, userId), eq(s.tasks.title, "Proposal")));
+    await ingestCandidates(db, userId, [item("a", "Proposal", { dateStatus: "confirmed", allDay: false }), item("b", "Poster", { dateStatus: "confirmed", allDay: true })]);
+    const rows = await db.select().from(s.tasks).where(eq(s.tasks.userId, userId));
+    for (const t of rows) expect(t).toMatchObject({ dateStatus: "time_assumed", allDay: true });
   });
 
   it("is idempotent: re-ingesting the same snapshot creates nothing new", async () => {
