@@ -122,7 +122,7 @@ export function SchoolPicker({ school, name, onPick, className }: { school: Scho
               setQ("");
             }
           }}
-          placeholder="Search by name, abbreviation like UCSD, or city"
+          placeholder="Search"
           autoComplete="off"
           spellCheck={false}
           disabled={saving}
@@ -143,7 +143,7 @@ export function SchoolPicker({ school, name, onPick, className }: { school: Scho
               className={cn("cursor-pointer border-b border-line px-3 py-2 last:border-0", i === active && "bg-subtle")}
             >
               {o === "typed" ? (
-                <span className="text-small text-accent-text">My school isn’t listed. Use “{typed}”.</span>
+                <span className="text-small text-accent-text">Use “{typed}”</span>
               ) : (
                 <>
                   <span className="block text-body text-ink">{o.name}</span>
@@ -154,17 +154,19 @@ export function SchoolPicker({ school, name, onPick, className }: { school: Scho
           ))}
         </ul>
       )}
-      <p className="mt-1 text-small text-ink-3">
-        {results && results.length === 0 && !searching ? "No U.S. college matches that. Try the full name or the city, or use the name as typed." : "Colleges and universities in the United States, from the U.S. Department of Education."}
-        {editing && (
-          <>
-            {" "}
-            <button type="button" className="text-accent-text hover:underline" onClick={() => { setEditing(false); setQ(""); }}>
-              Cancel
-            </button>
-          </>
-        )}
-      </p>
+      {((results && results.length === 0 && !searching) || editing) && (
+        <p className="mt-1 text-small text-ink-3">
+          {results && results.length === 0 && !searching && "No results"}
+          {editing && (
+            <>
+              {" "}
+              <button type="button" className="text-accent-text hover:underline" onClick={() => { setEditing(false); setQ(""); }}>
+                Cancel
+              </button>
+            </>
+          )}
+        </p>
+      )}
       <ErrorText error={err} />
     </div>
   );

@@ -197,7 +197,7 @@ test("onboarding finds a U.S. school and offers typical term dates to check befo
   // A school that isn't listed can still be typed in.
   await page.getByRole("button", { name: "Change" }).click();
   await page.getByLabel("School").fill("Zzyzx Night College");
-  await page.getByRole("option", { name: /isn’t listed/ }).click();
+  await page.getByRole("option", { name: "Use “Zzyzx Night College”" }).click();
   await expect(page.getByText("Zzyzx Night College")).toBeVisible();
 });
 

@@ -23,7 +23,7 @@ struct SetupView: View {
                         Text("Step \(step + 1) of \(steps.count)").font(.drMeta.weight(.medium)).foregroundStyle(DR.accentText)
                         ProgressView(value: Double(step + 1), total: Double(steps.count)).tint(DR.accent)
                         Text(title).font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink).padding(.top, 6)
-                        Text(subtitle).font(.drBody).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true)
+                        if let subtitle { Text(subtitle).font(.drBody).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true) }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
@@ -63,7 +63,7 @@ struct SetupView: View {
 
     private var title: String {
         switch step {
-        case 0: "Where do you study?"
+        case 0: "School and term"
         case 1: "Connect Canvas"
         case 2: "Your courses"
         case 3: "Course materials"
@@ -71,20 +71,14 @@ struct SetupView: View {
         }
     }
 
-    private var subtitle: String {
-        switch step {
-        case 0: "Pick your school and current term. Everything here is optional and can be changed later in Settings."
-        case 1: "If your school uses Canvas, Due Reminder reads your assignments from its private calendar feed and keeps checking for changes. No password or school approval is needed."
-        case 2: model.courses.isEmpty ? "No courses yet. They appear by themselves when Canvas or a syllabus mentions them." : "These came from your sources. Give each a name and colour, and mark any you’ve already finished."
-        case 3: "Add a syllabus, a course website or a shared schedule. You review what Due Reminder finds before anything is added."
-        default: "Your iPhone reminds you before each deadline, even with the app closed."
-        }
+    private var subtitle: String? {
+        step == 2 && model.courses.isEmpty ? "No courses yet." : nil
     }
 
     @ViewBuilder private var content: some View {
         switch step {
         case 0:
-            SchoolTermSections()
+            SchoolTermSections(showsHeader: false)
             timeZone
         case 1:
             if canvasConnected {
@@ -94,10 +88,6 @@ struct SetupView: View {
                 }
             } else {
                 CanvasConnectSections { canvasConnected = true }
-                Section {
-                    Text("Courses on another platform? You can import a syllabus or add a course website in a later step, or add deadlines yourself.")
-                        .font(.drSmall).foregroundStyle(DR.ink3)
-                }
             }
         case 2:
             if !model.courses.isEmpty {
@@ -116,8 +106,6 @@ struct SetupView: View {
                             }
                         }
                     }
-                } footer: {
-                    Text("Tap a course to change its name, colour or reminders.")
                 }
             }
         case 3:
@@ -126,8 +114,6 @@ struct SetupView: View {
                 Button { sheet = .link } label: { Label("Add a course website or GitHub", systemImage: "globe") }
                 Button { sheet = .sheetLink } label: { Label("Link a shared Google Sheet", systemImage: "tablecells") }
                 Button { sheet = .paste("class_post") } label: { Label("Paste a class announcement", systemImage: "text.bubble") }
-            } footer: {
-                Text("Syllabus PDFs (text or scanned), calendars, spreadsheets and saved Gradescope pages all work. You can add more any time from More › Sources.")
             }
             if let n = model.summary?.review, n > 0 {
                 Section {
@@ -140,7 +126,7 @@ struct SetupView: View {
                 if permission == .authorized || permission == .provisional || permission == .ephemeral {
                     Label("Reminders are on", systemImage: "checkmark.circle.fill").foregroundStyle(DR.leaf)
                 } else if permission == .denied {
-                    Text("Notifications are off for Due Reminder. You can turn them on in iOS Settings at any time.")
+                    Text("Notifications are off in iOS Settings.")
                         .font(.drSmall).foregroundStyle(DR.ink2)
                     Button("Open iOS Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -152,8 +138,6 @@ struct SetupView: View {
                             .foregroundStyle(DR.accentText)
                     }
                 }
-            } footer: {
-                Text("Reminders come 1 week, 3 days, 1 day, 12 hours and 1 hour before each deadline. Change the timing for everything in Settings, or for one course or task.")
             }
         }
     }
@@ -168,8 +152,6 @@ struct SetupView: View {
                         Task { try? await model.saveSettings(["timezone": device]) }
                     }
                 }
-            } footer: {
-                Text("Deadlines show in this time zone on every device.")
             }
         }
     }

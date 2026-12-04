@@ -29,18 +29,14 @@ const CAL_NOUN: Record<string, string> = { semester: "semester", quarter: "quart
  * Typical dates for the school's calendar system. These are estimates, so each opens in the form
  * to be checked against the school's own calendar before it's saved.
  */
-export function TypicalTerms({ templates, school, timezone, onAdded }: { templates: TermTemplateDTO[]; school: string; timezone: string; onAdded: () => void }) {
+export function TypicalTerms({ templates, timezone, onAdded }: { templates: TermTemplateDTO[]; timezone: string; onAdded: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!templates.length) return null;
   const both = new Set(templates.map((t) => t.calendar)).size > 1;
   const picked = templates.find((t) => t.id === open);
   return (
     <div>
-      <p className="mb-2 text-small text-ink-2">
-        {both
-          ? `Typical semester and quarter dates. Pick the one ${school} uses and check the dates against its academic calendar.`
-          : `Typical ${CAL_NOUN[templates[0].calendar] ?? ""} dates. Check them against ${school}’s academic calendar before adding.`}
-      </p>
+      <p className="mb-2 text-small text-ink-2">{both ? "Typical term dates" : `Typical ${CAL_NOUN[templates[0].calendar] ?? ""} dates`}</p>
       <div className="flex flex-wrap gap-2">
         {templates.map((t) => (
           <Button key={t.id} size="sm" aria-pressed={open === t.id} className={cn(open === t.id && "border-accent")} onClick={() => setOpen(open === t.id ? null : t.id)}>

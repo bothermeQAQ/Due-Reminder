@@ -29,25 +29,18 @@ struct SchoolSearchView: View {
 
     var body: some View {
         List {
-            if trimmed.isEmpty {
-                Section {
-                    Text("Type your school’s name, an abbreviation like UCSD, or its city.")
-                        .font(.drSmall).foregroundStyle(DR.ink2)
-                } footer: {
-                    Text("Colleges and universities in the United States, from the U.S. Department of Education.")
-                }
-            } else {
+            if !trimmed.isEmpty {
                 Section {
                     ForEach(results) { s in
                         Button { Task { await pick(s, nil) } } label: { SchoolRow(school: s) }
                             .disabled(saving)
                     }
                     if !searching, results.isEmpty, error == nil {
-                        Text("No U.S. college matches “\(trimmed)”.").font(.drSmall).foregroundStyle(DR.ink2)
+                        Text("No results").font(.drSmall).foregroundStyle(DR.ink2)
                     }
                     if let error { Text(error).font(.drSmall).foregroundStyle(DR.danger) }
                 } footer: {
-                    Button("My school isn’t listed. Use “\(trimmed)”.") { Task { await pick(nil, trimmed) } }
+                    Button("Use “\(trimmed)”") { Task { await pick(nil, trimmed) } }
                         .font(.drSmall)
                         .disabled(saving)
                         .padding(.top, 6)
@@ -55,7 +48,7 @@ struct SchoolSearchView: View {
             }
         }
         .overlay { if searching && results.isEmpty { ProgressView() } }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "School name or abbreviation")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
         .autocorrectionDisabled()
         .task(id: trimmed) { await search() }
         .navigationTitle("Your school")
@@ -104,6 +97,8 @@ struct SchoolRow: View {
 /// School, current term, the school's terms to add, and the student's own terms. Used by Settings
 /// and by setup. Everything is optional.
 struct SchoolTermSections: View {
+    /// Setup already titles the page "School and term", so it leaves the section unlabelled.
+    var showsHeader = true
     @Environment(AppModel.self) private var model
     @State private var draft: TermDraft?
     @State private var adding: String?
@@ -148,23 +143,19 @@ struct SchoolTermSections: View {
                 }
             }
         } header: {
-            Text("School and term")
-        } footer: {
-            Text("With term dates, “Week 5” and “finals week” in a syllabus become real dates, and Upcoming and Calendar show week numbers.")
+            if showsHeader { Text("School and term") }
         }
 
         if !offeredPresets.isEmpty {
             Section {
                 ForEach(offeredPresets) { p in
                     Button { Task { await addPreset(p) } } label: {
-                        termRow(p.name, termSpan(p.startDate, p.endDate, clock: clock), trailing: adding == p.id ? nil : "Add")
+                        termRow(p.name, termSpan(p.startDate, p.endDate, clock: clock), trailing: "Add", busy: adding == p.id)
                     }
                     .disabled(adding != nil)
                 }
             } header: {
                 Text("\(offeredPresets[0].school) terms")
-            } footer: {
-                Text("From \(offeredPresets[0].school)’s published academic calendar.")
             }
         } else if !offeredTypical.isEmpty {
             let kinds = Set(offeredTypical.map(\.calendar))
@@ -176,10 +167,6 @@ struct SchoolTermSections: View {
                 }
             } header: {
                 Text(kinds.count > 1 ? "Typical term dates" : "Typical \(offeredTypical[0].calendar) dates")
-            } footer: {
-                Text(kinds.count > 1
-                     ? "Your school’s calendar varies, so here are typical semester and quarter dates. Tap one to check it against your school’s academic calendar, adjust it, and add it."
-                     : "Typical dates for a \(offeredTypical[0].calendar) calendar, not your school’s official ones. Tap a term to check it against your school’s academic calendar, adjust it, and add it.")
             }
         }
 
@@ -208,14 +195,14 @@ struct SchoolTermSections: View {
         }
     }
 
-    private func termRow(_ name: String, _ span: String, trailing: String?) -> some View {
+    private func termRow(_ name: String, _ span: String, trailing: String?, busy: Bool = false) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.drBody).foregroundStyle(DR.ink)
                 Text(span).font(.drMeta).foregroundStyle(DR.ink3).monospacedDigit()
             }
             Spacer()
-            if let trailing { Text(trailing).font(.drSmall.weight(.medium)).foregroundStyle(trailing == "Current" ? DR.ink3 : DR.accentText) } else { ProgressView() }
+            if busy { ProgressView() } else if let trailing { Text(trailing).font(.drSmall.weight(.medium)).foregroundStyle(trailing == "Current" ? DR.ink3 : DR.accentText) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -294,18 +281,10 @@ struct TermSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if draft.typical {
-                    Section {
-                        Text("These are typical dates. Check them against your school’s academic calendar and change any that differ.")
-                            .font(.drSmall).foregroundStyle(DR.ink2)
-                    }
-                }
                 Section {
-                    TextField("Name, like Spring 2027", text: $draft.name)
+                    TextField("Name", text: $draft.name)
                     DatePicker("Starts", selection: $draft.start, displayedComponents: .date)
                     DatePicker("Ends", selection: $draft.end, in: draft.start..., displayedComponents: .date)
-                } footer: {
-                    Text("The first and last day of the term, finals included.")
                 }
                 Section {
                     Toggle("Week 1 starts on another day", isOn: $hasWeek1)
@@ -317,8 +296,6 @@ struct TermSheet: View {
                         DatePicker("Finals start", selection: Binding(get: { draft.finalsStart ?? model.clock.add(days: -4, to: draft.end) }, set: { draft.finalsStart = $0 }), in: draft.start...draft.end, displayedComponents: .date)
                         DatePicker("Finals end", selection: Binding(get: { draft.finalsEnd ?? draft.end }, set: { draft.finalsEnd = $0 }), in: (draft.finalsStart ?? draft.start)...draft.end, displayedComponents: .date)
                     }
-                } footer: {
-                    Text("Week numbers count from week 1. Finals dates let “during finals week” in a syllabus become a real date.")
                 }
                 if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
             }

@@ -51,24 +51,20 @@ struct CanvasConnectSections: View {
                     }
                 }
                 if let found, found.isEmpty, !finding {
-                    Text("No Canvas found for that name. Search another name or type your Canvas address.").font(.drSmall).foregroundStyle(DR.ink2)
+                    Text("No results").font(.drSmall).foregroundStyle(DR.ink2)
                 }
                 if let findError { Text(findError).font(.drSmall).foregroundStyle(DR.danger) }
-                TextField("Search for your school", text: $query)
+                TextField("Search", text: $query)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .onSubmit { Task { await find(query) } }
-                TextField("Or your Canvas address, like canvas.school.edu", text: $manual)
+                TextField("Canvas address", text: $manual)
                     .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .submitLabel(.go)
                     .onSubmit { Task { await choose(manual) } }
             }
         } header: {
             Text("1. Open your Canvas calendar")
-        } footer: {
-            Text(domain != nil && !choosing
-                 ? "Opens in Safari. Sign in to Canvas the way you usually do."
-                 : (found?.isEmpty == false ? "Pick your school’s Canvas." : "Find your school, or type the address you use for Canvas."))
         }
 
         Section {
@@ -111,8 +107,6 @@ struct CanvasConnectSections: View {
             if let error { Text(error).font(.drSmall).foregroundStyle(DR.danger) }
         } header: {
             Text("3. Paste it here")
-        } footer: {
-            Text("The link is private: Due Reminder stores it encrypted and only ever shows a shortened version. No password or school approval is needed.")
         }
         .task {
             if domain == nil { domain = model.settings?.canvasDomain }

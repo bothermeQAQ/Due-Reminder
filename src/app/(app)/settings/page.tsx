@@ -177,7 +177,7 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
           </Field>
         )}
         <SchoolPresets presets={offered} onAdded={added} />
-        <TypicalTerms templates={typical} school={data?.school?.name ?? "your school"} timezone={s.user.timezone} onAdded={added} />
+        <TypicalTerms templates={typical} timezone={s.user.timezone} onAdded={added} />
         {custom ? (
           <TermForm timezone={s.user.timezone} onAdded={added} onCancel={() => setCustom(false)} />
         ) : (

@@ -172,7 +172,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
                   </Field>
                 )}
                 <SchoolPresets presets={presetsFor(terms.schoolPresets, s.school, terms.terms)} onAdded={termAdded} />
-                <TypicalTerms templates={templatesFor(terms.typical, terms.terms)} school={terms.school?.name ?? "your school"} timezone={tz} onAdded={termAdded} />
+                <TypicalTerms templates={templatesFor(terms.typical, terms.terms)} timezone={tz} onAdded={termAdded} />
                 {termForm ? (
                   <TermForm timezone={tz} onAdded={termAdded} onCancel={() => setTermForm(false)} />
                 ) : (
