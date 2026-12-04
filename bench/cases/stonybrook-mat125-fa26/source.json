@@ -1,0 +1,308 @@
+{
+ "url": "https://www.math.stonybrook.edu/~scott/mat125.fall26/schedule/",
+ "kind": "web",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T09:34:39.943Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://www.math.stonybrook.edu/~scott/mat125.fall26/schedule/",
+   "viewUrl": "https://www.math.stonybrook.edu/~scott/mat125.fall26/schedule/",
+   "path": null,
+   "title": "Schedule for MAT125, Fall 2026",
+   "lastModified": null,
+   "contentHash": "6674708bf8d95474b3427564b4d608b106387d59688ab90da146104af17f5e8a",
+   "blocks": [
+    {
+     "text": "Schedule for MAT125, Fall 2026",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Note that for the links to textbook content to work, you must have logged in to webassign, probably through Brightspace.",
+     "kind": "line"
+    },
+    {
+     "text": "8/24 | Administrivia 0 A preview of Calculus 1.1-1.8 Review of Precalculus | HW1 in WebAssign (due 8am on Mon 8/31). | Section 1.9: Parametric Equations can be omitted. In case you can’t get into WA, here are this week's problems",
+     "kind": "table_row",
+     "cells": [
+      "8/24",
+      "Administrivia 0 A preview of Calculus 1.1-1.8 Review of Precalculus",
+      "HW1 in WebAssign (due 8am on Mon 8/31).",
+      "Section 1.9: Parametric Equations can be omitted. In case you can’t get into WA, here are this week's problems"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "8/31 | Appendix C Trigonometry review, 2.1 The tangent and velocity problems, 2.2 The limit of a function, 2.3 Calculating limits. | HW2 in WebAssign (due 8am on Tue 9/8). | A PDF of HW set#2 Here are some applets illustrating a geometric interpretation of trig functions.",
+     "kind": "table_row",
+     "cells": [
+      "8/31",
+      "Appendix C Trigonometry review, 2.1 The tangent and velocity problems, 2.2 The limit of a function, 2.3 Calculating limits.",
+      "HW2 in WebAssign (due 8am on Tue 9/8).",
+      "A PDF of HW set#2 Here are some applets illustrating a geometric interpretation of trig functions."
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "9/7 | 2.3 Calculating limits (continued), 2.4 Continuity. | HW3 in WebAssign (due 8am on Mon 9/14). | No classes on Mon. Sept 7 (Labor day) A PDF of HW set#3",
+     "kind": "table_row",
+     "cells": [
+      "9/7",
+      "2.3 Calculating limits (continued), 2.4 Continuity.",
+      "HW3 in WebAssign (due 8am on Mon 9/14).",
+      "No classes on Mon. Sept 7 (Labor day) A PDF of HW set#3"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "9/14 | 2.5 Limits involving infinity, 2.6 Derivatives and Rates of Change. | HW4 in WebAssign (due 8am on Mon 9/21). | A PDF of HW set#4 Here is an applet illustrating a tangent line as a limit of secant lines",
+     "kind": "table_row",
+     "cells": [
+      "9/14",
+      "2.5 Limits involving infinity, 2.6 Derivatives and Rates of Change.",
+      "HW4 in WebAssign (due 8am on Mon 9/21).",
+      "A PDF of HW set#4 Here is an applet illustrating a tangent line as a limit of secant lines"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "9/21 | 2.7 The Derivative as a Function, 3.1 Derivatives of Polynomials and Exponentials. | HW5 in WebAssign (due 8am on Mon 9/28). | A PDF of HW set#5",
+     "kind": "table_row",
+     "cells": [
+      "9/21",
+      "2.7 The Derivative as a Function, 3.1 Derivatives of Polynomials and Exponentials.",
+      "HW5 in WebAssign (due 8am on Mon 9/28).",
+      "A PDF of HW set#5"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "9/28 | Review for midterm, 3.2 Product and Quotient Rules. | No webassign due to midterm | Midterm 1, Tues. Sept 29 8:15pm-9:35pm no quizzes this week",
+     "kind": "table_row",
+     "cells": [
+      "9/28",
+      "Review for midterm, 3.2 Product and Quotient Rules.",
+      "No webassign due to midterm",
+      "Midterm 1, Tues. Sept 29 8:15pm-9:35pm no quizzes this week"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "10/5 | 3.3 Derivatives of Trigonometric Functions, 3.4 The Chain Rule. | HW6 in WebAssign (due 8am on Wed 10/14). | NOTE: homework due on Wednesday due to Fall Break. A PDF of HW set#6.",
+     "kind": "table_row",
+     "cells": [
+      "10/5",
+      "3.3 Derivatives of Trigonometric Functions, 3.4 The Chain Rule.",
+      "HW6 in WebAssign (due 8am on Wed 10/14).",
+      "NOTE: homework due on Wednesday due to Fall Break. A PDF of HW set#6."
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "10/12 | 3.5 Implicit Differentiation. | HW7 in WebAssign (due 8am on Wed 10/21). | No classes 10/12 or 10/13 (Fall break) A PDF of HW set#7",
+     "kind": "table_row",
+     "cells": [
+      "10/12",
+      "3.5 Implicit Differentiation.",
+      "HW7 in WebAssign (due 8am on Wed 10/21).",
+      "No classes 10/12 or 10/13 (Fall break) A PDF of HW set#7"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "10/19 | 3.6 Inverse Trig Functions and their Derivatives 3.7 Derivatives of Logarithmic Functions. | HW8 in WebAssign (due 8am on Wed 10/28). | A PDF of HW set#8",
+     "kind": "table_row",
+     "cells": [
+      "10/19",
+      "3.6 Inverse Trig Functions and their Derivatives 3.7 Derivatives of Logarithmic Functions.",
+      "HW8 in WebAssign (due 8am on Wed 10/28).",
+      "A PDF of HW set#8"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "10/26 | 3.9 Linear Approximation and Differentials, 4.1 Related Rates. | HW9 in WebAssign (due 8am on Wed 11/4). | A PDF of HW set#9",
+     "kind": "table_row",
+     "cells": [
+      "10/26",
+      "3.9 Linear Approximation and Differentials, 4.1 Related Rates.",
+      "HW9 in WebAssign (due 8am on Wed 11/4).",
+      "A PDF of HW set#9"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "11/2 | Review for midterm, 4.2 Maximization and Minimization | HW10 in WebAssign (due 8am on Wed 11/11). | Midterm 2, Wed. Nov 4, 8:15pm-9:35pm no quizzes Nov 4-10 A PDF of HW set#10",
+     "kind": "table_row",
+     "cells": [
+      "11/2",
+      "Review for midterm, 4.2 Maximization and Minimization",
+      "HW10 in WebAssign (due 8am on Wed 11/11).",
+      "Midterm 2, Wed. Nov 4, 8:15pm-9:35pm no quizzes Nov 4-10 A PDF of HW set#10"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "11/9 | 4.2 Maximization and Minimization, 4.3 Derivatives and the Shape of Curves. | HW11 in WebAssign (due 8am on Wed 11/18). | Note that there will be a quiz on related rates in recitation on Wed, Thurs, Fri this week or Mon, Tues next week) A PDF of HW set#11",
+     "kind": "table_row",
+     "cells": [
+      "11/9",
+      "4.2 Maximization and Minimization, 4.3 Derivatives and the Shape of Curves.",
+      "HW11 in WebAssign (due 8am on Wed 11/18).",
+      "Note that there will be a quiz on related rates in recitation on Wed, Thurs, Fri this week or Mon, Tues next week) A PDF of HW set#11"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "11/16 | 4.5 L'Hospital's Rule, 4.6 Optimization. | HW12 in WebAssign (due 8am on Mon 11/30). | Note that this HW is due the Monday after Thanksgiving, and the quizzes will go back to a M-F schedule(for the last time...) A PDF of HW set#12",
+     "kind": "table_row",
+     "cells": [
+      "11/16",
+      "4.5 L'Hospital's Rule, 4.6 Optimization.",
+      "HW12 in WebAssign (due 8am on Mon 11/30).",
+      "Note that this HW is due the Monday after Thanksgiving, and the quizzes will go back to a M-F schedule(for the last time...) A PDF of HW set#12"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "11/23 | 4.7 Newton's Method. |  | No classes Nov 25-27 (Thanksgiving break)",
+     "kind": "table_row",
+     "cells": [
+      "11/23",
+      "4.7 Newton's Method.",
+      "",
+      "No classes Nov 25-27 (Thanksgiving break)"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "11/30 | 4.8 Antiderivatives. Review | HW13 in WebAssign (due 8am on Mon 12/7). | Note: this final HW is due on the last day of classes. There will not be a quiz on this material, but it will appear on the final. A PDF of HW set#13",
+     "kind": "table_row",
+     "cells": [
+      "11/30",
+      "4.8 Antiderivatives. Review",
+      "HW13 in WebAssign (due 8am on Mon 12/7).",
+      "Note: this final HW is due on the last day of classes. There will not be a quiz on this material, but it will appear on the final. A PDF of HW set#13"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "12/7 | More Review |  | Last class, Monday Dec. 7",
+     "kind": "table_row",
+     "cells": [
+      "12/7",
+      "More Review",
+      "",
+      "Last class, Monday Dec. 7"
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "12/14 | Final exam on Dec 14 at 11am |  | ",
+     "kind": "table_row",
+     "cells": [
+      "12/14",
+      "Final exam on Dec 14 at 11am",
+      "",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Topics",
+      "Homework",
+      "notes"
+     ]
+    },
+    {
+     "text": "Return to class main page",
+     "kind": "line"
+    },
+    {
+     "text": "Last modified on Sat, 28 Nov 2026 at 9:28am",
+     "kind": "line"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,328 @@
+{
+ "id": "berkeley-stat243-fa26",
+ "split": "heldout",
+ "institution": "UC Berkeley",
+ "course": "Stat 243 (Statistical Computing)",
+ "discipline": "Statistics",
+ "sourceType": "web",
+ "difficulty": "hard",
+ "why": "Grouped schedule: one date row followed by undated rows that share it; many item kinds; optional makeup windows closing at 10 am; exams listed twice.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-08-19",
+  "endDate": "2026-12-18",
+  "week1Start": "2026-08-24",
+  "finalsStart": "2026-12-14",
+  "finalsEnd": "2026-12-18",
+  "timezone": "America/Los_Angeles"
+ },
+ "termNote": "Term dates approximate; only used for the year and week numbers.",
+ "reference": "2026-08-20",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-04, before any extractor was run on it.",
+ "items": [
+  {
+   "title": "Activity 1",
+   "date": "2026-08-28",
+   "time": null,
+   "aliases": [
+    "Class Survey",
+    "Activity 1 Class Survey"
+   ]
+  },
+  {
+   "title": "Activity 3",
+   "date": "2026-08-28",
+   "time": null,
+   "aliases": [
+    "Activity 3 Login to github.berkeley.edu"
+   ]
+  },
+  {
+   "title": "Activity 2",
+   "date": "2026-08-28",
+   "time": null,
+   "requirement": "optional",
+   "aliases": [
+    "Activity 2 (Optional)"
+   ]
+  },
+  {
+   "title": "Assignment 1",
+   "date": "2026-08-31",
+   "time": null,
+   "aliases": [
+    "Assignment 1 Bash shell tutorial and exercises"
+   ]
+  },
+  {
+   "title": "Assignment 2",
+   "date": "2026-09-04",
+   "time": null,
+   "aliases": [
+    "Assignment 2 Regex tutorial and exercises"
+   ]
+  },
+  {
+   "title": "Problem Set 1",
+   "date": "2026-09-11",
+   "time": null,
+   "aliases": [
+    "Problem_Set 1"
+   ]
+  },
+  {
+   "title": "Problem Set 2",
+   "date": "2026-09-25",
+   "time": null,
+   "aliases": [
+    "Problem_Set 2"
+   ]
+  },
+  {
+   "title": "Problem Set 3",
+   "date": "2026-10-07",
+   "time": null,
+   "aliases": [
+    "Problem_Set 3"
+   ]
+  },
+  {
+   "title": "Problem Set 4",
+   "date": "2026-10-16",
+   "time": null,
+   "aliases": [
+    "Problem_Set 4"
+   ]
+  },
+  {
+   "title": "Problem Set 5",
+   "date": "2026-10-30",
+   "time": null,
+   "aliases": [
+    "Problem_Set 5"
+   ]
+  },
+  {
+   "title": "Problem Set 6",
+   "date": "2026-11-06",
+   "time": null,
+   "aliases": [
+    "Problem_Set 6"
+   ]
+  },
+  {
+   "title": "Problem Set 7",
+   "date": "2026-11-13",
+   "time": null,
+   "aliases": [
+    "Problem_Set 7"
+   ]
+  },
+  {
+   "title": "Problem Set 8",
+   "date": "2026-12-04",
+   "time": null,
+   "aliases": [
+    "Problem_Set 8"
+   ]
+  },
+  {
+   "title": "Mini-Project",
+   "date": "2026-12-16",
+   "time": null,
+   "aliases": [
+    "Problem_Set 8 Mini-Project",
+    "Problem Set 8 Mini-Project"
+   ]
+  },
+  {
+   "title": "Quiz 1",
+   "date": "2026-09-11",
+   "time": null,
+   "aliases": [
+    "PS 1 Quiz",
+    "Quiz 1 PS 1 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 2",
+   "date": "2026-09-25",
+   "time": null,
+   "aliases": [
+    "PS 2 Quiz",
+    "Quiz 2 PS 2 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 3",
+   "date": "2026-10-09",
+   "time": null,
+   "aliases": [
+    "PS 3 Quiz",
+    "Quiz 3 PS 3 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 4",
+   "date": "2026-10-16",
+   "time": null,
+   "aliases": [
+    "PS 4 Quiz",
+    "Quiz 4 PS 4 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 5",
+   "date": "2026-10-30",
+   "time": null,
+   "aliases": [
+    "PS 5 Quiz",
+    "Quiz 5 PS 5 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 6",
+   "date": "2026-11-06",
+   "time": null,
+   "aliases": [
+    "PS 6 Quiz",
+    "Quiz 6 PS 6 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 7",
+   "date": "2026-11-13",
+   "time": null,
+   "aliases": [
+    "PS 7 Quiz",
+    "Quiz 7 PS 7 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 8",
+   "date": "2026-12-04",
+   "time": null,
+   "aliases": [
+    "PS 8 Quiz",
+    "Quiz 8 PS 8 Quiz"
+   ]
+  },
+  {
+   "title": "Quiz 1 makeup",
+   "date": "2026-09-16",
+   "time": "10:00",
+   "start": "2026-09-14",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 1alt",
+    "PS 1 Quiz Makeup/Retake",
+    "Quiz 1alt PS 1 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 2 makeup",
+   "date": "2026-09-30",
+   "time": "10:00",
+   "start": "2026-09-28",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 2alt",
+    "PS 2 Quiz Makeup/Retake",
+    "Quiz 2alt PS 2 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 3 makeup",
+   "date": "2026-10-14",
+   "time": "10:00",
+   "start": "2026-10-12",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 3alt",
+    "PS 3 Quiz Makeup/Retake",
+    "Quiz 3alt PS 3 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 4 makeup",
+   "date": "2026-10-19",
+   "time": null,
+   "start": "2026-10-19",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 4alt",
+    "PS 4 Quiz Makeup/Retake",
+    "Quiz 4alt PS 4 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 5 makeup",
+   "date": "2026-11-04",
+   "time": "10:00",
+   "start": "2026-11-02",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 5alt",
+    "PS 5 Quiz Makeup/Retake",
+    "Quiz 5alt PS 5 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 6 makeup",
+   "date": "2026-11-11",
+   "time": "10:00",
+   "start": "2026-11-09",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 6alt",
+    "PS 6 Quiz Makeup/Retake",
+    "Quiz 6alt PS 6 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 7 makeup",
+   "date": "2026-11-18",
+   "time": "10:00",
+   "start": "2026-11-16",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 7alt",
+    "PS 7 Quiz Makeup/Retake",
+    "Quiz 7alt PS 7 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "Quiz 8 makeup",
+   "date": "2026-12-09",
+   "time": null,
+   "start": "2026-12-07",
+   "requirement": "optional",
+   "aliases": [
+    "Quiz 8alt",
+    "PS 8 Quiz Makeup/Retake",
+    "Quiz 8alt PS 8 Quiz Makeup/Retake"
+   ]
+  },
+  {
+   "title": "243A exam",
+   "date": "2026-10-12",
+   "time": null,
+   "aliases": [
+    "Exam",
+    "Exam (in class)",
+    "Exam Exam (in class)"
+   ]
+  },
+  {
+   "title": "243B exam",
+   "date": "2026-11-23",
+   "time": null
+  }
+ ],
+ "ignore": [
+  {
+   "pattern": "^lab \\d",
+   "why": "Weekly lab sessions with nothing due; whether they belong on the list is a judgment call."
+  }
+ ]
+}

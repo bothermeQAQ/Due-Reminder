@@ -1,0 +1,200 @@
+{
+ "url": "https://courses.grainger.illinois.edu/CS498M14/fa2026/homework.html",
+ "kind": "web",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T09:34:35.692Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://courses.grainger.illinois.edu/CS498M14/fa2026/homework.html",
+   "viewUrl": "https://courses.grainger.illinois.edu/CS498M14/fa2026/homework.html",
+   "path": null,
+   "title": "Homeworks",
+   "lastModified": null,
+   "contentHash": "60155c656d9ee055594e0ff9aa337a3180e57726806c184494eaeb2ee76ce3ef",
+   "blocks": [
+    {
+     "text": "“MCS Algorithms”, Fall 2026",
+     "kind": "line"
+    },
+    {
+     "text": "Info ▾",
+     "kind": "line"
+    },
+    {
+     "text": "About this course Announcements",
+     "kind": "line"
+    },
+    {
+     "text": "Coursework ▾",
+     "kind": "line"
+    },
+    {
+     "text": "Homeworks and solutions Exams and solutions",
+     "kind": "line"
+    },
+    {
+     "text": "Schedule",
+     "kind": "line"
+    },
+    {
+     "text": "Links ▾",
+     "kind": "line"
+    },
+    {
+     "text": "Gradescope (entry code X8Z4V5) MediaSpace Ed Discussion Other useful resources",
+     "kind": "line"
+    },
+    {
+     "text": "Policies ▾",
+     "kind": "line"
+    },
+    {
+     "text": "Homework policies Exam policies Grading policies Accommodations Health and wellness Academic integrity Conduct",
+     "kind": "line"
+    },
+    {
+     "text": "Homeworks",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Written homeworks are due every Tuesday at 9pm unless announced otherwise. We post each week's homework at least one full week before its due date; we post solutions at most a day after the extended due date. (Links to future homeworks and solutions are placeholders.)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A LaTeX template is available for typsetting homework solutions.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Standard grading rubrics are available for many problem types.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Don't forget to read the homework policies!",
+     "kind": "list_item"
+    },
+    {
+     "text": "Tue Sep 1",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 0 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Sep 8",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 1 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Sep 15",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 2 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Sep 22",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 3 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Thu Oct 01",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 4 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Oct 6",
+     "kind": "paragraph"
+    },
+    {
+     "text": "No Homework — Midterm 1",
+     "kind": "line"
+    },
+    {
+     "text": "Tue Oct 13",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 5 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Oct 20",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 6 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Oct 27",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 7 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Nov 3",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 8 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Nov 10",
+     "kind": "paragraph"
+    },
+    {
+     "text": "No homework — Midterm 2",
+     "kind": "line"
+    },
+    {
+     "text": "Tue Nov 17",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 9 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Nov 24",
+     "kind": "paragraph"
+    },
+    {
+     "text": "No homework — Thanksgiving break",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Dec 1",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 10 — [solutions]",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tue Dec 8",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homework 11 (optional) — [solutions]",
+     "kind": "paragraph"
+    }
+   ]
+  }
+ ]
+}

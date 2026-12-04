@@ -1,0 +1,420 @@
+{
+ "url": "https://cs.rochester.edu/~sree/courses/csc-290-420/fall-2026/schedule.html",
+ "kind": "web",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T09:34:37.536Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://cs.rochester.edu/~sree/courses/csc-290-420/fall-2026/schedule.html",
+   "viewUrl": "https://cs.rochester.edu/~sree/courses/csc-290-420/fall-2026/schedule.html",
+   "path": null,
+   "title": "Schedule",
+   "lastModified": "2026-11-30T19:02:52.000Z",
+   "contentHash": "f53618e9a56cc2ab446111f5729b2139392d92d55f36c0b9ec3dd0d219199729",
+   "blocks": [
+    {
+     "text": "Schedule",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "This schedule is tentative and subject to change.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This course does not have required textbooks. Lecture notes will be provided, along with readings for course material.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "NOTE: These slides are not meant to substitute for lectures.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Mon Aug 31, 2026 | Machine Learning Systems: An Introduction",
+     "kind": "table_row",
+     "cells": [
+      "Mon Aug 31, 2026",
+      "Machine Learning Systems: An Introduction"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Sep 02, 2026 | Work and Parallelism in ML Programs",
+     "kind": "table_row",
+     "cells": [
+      "Wed Sep 02, 2026",
+      "Work and Parallelism in ML Programs"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Sep 07, 2026 | Labor Day (No class)",
+     "kind": "table_row",
+     "cells": [
+      "Mon Sep 07, 2026",
+      "Labor Day (No class)"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Sep 09, 2026 | contd; Compute: SIMD and GPUs",
+     "kind": "table_row",
+     "cells": [
+      "Wed Sep 09, 2026",
+      "contd; Compute: SIMD and GPUs"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Sep 14, 2026 | contd; Data Formats",
+     "kind": "table_row",
+     "cells": [
+      "Mon Sep 14, 2026",
+      "contd; Data Formats"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Sep 16, 2026 | contd",
+     "kind": "table_row",
+     "cells": [
+      "Wed Sep 16, 2026",
+      "contd"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Sep 21, 2026 | contd; Compound Structures/Memory",
+     "kind": "table_row",
+     "cells": [
+      "Mon Sep 21, 2026",
+      "contd; Compound Structures/Memory"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Sep 23, 2026 | contd;",
+     "kind": "table_row",
+     "cells": [
+      "Wed Sep 23, 2026",
+      "contd;"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Sep 28, 2026 | contd; ML Programs as Computational Graphs",
+     "kind": "table_row",
+     "cells": [
+      "Mon Sep 28, 2026",
+      "contd; ML Programs as Computational Graphs"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Sep 30, 2026 | ML Programs as Loop-Intensive Code",
+     "kind": "table_row",
+     "cells": [
+      "Wed Sep 30, 2026",
+      "ML Programs as Loop-Intensive Code"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Oct 05, 2026 | Efficiently Tracking FP Exceptions in HPC applications",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 05, 2026",
+      "Efficiently Tracking FP Exceptions in HPC applications"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Oct 07, 2026 | Midterm 1",
+     "kind": "table_row",
+     "cells": [
+      "Wed Oct 07, 2026",
+      "Midterm 1"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Oct 12, 2026 | Fall Break (No class)",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 12, 2026",
+      "Fall Break (No class)"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Oct 14, 2026 | Memory",
+     "kind": "table_row",
+     "cells": [
+      "Wed Oct 14, 2026",
+      "Memory"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Oct 19, 2026 | Cache Coherence and Virtual Memory",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 19, 2026",
+      "Cache Coherence and Virtual Memory"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Oct 21, 2026 | Running ML Programs",
+     "kind": "table_row",
+     "cells": [
+      "Wed Oct 21, 2026",
+      "Running ML Programs"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Oct 26, 2026 | Memory and Storage in ML Programs",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 26, 2026",
+      "Memory and Storage in ML Programs"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Oct 28, 2026 | Bulk Data Transfers / Communication",
+     "kind": "table_row",
+     "cells": [
+      "Wed Oct 28, 2026",
+      "Bulk Data Transfers / Communication"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Nov 02, 2026 | Training - I",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 02, 2026",
+      "Training - I"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Nov 04, 2026 | Training - II",
+     "kind": "table_row",
+     "cells": [
+      "Wed Nov 04, 2026",
+      "Training - II"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Nov 09, 2026 | Training - III (Finetuning)",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 09, 2026",
+      "Training - III (Finetuning)"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Nov 11, 2026 | Training IV - Mixture of Experts",
+     "kind": "table_row",
+     "cells": [
+      "Wed Nov 11, 2026",
+      "Training IV - Mixture of Experts"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Nov 16, 2026 | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 16, 2026",
+      ""
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Nov 18, 2026 | Evolution",
+     "kind": "table_row",
+     "cells": [
+      "Wed Nov 18, 2026",
+      "Evolution"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Nov 23, 2026 | Midterm 2",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 23, 2026",
+      "Midterm 2"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Nov 25, 2026 | Thanksgiving Recess",
+     "kind": "table_row",
+     "cells": [
+      "Wed Nov 25, 2026",
+      "Thanksgiving Recess"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Nov 30, 2026 | Ansel et al., PyTorch 2: Faster Machine Learning Through Dynamic Python Bytecode Transformation and Graph Compilation, ASPLOS 2024",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 30, 2026",
+      "Ansel et al., PyTorch 2: Faster Machine Learning Through Dynamic Python Bytecode Transformation and Graph Compilation, ASPLOS 2024"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Dec 02, 2026 | Yu et al., Towards Automated Kernel Generation in the Era of LLMs, IJCAI 2026 (Survey Paper) Ouyang et al., KernelBench: Can LLMs Write Efficient GPU Kernels? ICML 2025 poster Ma et al., CommBench: Can LLMs Write Correct and Efficient GPU Communication Code?, arXiv, Aug 2026 Lin et al., SOL-ExecBench: Speed-of-Light Benchmarking for Real-World GPU Kernels Against Hardware Limits, arXiv Mar 2026",
+     "kind": "table_row",
+     "cells": [
+      "Wed Dec 02, 2026",
+      "Yu et al., Towards Automated Kernel Generation in the Era of LLMs, IJCAI 2026 (Survey Paper) Ouyang et al., KernelBench: Can LLMs Write Efficient GPU Kernels? ICML 2025 poster Ma et al., CommBench: Can LLMs Write Correct and Efficient GPU Communication Code?, arXiv, Aug 2026 Lin et al., SOL-ExecBench: Speed-of-Light Benchmarking for Real-World GPU Kernels Against Hardware Limits, arXiv Mar 2026"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Dec 07, 2026 | Ansel et al., Helion: A High-Level DSL for Performant and Portable ML Kernels, PyTorch Blog. Jaber and Jaber, AutoKernel: Autonomous GPU Kernel Optimization via Iterative Agent-Driven Search, arXiv, Mar 2026. Li et al., D2K-BENCH: Can LLM Agents Turn Expert Designs into Efficient GPU Kernels?, arXiv, Oct 2026 Cut for time: KernelEvolve: Scaling Agentic Kernel Coding for Heterogeneous AI Accelerators at Meta, arXiv, 6 Jul 2026 (66 pages)",
+     "kind": "table_row",
+     "cells": [
+      "Mon Dec 07, 2026",
+      "Ansel et al., Helion: A High-Level DSL for Performant and Portable ML Kernels, PyTorch Blog. Jaber and Jaber, AutoKernel: Autonomous GPU Kernel Optimization via Iterative Agent-Driven Search, arXiv, Mar 2026. Li et al., D2K-BENCH: Can LLM Agents Turn Expert Designs into Efficient GPU Kernels?, arXiv, Oct 2026 Cut for time: KernelEvolve: Scaling Agentic Kernel Coding for Heterogeneous AI Accelerators at Meta, arXiv, 6 Jul 2026 (66 pages)"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Wed Dec 09, 2026 | Costa et al., AI as a Compiler: Compiling Triton Kernels without the Triton Compiler, arXiv, 29 Sep 2026 Chatterjee et al., KernelArmor: End-to-End Agentic System for Establishing Memory and Thread Safety for CUDA, arXiv, 11 Nov 2026",
+     "kind": "table_row",
+     "cells": [
+      "Wed Dec 09, 2026",
+      "Costa et al., AI as a Compiler: Compiling Triton Kernels without the Triton Compiler, arXiv, 29 Sep 2026 Chatterjee et al., KernelArmor: End-to-End Agentic System for Establishing Memory and Thread Safety for CUDA, arXiv, 11 Nov 2026"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Mon Dec 14, 2026 | 5-minute project presentations",
+     "kind": "table_row",
+     "cells": [
+      "Mon Dec 14, 2026",
+      "5-minute project presentations"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    },
+    {
+     "text": "Sat Dec 19, 2026 | Final presentations",
+     "kind": "table_row",
+     "cells": [
+      "Sat Dec 19, 2026",
+      "Final presentations"
+     ],
+     "header": [
+      "Date",
+      "Topic"
+     ]
+    }
+   ]
+  }
+ ]
+}

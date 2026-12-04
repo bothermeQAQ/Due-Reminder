@@ -1,0 +1,212 @@
+{
+ "id": "ucsd-dsc180a-fa26",
+ "split": "dev",
+ "institution": "UC San Diego",
+ "course": "DSC 180A (Data Science Capstone)",
+ "discipline": "Data science",
+ "sourceType": "web",
+ "difficulty": "hard",
+ "why": "One multi-column table; due times stated once in merged column headers; abbreviations (MA, PA); a weekly rule with no stated end.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-09-21",
+  "endDate": "2026-12-12",
+  "week1Start": "2026-09-28",
+  "finalsStart": "2026-12-05",
+  "finalsEnd": "2026-12-12",
+  "timezone": "America/Los_Angeles",
+  "holidays": [
+   {
+    "date": "2026-11-11",
+    "name": "Veterans Day"
+   },
+   {
+    "date": "2026-11-26",
+    "name": "Thanksgiving"
+   },
+   {
+    "date": "2026-11-27",
+    "name": "Thanksgiving"
+   }
+  ]
+ },
+ "reference": "2026-09-25",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-03. Development case: the extractor was developed against this source.",
+ "items": [
+  {
+   "title": "Methodology Assignment 1",
+   "date": "2026-10-05",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 1"
+   ]
+  },
+  {
+   "title": "Methodology Assignment 2",
+   "date": "2026-10-26",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 2"
+   ]
+  },
+  {
+   "title": "Methodology Assignment 3",
+   "date": "2026-11-02",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 3"
+   ]
+  },
+  {
+   "title": "Methodology Assignment 4",
+   "date": "2026-11-09",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 4"
+   ]
+  },
+  {
+   "title": "Methodology Assignment 5",
+   "date": "2026-11-16",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 5"
+   ]
+  },
+  {
+   "title": "Methodology Assignment 6",
+   "date": "2026-11-23",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 6"
+   ]
+  },
+  {
+   "title": "Methodology Assignment 7",
+   "date": "2026-11-30",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "MA 7"
+   ]
+  },
+  {
+   "title": "Participation Assignment 1",
+   "date": "2026-10-04",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "PA 1",
+    "PA for Week 1"
+   ]
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-10-11",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-10-18",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-10-25",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-11-01",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-11-08",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-11-15",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-11-22",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Participation Assignment",
+   "date": "2026-11-29",
+   "time": "23:59",
+   "basis": "derived",
+   "note": "Due on each Sunday by 11.59pm (stated once, in the column header)."
+  },
+  {
+   "title": "Project Report Checkpoint",
+   "date": "2026-11-06",
+   "time": null,
+   "basis": "explicit",
+   "aliases": [
+    "Q1 Project report checkpoint",
+    "Project Report",
+    "Report checkpoint"
+   ]
+  },
+  {
+   "title": "Q1 Project",
+   "date": "2026-12-04",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "Project",
+    "Q1 project final submission"
+   ]
+  },
+  {
+   "title": "Q2 Project Proposal",
+   "date": "2026-12-04",
+   "time": "23:59",
+   "basis": "explicit",
+   "aliases": [
+    "Proposal",
+    "Project Proposal"
+   ]
+  }
+ ],
+ "ignore": [
+  {
+   "pattern": "^(participation assignment|pa)\\b",
+   "date": "2026-12-06",
+   "why": "The weekly rule has no stated end; whether a tenth one is due is unclear."
+  },
+  {
+   "pattern": "ta check ?in",
+   "why": "A meeting with a pitch; whether it is a deadline is a judgment call."
+  },
+  {
+   "pattern": "^(introduction|live)\\b",
+   "why": "A tentative live session."
+  }
+ ]
+}

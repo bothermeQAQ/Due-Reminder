@@ -1,0 +1,3959 @@
+{
+ "url": "https://github.com/dsc-courses/dsc190-tools-2026-fa",
+ "kind": "github",
+ "repoName": "dsc190-tools-2026-fa",
+ "fetchedAt": "2026-12-04T05:38:12.997Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/README.md",
+   "path": "README.md",
+   "title": "DSC 190: Tools of the Trade - Fall 2026",
+   "lastModified": null,
+   "contentHash": "dff51b396c9eda629f120a0a90cdc7d71f7fdece46301b507eff9899dbbb9665",
+   "blocks": [
+    {
+     "text": "DSC 190: Tools of the Trade - Fall 2026",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Welcome to DSC 190: Tools of the Trade. This course will introduce you to the most important tools for getting stuff done in data science. We'll cover the command line, version control, managing your development environment, deploying data science models to production, and more. All of this will be done using the meta-tool of the future: agentic AI.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This repository is also the website. It contains all of the course materials. The important files and directories are:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "SYLLABUS.md: the course syllabus, including the schedule and grading",
+     "kind": "list_item"
+    },
+    {
+     "text": "lectures/",
+     "kind": "line"
+    },
+    {
+     "text": ": slides and materials used for each lecture.",
+     "kind": "line"
+    },
+    {
+     "text": "Each lecture is a markdown file (slides.md) that is meant to be displayed using presenterm.",
+     "kind": "list_item"
+    },
+    {
+     "text": "PDF versions of the slides are linked from lectures/README.md.",
+     "kind": "list_item"
+    },
+    {
+     "text": "assignments/: starter code and instructions for each assignment",
+     "kind": "list_item"
+    },
+    {
+     "text": "resources/: supplementary notes and guides on various topics.",
+     "kind": "list_item"
+    },
+    {
+     "text": "We will also use Gradescope for grades and Campuswire as a messageboard. You should have received invitations to both.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If you'd like to view this repository on the web, you can find it at:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "https://github.com/dsc-courses/dsc190-tools-2026-fa",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This repo is designed to be used by agentic AIs, like Claude Code. There is a full collection of skills that AIs can use in the .agents/skills/ directory.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Office Hours",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Justin | Thursdays, 12:30–2:00pm in HDSI 346",
+     "kind": "table_row",
+     "cells": [
+      "Justin",
+      "Thursdays, 12:30–2:00pm in HDSI 346"
+     ],
+     "header": [
+      "Name",
+      "Day/Time"
+     ]
+    },
+    {
+     "text": "Dylan (Tutor) | Tuesdays, 12:30–1:30pm, remote on Google Meet (dial-in: +1 971-770-1912, PIN 690 370 253#)",
+     "kind": "table_row",
+     "cells": [
+      "Dylan (Tutor)",
+      "Tuesdays, 12:30–1:30pm, remote on Google Meet (dial-in: +1 971-770-1912, PIN 690 370 253#)"
+     ],
+     "header": [
+      "Name",
+      "Day/Time"
+     ]
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/SYLLABUS.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/SYLLABUS.md",
+   "path": "SYLLABUS.md",
+   "title": "Syllabus",
+   "lastModified": null,
+   "contentHash": "9d8099d7be4e847ceb5de9663a760e34bad778239154647989d4b3815e6cf876",
+   "blocks": [
+    {
+     "text": "Syllabus",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Welcome to DSC 190: Tools of the Trade.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This course introduces the essential tools of modern data science practice, including version control with Git, shell scripting, Python environment management, continuous integration and deployment, unit testing, deploying data science models to production, and more. The class is designed from the start around the meta-tool to rule all tools: agentic AI.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This course was first offered in Spring 2026, and it's still evolving. If you have something you'd like to see covered, please let me know!",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Instructor",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Dr. Justin Eldridge (\"Justin\") Website jeldridge@ucsd.edu",
+     "kind": "list_item"
+    },
+    {
+     "text": "Lectures and Discussion",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Lecture: Tuesdays and Thursdays, 5:00–6:20pm in Coalition Building B17. Attendance is optional, but it earns extra credit (see Lecture Attendance).",
+     "kind": "list_item"
+    },
+    {
+     "text": "Discussion: Fridays, 4:00–4:50pm in Pepper Canyon Hall 121. This is where the weekly quizzes are held.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Gradescope and Campuswire",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "We'll use Campuswire as the course messageboard and Gradescope for assignment submission and grading. You should have received invitations to both. If not, you can add yourself using the links and codes below:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Gradescope",
+     "kind": "line"
+    },
+    {
+     "text": "Link: https://www.gradescope.com/courses/1410894",
+     "kind": "list_item"
+    },
+    {
+     "text": "Code: 68K8X5",
+     "kind": "list_item"
+    },
+    {
+     "text": "Campuswire",
+     "kind": "line"
+    },
+    {
+     "text": "Link: https://campuswire.com/p/G3D159E83",
+     "kind": "list_item"
+    },
+    {
+     "text": "Code: 4507",
+     "kind": "list_item"
+    },
+    {
+     "text": "Getting Started",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "A large part of this class will be learning to work in a Linux environment. To set up the environment for this class, follow the instructions at resources/00-initial_setup/. We'll be using this environment for the assignments and the lecture demos -- make sure to set it up so that you can follow along.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Required Materials",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "To get the most out of this course, you will need access to an AI coding agent, such as Anthropic's Claude Code or OpenAI's Codex -- in fact, some of the assignments will require you to use one. Unfortunately, this means that you might need to spend a little bit of money on an AI subscription. Luckily, there are many good options available, and you can definitely get by with spending less than $25 for the entire quarter.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We have put together a guide to help you decide on an AI agent subscription. You can find it in the resources/02-picking_an_ai/ directory of this repository, as well as online at https://github.com/dsc-courses/dsc190-tools-2026-fa/tree/main/resources/02-picking_an_ai.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Grading",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Your grade will be composed of three things:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "8 Quizzes (40%)",
+     "kind": "list_item"
+    },
+    {
+     "text": "8 Assignments (40%)",
+     "kind": "list_item"
+    },
+    {
+     "text": "Final Project (20%)",
+     "kind": "list_item"
+    },
+    {
+     "text": "You can also earn up to 8% in extra credit by attending lecture.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Weekly Quizzes",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "There will be 8 weekly quizzes. Each quiz will be held in-person at the beginning of discussion section and will cover two lectures: Quiz 01 covers Lectures 01 and 02, Quiz 02 covers Lectures 03 and 04, and so on. The first quiz is on Friday, October 2.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Quizzes questions will be multiple choice and/or True/False. They will be designed to be very quick, and each quiz will be timed to take 10 minutes. The questions will not be deep conceptual questions -- rather, they will be simple, \"you know it or you don't\" factual questions. An example of a quiz question is:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What does the `-r` flag in `rm -r` do? A) Remove read-only files without prompting B) Remove directories and their contents recursively C) Rename files instead of removing them D) Reverse the most recent deletion",
+     "kind": "paragraph"
+    },
+    {
+     "text": "(The correct answer is B, in case you were wondering.)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Preparing. Each lecture directory has a file named YSK.md (short for \"You Should Know\"). This file contains a list of questions about the material from that lecture. The quiz will be a random selection of these questions, so if you can do YSK questions, you'll do well on the quiz.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Why? The goal of this class is to get you comfortable with the tools of the trade, so that using them becomes second nature. But you won't be comfortable with a tool as long as every time you go to use it you have to stop and look up how. Over time, you'll naturally build up a muscle memory -- and that is where we want you to be eventually -- but that can take years. The idea is that, by quizzing you regularly on the basics, we're encouraging you to memorize their behavior, jumpstarting the process of building that muscle memory.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Cheat sheet. Because the goal of the quiz is to encourage you to memorize the basic behavior of the tools, you can't use a cheat sheet during the quiz.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Weekly Quiz Redemption",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "If you don't do well on a quiz, you'll have an opportunity to improve your score the very next week by taking the redemption quiz. The redemption quiz will also be held during discussion section, and it will cover the same material as the original quiz, but it will be a different set of questions (also drawn from the YSK file). Details about the redemption quiz will be provided before the first redemption quiz.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note: you do not need to have taken the original quiz in order to take the redemption. So, if you're really dreading the idea of coming to discussion every week, you can just come every other week and take the quiz for that week and the week before. Of course, by doing so, you're only getting one shot at each quiz, so it's a bit riskier.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The \"Too Cool for School\" Option",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "If you don't want to take weekly quizzes, you can instead opt to take a single, comprehensive, oral exam with me during Week 10 of the quarter. You will be graded on a coarse 5-point scale reflecting your overall understanding of the material. The content of the exam will be similar to the weekly quizzes, but it won't be multiple choice. For example, I might simply ask: \"What does the -r flag in rm -r do?\" and you would have to answer in your own words.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If you want to do this option, you must let me know via email by the end of Week 2. You can't change your mind after that -- once you opt for the oral exam, it's set in stone!",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Weekly Assignments",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "There will also be 8 weekly assignments. The format and structure of the assignments will naturally vary from week to week as we learn different tools, but they will always be due on Tuesday at 11:59 pm. You will turn them in on Gradescope (unless otherwise specified in the assignment instructions).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The purpose of the assignments is twofold. First, they will often introduce and walk you through the use of new tools (or aspects of tools) that we can only briefly cover in lecture. Second, they will give you the opportunity to practice the tools in a more realistic setting, hopefully demonstrating why they are useful and how they fit into a data science workflow.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Assignments will be autograded according to a rubric that will be provided along with the assignment itself. This will allow you to verify for yourself that your submission meets all of the requirements for full credit before you turn it in.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Slip days. You will have 4 slip days to use on any assignment (or the final project). A slip day allows you to turn in an assignment up to 24 hours late without penalty. Slip days don't \"stack\": you can only use one per assignment.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Final Project",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "There will be a final project due at the end of the quarter, during finals week. Details about the final project will be released towards the end of the quarter.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Lecture Attendance (Extra Credit)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Lecture attendance is optional, but each lecture you attend earns you half a percentage point of extra credit on your final grade, up to a maximum of 8% (that is, 16 lectures). We'll start taking attendance in Lecture 02. This applies to everyone, including those who choose the \"Too Cool for School\" option.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Artificial Intelligence and Collaboration Policy",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "You are encouraged to use AI tools on any and all assignments in this class (including the final project). In fact, some of the assignments will require you to use them. We will sometimes make recommendations about when you shouldn't use AI (for instance, you should probably be comfortable moving around the file system without using an AI agent), but we can't (and won't) enforce these recommendations.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You can also discuss the assignments with your fellow students, but you have to turn in your own work. You can't copy and paste from each other, for example. The same goes for the final project -- you can talk to your classmates about it, but you have to turn in separate projects (it is not a group project).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Of course, you cannot use AI or collaborate on the quizzes.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/01-scavenger_hunt/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/01-scavenger_hunt/README.md",
+   "path": "assignments/01-scavenger_hunt/README.md",
+   "title": "Assignment 01: The Haunted Server",
+   "lastModified": null,
+   "contentHash": "0aca91b96cb1c9a25d07a8731c026d05012ce1a2a44242c70e756c2e2490a4b3",
+   "blocks": [
+    {
+     "text": "Assignment 01: The Haunted Server",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, October 6 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "During renovations of the HDSI building -- which had previously housed the literature department since the early days of the university -- workers discovered a dusty old PDP-11 minicomputer in the basement. As they moved it, a small sign fell off and went unnoticed. The sign read: \"DO NOT TURN ON!\"",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Naturally, someone turned it on.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The machine was running Unix Version 4 (released in 1973), and its file system was still intact -- home directories of researchers and faculty who had left decades ago, old project files, system logs, and half-finished manuscripts. But something was off. Scattered across the file system were strange messages -- fragments that didn't belong to any user, references to something called PHANTOM, and codewords hidden in places no one should have been writing to.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "No one knows who left them there. Campus IT has made a copy of the file system and they're asking for your help investigating it.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your Mission",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Navigate the old file system, follow PHANTOM's trail, and recover the 8 codewords hidden along the way. You will need to use ls, cd, less, find, and grep to track them down.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Getting Started",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Open your docker container, cd into the course repo, and run git pull. Then navigate to this assignment directory and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "bash start.sh <your email>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Use your email address exactly as it appears on Gradescope, including the @ucsd.edu part (e.g., bash start.sh jdoe@ucsd.edu). Each student gets a different trail based on their email, and the autograder uses your Gradescope email to check your answers. If you use a different address (like an alias), you'll be following someone else's trail and the autograder won't accept your codewords.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will download the data into filesystem/ and give you instructions on where to find the first clue.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Each clue you find will contain a codeword and a hint telling you how to find the next one. Keep track of these codewords -- it's what you'll turn in.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A note on paths: The clues reference paths like /home/... or /var/.... These are paths inside the old file system. On your machine, they live under the filesystem/ directory. So /home/thornton means filesystem/home/thornton.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A note on commands: All of the clues are solvable with the commands we learned (ls, cd, less, find, grep), but some of them might require options or features we didn't cover in lecture. That's intentional: you should use --help, man, tldr -- or ask an AI -- to figure out how to use the commands in new ways. Reading the manual is a key part of working with any new tool, after all.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Submission",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Once you have collected all 8 codewords, create a file called answers.txt with one codeword per line (in the order you found them) and submit it to Gradescope. Your submission must contain all 8 codewords -- partial submissions will not be graded. The autograder is entirely public -- if you pass all of the tests you have the right codewords in the right order and you'll get full credit.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/02-shell/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/02-shell/README.md",
+   "path": "assignments/02-shell/README.md",
+   "title": "Assignment 02: Shell Scripting",
+   "lastModified": null,
+   "contentHash": "64de63b04a12c0a57cb97daed301025115c0b42ffe1697e213c7baebacd5b0fd",
+   "blocks": [
+    {
+     "text": "Assignment 02: Shell Scripting",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, October 13 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Getting Started",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "In your terminal, run cd dsc190-tools-2026-fa and then bash start-linux.sh. Inside the container, run cd dsc190-tools-2026-fa and then git pull. Then cd into assignments/02-shell/.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Then, run python setup.py. This will generate the sample data for this assignment. If you ever want to get a fresh copy of the data, simply delete the data/ directory and run python setup.py again.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 1) Basic shell scripting",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Background",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "In lecture, we saw that the shell's main job is to run programs and manipulate files. As a user, you typically do this interactively, by running commands. However, you can also write these commands into a file, called a shell script. By running the shell script, you can execute all the commands in it at once. This is a great way to automate repetitive tasks.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To write a shell script, simply create a new file (usually, though not necessarily, with a .sh extension) and write your commands in it, with one command per line. For example, here is a shell script that prints the number of CSV files in or below the current directory:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "# count_csv.sh n=$(find . -name \"*.csv\" | wc -l) echo \"There are $n CSV files.\"",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A # at the beginning of a line indicates a comment, which is ignored by the shell.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To run this script, you can use the bash command:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "bash count_csv.sh",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note that when you run a script, it executes within the current directory of your shell, which is not necessarily the same directory where the script lives. If you wanted to run the script from a different directory, you would need to cd to that directory within the script.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Task",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Suppose you're working on a project that requires you to do a certain analysis every day. Every time you run the analysis, you must create the following directory structure:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "analysis-YYYY-MM-DD/ README.md data/ raw/ processed/ results/",
+     "kind": "paragraph"
+    },
+    {
+     "text": "That is, you need to create a directory called analysis-YYYY-MM-DD, where YYYY-MM-DD is replaced by the current date. Inside that directory, you need to create a README.md file, and two subdirectories: data/ and results/. Inside data/, you need to create two more subdirectories: raw/ and processed/.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Moreover, the README.md file needs to contain the following text:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "# Analysis for YYYY-MM-DD",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Where YYYY-MM-DD is again replaced by the current date.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Write a simple shell script named setup_analysis.sh that automates this process. When you run the script, it should create the directory structure within the same directory as the script, and populate the README.md file with the correct content. Include setup_analysis.sh as one of the files in your Gradescope submission.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Hints",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Remember the date and echo commands from lecture. Also, remember that you can redirect the output of a command into a file using >. That will be useful for creating the README.md file.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 2) Shell scripts with arguments",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Background",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Shell scripts can also take arguments -- values that are passed to the script when you run it. The first argument is accessed within the script as $1, the second as $2, and so on.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "For example, this script takes two files names as arguments and \"swaps\" their filenames.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "# swap.sh mv \"$1\" temp_swap_file mv \"$2\" \"$1\" mv temp_swap_file \"$2\"",
+     "kind": "paragraph"
+    },
+    {
+     "text": "When called as:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "bash swap.sh foo.txt bar.txt",
+     "kind": "paragraph"
+    },
+    {
+     "text": "it will rename foo.txt to bar.txt and bar.txt to foo.txt.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Task",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Write a shell script named backup.sh. It should take a single argument: a pattern that is passed to find. The script should find all files in the current directory (and its subdirectories) that match the pattern (insensitive to case), and copy them to a \"backup\" version, which is the same file name with .bak.YYYY-MM-DD appended to it.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "For example, if a directory contains the files:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "data.csv results.CSV report.txt",
+     "kind": "paragraph"
+    },
+    {
+     "text": "and you run the script (on October 7, 2026):",
+     "kind": "paragraph"
+    },
+    {
+     "text": "bash backup.sh '*.csv'",
+     "kind": "paragraph"
+    },
+    {
+     "text": "the directory should now contain the following files:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "data.csv data.csv.bak.2026-10-07 results.CSV results.CSV.bak.2026-10-07 report.txt",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Include this script in your Gradescope submission as well.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Hint: there is a straightforward way of doing this that results in your script containing just a single line. Try using command substitution.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 3) A more complex script",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Background",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Shell scripts can be quite powerful. They can include for-loops, if-statements, string manipulation, and more. However, the syntax for these is notoriously arcane and confusing, and so we advise you to avoid complex shell scripts whenever possible. If you find yourself needing to write a complex script, it's often better to write it in Python instead -- as we'll see in a moment.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To get a sense of what a more complex shell script looks like (hopefully dissuading you from trying to write them!) without having to write one ourselves, we will ask the coding agent in opencode to write one for us.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "When you ran python setup.py, it created a directory called data/temperatures/. This directory contains CSV files with temperature readings from various weather stations. The files are named like:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "<station>_temperature_<date>.csv",
+     "kind": "paragraph"
+    },
+    {
+     "text": "where <station> is a station name (like san_diego or santa_barbara) and <date> is a date. Unfortunately, the dates are messy: some use YYYY-MM-DD format (e.g., 2025-01-07), while others use MM-DD-YYYY format (e.g., 01-07-2025). On top of that, some dates are missing leading zeros (e.g., 2025-1-7 or 1-7-2025).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Task",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Your task is to write a shell script called rename_temperatures.sh that takes in one argument (the path to the directory containing the temperature files) and renames every file in that directory so that the date is in YYYY-MM-DD format with leading zeros. For example:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "san_diego_temperature_3-9-2025.csv should become san_diego_temperature_2025-03-09.csv",
+     "kind": "list_item"
+    },
+    {
+     "text": "fresno_temperature_2025-2-28.csv should become fresno_temperature_2025-02-28.csv",
+     "kind": "list_item"
+    },
+    {
+     "text": "oakland_temperature_2025-01-28.csv should stay the same (it's already correct).",
+     "kind": "list_item"
+    },
+    {
+     "text": "You can tell which format a date is in by looking at whether the year (a four-digit number) comes first or last.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Don't write this script by hand -- we do not know enough about shell scripting to do it correctly! Instead, use the coding agent in opencode to generate this script. Open opencode in the terminal, describe the problem, and ask it to write the script for you. You can even direct it to this README file. It will be difficult to tell by reading the generated code whether it works correctly, so make sure to have the agent test its code on the actual files in data/temperatures/ and verify that it works. You may need to iterate on the prompt a few times to get it right.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Once you are satisfied, save the script as rename_temperatures.sh and include it in your Gradescope submission.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note: running shell scripts that you don't understand is, in general, a bad idea™. Shell scripts can do anything that you can do in the terminal, including deleting files. Shell scripts with bugs or malicious intent can cause a lot of damage. In this case, however, it's OK: you're running these scripts in a docker container that is isolated from your main machine, and so the possible damage is limited to the files in this container.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 4) Scripting with Python",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Background",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Take another look at the shell script that you wrote/generated in the previous part. Chances are, it looks pretty complicated and is difficult to understand. It probably uses many shell features that we did not discuss in lecture. In fact, it likely uses shell features that most programmers are unfamiliar with. This is a common problem with shell scripts -- shell scripting is a powerful tool, but its syntax for things like string manipulation and loops is not very user-friendly and hard to remember.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Nowadays, there are much better tools for writing scripts that automate tasks, and you already know one of them: Python. In fact, Python originated as a \"scripting\" language, and an alternative to shell scripting. A common piece of advice (and one that we endorse) is: if you find yourself needing to write more than the simplest loop, conditional, or string manipulation in a shell script, you should probably be writing a Python script instead.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Python provides many built-in libraries for working with files and running commands. Some that you might find useful are:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "pathlib: for working with file paths, renaming files, etc.",
+     "kind": "list_item"
+    },
+    {
+     "text": "subprocess: for running shell commands from Python.",
+     "kind": "list_item"
+    },
+    {
+     "text": "os: for listing files in a directory, working with paths, etc.",
+     "kind": "list_item"
+    },
+    {
+     "text": "sys: for accessing command-line arguments, etc.",
+     "kind": "list_item"
+    },
+    {
+     "text": "In particular, you can run shell commands from within Python using the subprocess library. This is called \"shelling out\" -- you can write most of your logic in Python, and then call out to the shell to run specific commands when needed, getting the best of both worlds.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "For example:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "import subprocess result = subprocess.run([\"ls\", \"-l\"], capture_output=True, text=True) print(result.stdout)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This runs the command ls -l and captures its output. The capture_output=True argument tells Python to capture the command's output instead of printing it to the terminal, and text=True tells Python to return the output as a string (rather than raw bytes).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Two useful keyword arguments:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "cwd: sets the working directory for the command. For example, subprocess.run([\"ls\"], cwd=\"/tmp\") runs ls inside /tmp.",
+     "kind": "list_item"
+    },
+    {
+     "text": "shell=True: allows you to pass the command as a single string instead of a list, and have it interpreted by the shell. For example, subprocess.run(\"ls *.csv\", shell=True) uses the shell to expand the *.csv glob. Without shell=True, you must pass the command as a list of strings (e.g., [\"ls\", \"-l\"]).",
+     "kind": "list_item"
+    },
+    {
+     "text": "The Task",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Write a Python script called rename_temperatures.py that does the same thing as your rename_temperatures.sh from Part 3: it should take a directory path as a command-line argument and rename all of the temperature files in that directory so that their dates are in YYYY-MM-DD format with leading zeros.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your script should use subprocess.run to call mv to rename each file. The rest of the logic -- listing the files, parsing the filenames, deciding on the new name -- should be done in Python, however you'd like.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You may use opencode to generate this script (in fact, you're encourage to do so). Either way, make sure to test it on the actual files in data/temperatures/ and verify that it works as expected.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 5) Python and STDIN",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Background",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "In lecture, we saw that the shell connects each program to three text streams: STDIN, STDOUT, and STDERR. This is true for every program, including python scripts that you write.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To read from STDIN in a python script, you can use sys.stdin. This \"virtual file\" behaves like any other file object in Python, and you can read from it using the familiar methods. For example, this script reads lines from STDIN and prints them in uppercase:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "import sys for line in sys.stdin: print(line.upper(), end=\"\")",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You can run this script and provide input through the terminal:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "# prints \"HELLO WORLD\" echo \"hello world\" | python uppercase.py",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Task",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Write (or generate) a python script called filter_malformed_dates.py that reads lines from STDIN, where each line is a filename in the same format as the temperature files (e.g., san_diego_temperature_3-9-2025.csv). The script should print out the filenames whose dates are not in YYYY-MM-DD format, one per line.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your script should work when run in a command like:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "find data/temperatures/ -name \"*.csv\" | python filter_malformed_dates.py",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The result of this command should be each malformed filename printed on its own line.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What to Submit",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "You will submit multiple files to Gradescope. They are:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "setup_analysis.sh: the shell script from Part 1.",
+     "kind": "list_item"
+    },
+    {
+     "text": "backup.sh: the shell script from Part 2.",
+     "kind": "list_item"
+    },
+    {
+     "text": "rename_temperatures.sh: the shell script from Part 3.",
+     "kind": "list_item"
+    },
+    {
+     "text": "rename_temperatures.py: the python script from Part 4.",
+     "kind": "list_item"
+    },
+    {
+     "text": "filter_malformed_dates.py: the python script from Part 5.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Getting your files out of the container",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Chances are, you wrote/generated these scripts within your Docker container (at least, that was the expected workflow). In order to submit these files, you will need to get them out of the container and onto your main machine. The easiest way to do this for now is to open a shell (on your main machine, not in the container! On Windows, use the Ubuntu app) and run the following commands. First, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "docker ps",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will print out all of the docker containers that are currently running. Find the one for this course (look at the \"name\" column), and then note the first few characters of its \"CONTAINER ID\" (for example, \"22a2d\"). Then, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "docker cp <container_id>:/home/student/<path-to-file> .",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Here, replace <container_id> with the container ID you noted (e.g., \"22a2d\"), and replace <path-to-file> with the path to the file you want to copy, relative to the home directory in the container. For example, if you wrote setup_analysis.sh in the assignments/02-shell/ directory within the course repo, and your container ID is \"22a2d\", you would run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "docker cp 22a2d:/home/student/dsc190-tools-2026-fa/assignments/02-shell/setup_analysis.sh .",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will copy the file from the container to your current directory on your main machine. You can repeat this process for each of the files you need to submit. Once you have all the files on your main machine, you can submit them to Gradescope.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Grading",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "As with the first assignment, all of the tests for this assignment are public tests. So the score that you see upon submitting your code to Gradescope is the score you will get on this assignment. You can submit as many times as you like, and your score will update each time.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/03-environment/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/03-environment/README.md",
+   "path": "assignments/03-environment/README.md",
+   "title": "Assignment 03: Your Shell Environment",
+   "lastModified": null,
+   "contentHash": "5f45abe69ad1850076b2aa10bb8779fa1b1d6de1b0482d553631c26df3bb48a7",
+   "blocks": [
+    {
+     "text": "Assignment 03: Your Shell Environment",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, October 20 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note: All of the autograder tests for this assignment are public, so if you pass every test on Gradescope you'll receive full credit.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 1) Python Environments",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "In this part, we're going to dive deeper into how Python environments work by intentionally breaking one and then attempting to fix it.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Intentionally breaking anything on your computer is not a good idea in general -- that's why we're going to break the Docker container instead. One nice (and initially confusing and/or surprising) thing about Docker containers is that any changes you make to them do not persist after you shut down the container (with the exception of the home directory, which we've configured to persist). This means that you can delete files, install software, and totally break your Python environment within the Docker container and get back to a clean, working state by simply exiting the container and starting a new one with bash start-linux.sh.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To start, open a terminal, run cd dsc190-tools-2026-fa, and then run bash start-linux.sh. You'll do the rest of Part 1 inside the container.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this part, you will record your answers in a text file, one answer per line, in a file named part01.txt that you'll submit to the Gradescope autograder.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "1) Installing httpie with apt",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "In this class, we've been using a Docker container to provide everything with the same Linux environment. There are different \"flavors\" (called distributions) of Linux, and the one we're using is named Debian. Debian versions are numbered, but they're usually called by their codenames, which come from characters in the movie Toy Story. Our Debian version is Debian 12, \"Bookworm\".",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Most Linux distributions allow you to install software quickly and easily using a command line package manager. Different distributions use different package managers, and Debian uses one called apt.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Suppose you are working on a project that requires a tool called httpie, but you don't have it installed. Luckily, some gracious volunteer has (for free!) \"packaged\" this piece of software for Debian, so that you can easily install it with apt. First, we need to update apt's list of available packages. Go ahead and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "apt update",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see an error (\"permission denied\"). This is because Linux is designed to let many users share the same computer, and it doesn't let just any user install software -- that would be an easy way to break the system.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Instead, you need to have superuser permissions (sometimes called \"root\" permissions) to install software. If you're using a Linux server that you didn't set up, you probably don't have these permissions, but we've set up the Docker container so that you do. To run a command with superuser permissions, you simply prefix it with sudo. Go ahead and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo apt update",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will download the most recent \"package lists\" from the Debian servers.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Next, we search for the exact name of the package we want to install (if we already know this, we can skip this step). To do this, we can use apt search (it doesn't require sudo, and it's generally a good practice to only use sudo when you need it):",
+     "kind": "paragraph"
+    },
+    {
+     "text": "apt search httpie",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see something like httpie/oldstable 3.2.1-1 all, which is telling you that the package is named httpie from the \"oldstable\" Debian release, and that the version is 3.2.1-1.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To install the package, go ahead and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo apt install httpie",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You will be shown a list of additional packages that will be installed along with httpie. These are called dependencies -- they are other pieces of software that httpie depends upon. Notice that many of the dependencies are in fact Python packages, including one called python3-urllib3. Each of these packages is a specific version of a Python package that the Debian maintainers have tested and verified works with httpie.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You'll also be asked if you want to continue. Type y and hit enter to proceed with the installation. Try running httpie in the shell: you should see a usage message -- if you do, the program is installed and working.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before you move on, answer the following questions on lines 1, 2, and 3 of part01.txt:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 1: what is the full path to the httpie executable? Question 2: what is the absolute path to the directory where the python3-urllib3 package is installed? Question 3: what version of urllib3 is packaged with Debian Bookworm?",
+     "kind": "paragraph"
+    },
+    {
+     "text": "2) Upgrading urllib3",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "It's one week later, and now you're working on a Python project that requires urllib3. In fact, you've already installed urllib3 \"system-wide\" as a side-effect of installing httpie with apt. However, the version that Debian Bookworm packages is quite old, and you want to use a newer version. To do so, you can use the pip package manager to install a newer version of urllib3 (version 2.6.3).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Go ahead and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo pip install urllib3==2.6.3",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Make sure to include the sudo!",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see an error about the environment being \"externally managed\" by a package manager. This is pip's way of saving you from yourself, because what we're trying to do is actually a bad idea for reasons that will become apparent.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Let's do it anyway. The error message actually give us a hint on how: use the --break-system-packages. So go ahead and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo pip install --break-system-packages urllib3==2.6.3",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You'll probably see some warnings along the lines of \"can't uninstall urllib3\", but that's OK -- the package should still have been installed.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving to the next part, answer the following questions in part01.txt:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 4: what is the full path to the urllib3 package that Python finds when you import urllib3? Question 5: (yes or no) is the old version of urllib3 that came with Debian still present on the system?",
+     "kind": "paragraph"
+    },
+    {
+     "text": "3) Everything is broken",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "After updating urllib3 with pip, you might not notice that anything is wrong -- that is, until you try to run httpie again (go ahead). When you do, you'll see an ugly error:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "... ImportError: cannot import name 'DEFAULT_CIPHERS' from 'urllib3.util.ssl_' (/usr/local/lib/python3.11/dist-packages/urllib3/util/ssl_.py)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The path printed here is a smoking gun: it tells us which version of urllib3 is being used by httpie.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 6: which version of urllib3 is httpie using, the old one installed via apt or the new one installed via pip? Respond with apt for the former, and pip for the latter.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "4) Fixing the environment",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "The problem, of course, is that newer versions of urllib3 made backwards-incompatible changes. httpie, on the other hand, was built using features from the old version of urllib3 which were apparently removed in the newer version. When we run httpie, it tries to use these features and fails when it can't find them.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this case, the fix is easy: uninstall the new version that we installed with pip, and instead use a virtual environment. But this is only simple because it was one package! If you make a habit of sudo pip installing packages, you'll end up with a mess of a Python installation that will be difficult to fix.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To uninstall, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo pip uninstall urllib3 --break-system-packages",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will print the paths to the files and directories that will be removed. Verify that these are indeed the paths to the new version of urllib3, and approve.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now try running httpie again -- it should work!",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The correct way to have installed urllib3 version 2.6.3 would have been to create a virtual environment for our project and install it there. That will allow us to have both versions of urllib3 installed at the same time without conflicts.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "There is nothing to turn in for this step.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Part 2) Setting up your UNIX environment",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "So far, you've been doing your work inside the Docker container, which gives everyone a consistent Linux environment. But to use your computer for data science and software development beyond this class, you'll want a proper UNIX environment set up directly on your own machine. You'll also want a coding agent (AI) available to help you with your work.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this part, you'll follow two guides to set up your environment and pick an AI, and then answer a short survey about the choices you made. There are no right or wrong answers.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "1) Set up your UNIX environment",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Follow the guide that matches your operating system:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "macOS: https://github.com/dsc-courses/dsc190-tools-2026-fa/tree/main/resources/01-unix_on_mac",
+     "kind": "list_item"
+    },
+    {
+     "text": "Windows: https://github.com/dsc-courses/dsc190-tools-2026-fa/tree/main/resources/01-unix_on_windows",
+     "kind": "list_item"
+    },
+    {
+     "text": "At a minimum, complete Steps 1 and 2 (installing a package manager and git). Step 3 (the \"make it nice\" section) is optional but recommended. If you're on Windows, you installed Ubuntu through WSL when you set up the course container, so you've already done Step 1.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "2) Pick an AI",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Next, follow this guide to pick and set up a coding agent:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Picking an AI: https://github.com/dsc-courses/dsc190-tools-2026-fa/tree/main/resources/02-picking_an_ai",
+     "kind": "list_item"
+    },
+    {
+     "text": "3) Survey",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Record your answers in a text file named part02.txt, one answer per line, and submit it to the Gradescope autograder. There are no right or wrong answers -- this is just a survey.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 1: What operating system are you using? (macOS, Windows, or Linux)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 2: What terminal app are you using? (e.g., Terminal, Ghostty, iTerm2, Windows Terminal, etc.)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 3: What shell are you using within your UNIX environment? (e.g., bash, zsh, fish)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 4: What is the full path to your git executable? (the top line of type -a git, or the output of which git)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Question 5: Which coding agent will you use for this class? (e.g., OpenCode free, OpenCode Go, OpenCode Zen, Codex, Claude Code, etc.)",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/04-git/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/04-git/README.md",
+   "path": "assignments/04-git/README.md",
+   "title": "Assignment 04: Collaborating with Git",
+   "lastModified": null,
+   "contentHash": "28f3f1ae5c0386ce2ff544fddcbdecee3666acde20e08a819ecedfa60efb71b7",
+   "blocks": [
+    {
+     "text": "Assignment 04: Collaborating with Git",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, October 27 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In lecture, we saw the basics of git branches. Branches allow you to have multiple versions of a repository in parallel, each with their own history. Because of this, branches are especially useful for collaboration: a fact that we'll explore in this assignment.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What to turn in: this assignment is more of a guided tour of git remotes than a traditional assignment. However, as you go through the steps below, you'll be asked to manipulate several git repositories. At the end of the assignment, you will be asked to turn in all three of the git repos to Gradescope. The autograder will check that the repositories contain the expected files and commits, and that the commit history matches what is expected. All of the autograder's tests are public. See the last step for more details on what to turn in.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 1: Create a \"bare\" repository",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "You've just joined a research lab, and the professor has asked you to work with another lab member, Justin, on a new project. The first step: set up a git repository to track your code and your results.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In practice, you'd typically do this by creating a new repository on GitHub or one of the other git hosting services. You would then \"clone\" this repo to your machine, and Justin would clone it to his, so that the repo exists on three separate machines all at once.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this assignment, however, we're not going to use GitHub or any other repo hosting service. Instead, we'll simulate this situation by having all three of these repositories -- the central one, yours, and Justin's -- on one machine: yours. This way, you can run commands in your repo, but also in your collaborator's repo, and see how they interact.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To begin, we need to create the central repository. The central repository is a special kind of git repo called a \"bare\" repository. A bare repository is a git repository that doesn't have a working tree. To do this, run the following commands in your terminal:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git init --bare central.git",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will create a new directory called central.git in your current working directory. Take a look inside this directory. You should see that it contains a bunch of files and directories, similar to what is typically inside .git/ within a normal git repository. It is conventional to name a bare repository with the .git suffix, but this is not strictly necessary.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 2: Clone your copy",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Now we need to create your copy of the repository. To copy a repository (often from another machine), we use the git clone command. For instance, if we were cloning the GitHub repository for this course, we would run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git clone https://github.com/dsc-courses/dsc190-tools-2026-fa.git",
+     "kind": "paragraph"
+    },
+    {
+     "text": "For this assignment, though, we just want to clone the central.git repository that we created in Step 1. While in the directory containing central.git, go ahead and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git clone central.git mine",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will \"copy\" the central.git repository into a new directory called mine (named \"mine\" because this repository represents your copy of the central repository).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This assignment assumes that your default branch is called main. Some installations of git still call it master. If yours does, that's fine: read master wherever you see main below. The autograder accepts either.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Create and commit a README.md file in your mine repository. The file should be empty.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Create and commit a new file called results.txt in your mine repository. The file should be empty.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Step 3: Making and pushing changes",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "At the end of the last step, you should have created two commits in your mine repository. However, these commits only exist in your local copy of the repository. To \"push\" your changes to the central repository, you need to run git push.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Run git push in your copy of the repo.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Step 4: Clone Justin's copy",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Now let's clone a copy of the central repository for Justin. Back in the directory containing central.git, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git clone central.git justin",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now cd into Justin's repository and take a look around. You should notice that all of the files that you made in your copy of the repository are also present in Justin's repo. In fact, all of the history of the repository is present in Justin's repo, too. This is one of the key features of git: when you clone a repository, you get the entire history of that repository.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To test this, run git log in Justin's repo. You should see the same commit history that you saw in your repo.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 5: Making and pushing changes in Justin's copy",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Now let's try making some changes in Justin's copy of the repository.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "While in Justin's repo, edit README.md to contain a single line \"Justin was here.\". Commit and push this change.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Step 6: Pulling changes into your copy",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Justin let you know that he made some changes. If you go back to your copy of the repository and take a look inside of the README.md file, you'll see that it doesn't contain the changes Justin made. This is because your copy of the repository is not automatically updated when Justin makes changes. To get the latest changes from the central repository, you need to pull the changes from the central repo. To do this, we use the git pull.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Go ahead and run git pull in your copy of the repository. After running this command, you should see that the changes Justin made to README.md are now present.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This is the basic workflow for collaborating with git: you make changes in your local copy of the repository, push those changes to the central repository, and then pull changes from the central repository to get the latest updates from your collaborators.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "As it turns out, this workflow is making heavy use of branches under the hood, as we'll see in the next steps.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 7: Tracking branches",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Let's take a deeper look at the branches that exist in your repo. If you just run git branch, you'll see that there is only one branch: main. However, this command is hiding some things from you by default. To see what's hidden, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git branch -avv",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The -a flag tells git to show all branches, including remote tracking branches. The -vv flag tells git to be \"very verbose\". You should see something like the following:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "* main 611e03f [origin/main] Updated readme. remotes/origin/HEAD -> origin/main remotes/origin/main 611e03f Updated readme.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This is telling you that there are actually three branches in your repository: main, origin/HEAD, and origin/main. The two additional branches are called \"remote tracking branches\". They are created automatically when you clone a repository (or, in our case, push a new branch to a repository). They are intended to be read-only branches that track the last-known state of the central repo.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Let's break it down even more. Take the first line:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "* main 611e03f [origin/main] Updated readme.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This is telling us that there's a branch called main, and it's the current branch (the * indicates this). The 611e03f is the short hash of the commit that main is currently pointing to, and \"Updated readme.\" is the commit message of that commit. The [origin/main] is the new bit: it is telling us that origin/main is the remote tracking branch that corresponds to main.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "When we pushed our main branch to the central repository, it created a main branch within that repo. At the same time, it created an origin/main branch in our local copy of the repository that \"tracks\" the main branch in the central repository.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Create a new branch called dev in your copy of the repo. Add a new file called dev.txt to this branch, and commit the change. However, do not push this branch to the central repository yet!",
+     "kind": "list_item"
+    },
+    {
+     "text": "Step 8: Pushing and pulling a new branch",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "At the end of the last step, you created a new branch called dev, but you didn't push it. We'll do so in just a moment, but before we do, run git branch -avv again. You should see that there is now a new branch called dev, but there is no corresponding remote tracking branch for it yet.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now run git push. This time, you'll likely see an error like:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "fatal: The current branch dev has no upstream branch. To push the current branch and set the remote as upstream, use git push --set-upstream origin dev",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This is because dev is a brand new branch that you created locally, and git doesn't yet know which remote branch (if any) it should be associated with. To fix this, run the command git suggests:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git push --set-upstream origin dev",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The --set-upstream flag (which can be shortened to -u) tells git to create a dev branch on the remote and to set up your local dev branch to track it. After this first push, future git push and git pull commands on this branch will work without needing the flag.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now re-run git branch -avv. You should see that there is now a new remote tracking branch called origin/dev that corresponds to your dev branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now let's switch to Justin's copy of the repository and run git branch -avv there. You should see that there is no trace of the dev branch in Justin's repo yet. Now try running a new command: git fetch. This command is used to fetch information about the latest changes from the central repository, but that's it -- it doesn't actually modify the local branches. To see what changed, run git branch -avv again: you should now see a new remote tracking branch called origin/dev in Justin's repo, but there is still no dev branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now let's say Justin wants to work on the dev branch. To do this, he just needs to run git switch dev to switch to the dev branch. You might think that this would fail, since there is no dev branch in Justin's repo yet. But go ahead and try it -- you'll see that git is smart enough to create a new dev branch in Justin's repo that tracks the origin/dev branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "On Justin's copy of the repo, edit dev.txt to contain a single line \"Justin was here, too.\". Commit and push this change.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Step 9: Back in your repo",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Now let's go back to your copy of the repository, where we should still be on the dev branch. Run git branch -avv to see the status of the branches. Then run git fetch to get the latest information from the central repository. Now run git branch -avv again to see what changed. You should see that the origin/dev branch has been updated to point to the latest commit that Justin made, but your own dev branch is still pointing to the old commit. If you run git status, it will tell you that your dev branch is behind origin/dev by 1 commit.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now let's update your dev branch to match the latest changes from Justin. To do this, remember: dev and origin/dev are two separate branches. If we want the changes from origin/dev to be reflected in dev, we need to merge the two. To do so, simply run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git merge origin/dev",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The merge should succeed without any conflicts, and now your dev branch should be up to date with the latest changes from Justin.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In short, this is how git pull works under the hood: it is essentially a git fetch followed by a git merge of the remote tracking branch into the current branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 10: What to turn in",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Once you're done with all of the steps above, you should turn in your three repositories to Gradescope. To do this, use the git bundle command to create a single file that contains the entire history of each repository. To create a bundle for your repo, run (inside mine/):",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git bundle create mine.bundle --all",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Run the equivalent command in Justin's repo and the central repo to create justin.bundle and central.bundle. Then, submit all three bundle files to Gradescope. The autograder will check that the bundles contain the expected commits and files, and that the commit history matches what is expected.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/05-github_actions/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/05-github_actions/README.md",
+   "path": "assignments/05-github_actions/README.md",
+   "title": "Assignment 05: GitHub Actions and Pre-commit Hooks",
+   "lastModified": null,
+   "contentHash": "a94cabd8a2efdf6e3ede336749348210706b5259fd36028f8ae44bbc72d4ebfb",
+   "blocks": [
+    {
+     "text": "Assignment 05: GitHub Actions and Pre-commit Hooks",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, November 3 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In lecture, we saw a common git workflow for team projects: keep main clean, do your work on feature branches, and merge changes via pull requests. The point of this extra step (the pull request) is to provide an opportunity to collaboratively check the quality of the code before it goes into main.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We also saw how to use ruff to lint and format code. Tools like ruff provide automatic ways to check the quality of your code. Ideally, we'd run these tools regularly so that sloppy code never makes it into main, but it's easy to forget.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "As it turns out, there are ways to automatically run the linter and formatter. This assignment will introduce you to two of them: GitHub Actions and pre-commit hooks. Along the way, you'll get practice with the pull request workflow and with managing Python environments and dependencies with uv.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What to turn in: this assignment is a guided tour of GitHub Actions and pre-commit hooks. As you go through the steps below, you'll create a public GitHub repository and configure it with the workflows described above. At the end, you'll submit the URL of the repo to Gradescope. The autograder will check that the repo is public and contains the expected files, pull requests, and commit history.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 0: Set up your GitHub account and SSH keys",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "In this assignment, you'll be creating a public GitHub repository. In order to do this, you will first need to create a GitHub account if you don't already have one.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Moreover, to push changes to GitHub from your local machine, you will need to authenticate somehow (otherwise anyone could make changes to your repo!). Once upon a time, Git allowed users to authenticate with a username and password. Not only was this a pain (you had to enter your password every time you pushed), but it was also insecure. Nowadays, you must set up SSH (secure shell) keys to authenticate with GitHub.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "While this is probably not the time or place for a full explanation of SSH and public-key cryptography, the basic idea is this: you generate a pair of keys on your local machine, consisting of a private key (which you keep secret and never share with anyone) and a public key (which you can share freely). These keys can be used to encrypt a message. The private and the public keys are mathematically linked, so that if you encrypt a message with the public key, it can only be decrypted with the private key. When you set up your public key on GitHub, GitHub uses the public key to encrypt a random message and sends it to your machine. If you have the private key, you can decrypt the message and send it back to GitHub, which proves that you are the owner of the keys and allows you to authenticate. If you don't, you can't decrypt the message and authentication fails. Not only is it very secure, it is very convenient, since you never have to type a password.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If you've ever used GitHub before, you may have already set up your SSH keys. If not, follow the instructions in the GitHub docs.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 1: Create a public repo on GitHub",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Head to https://github.com/new and create a new repository:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Give it any name you want",
+     "kind": "list_item"
+    },
+    {
+     "text": "Make sure that the visibility is Public.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Check the box to Add a README file. (This ensures the repo has at least one commit and a main branch right out of the gate, which we'll need for the next step.)",
+     "kind": "list_item"
+    },
+    {
+     "text": "Leave the rest of the options at their defaults, and click Create repository.",
+     "kind": "list_item"
+    },
+    {
+     "text": "You should see a fresh repository with a single README.md file and one branch, main.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 2: Protect the main branch",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "In many projects, the main branch should always be \"clean\" (e.g., the code should always be runnable and correct). Merging code into main should be a deliberate and careful act. To enforce this, projects will often set up branch protection rules that prevent anyone from pushing directly to main and require all changes to go through pull requests.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In your new repo:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Click the Settings tab (near the top of the page).",
+     "kind": "list_item"
+    },
+    {
+     "text": "In the left sidebar, click Branches.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Under \"Branch protection rules\", click Add branch ruleset.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Give the ruleset a name (e.g., \"Protect main\")",
+     "kind": "list_item"
+    },
+    {
+     "text": "Set the \"Enforcement status\" to Active.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Under \"Target branches\", include the default branch.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Under the \"Branch rules\", some rules will automatically be checked (that's OK). However, make sure to check Require a pull request before merging. This option has many sub-options, but you can leave them all unchecked for this assignment.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Step 3: Set up the project with uv",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Now we'll set up a Python project inside the repo using uv.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "First, clone your git repo to your local machine. You can find the URL to clone on the main page of your repo, under the green \"Code\" button. It should look like: git@github.com:<your-username>/<your-repo-name>.git",
+     "kind": "paragraph"
+    },
+    {
+     "text": "While in a shell inside the cloned repo, initialize a new uv project at the root of the repo (that is, the pyproject.toml should be at the top level of your git repository, and not in a subdirectory). Then, using uv, add numpy as a runtime dependency and ruff as a dev dependency. Then commit these changes (along with all of the files created by uv init) to the main branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We want to push these changes to GitHub, but because of the branch protection rule we just set up, we can't push directly to main. (Go ahead and try: you should see an error message).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Instead, create a feature branch, and push that branch to your public repo. Open a pull request to merge it into main as we did in lecture. Then, on GitHub merge the pull request. Once it's done, delete the feature branch both on GitHub and locally.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Back on your local machine, the main branch is now out of sync with GitHub. Pull the latest version of GitHub's main and delete the feature branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note: This process of creating a pull request might seem like a lot of ceremony for making such a small change. In fact, it is overkill if you're the only person working on the project. In the \"real world\", you'll be working on a team, and you usually won't be approving your own pull requests: one of your colleagues will give them a \"peer review\" and approve them.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 4: Add a GitHub Action to run the linter",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "We'd like to make sure that all code that goes into main passes ruff check. To run ruff check on every pull request, we can set up a GitHub Action.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A GitHub Action is a workflow that runs automatically on GitHub's servers when something happens in your repo — for example, when someone pushes a commit or opens a pull request. The workflow can do anything you can do in a shell: install dependencies, run tests, build documentation, deploy a site, and so on.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We're going to set up an action that runs ruff check on every push to main and every pull request targeting main. That way, code that doesn't pass ruff won't make it into main.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Workflows are defined in YAML files inside the .github/workflows/ directory at the root of the repo. Create a new feature branch named add-lint-workflow, then create the file .github/workflows/lint.yml with the following contents:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "name: Lint on: push: branches: [main] pull_request: branches: [main] jobs: lint: runs-on: ubuntu-latest steps: - uses: actions/checkout@v7 - uses: astral-sh/setup-uv@v10.3.2 - run: uv sync - run: uv run ruff check",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Let's break this down:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "name: a human-readable name for the workflow.",
+     "kind": "list_item"
+    },
+    {
+     "text": "on: the events that trigger the workflow. Here, we trigger on pushes to main and on pull requests targeting main.",
+     "kind": "list_item"
+    },
+    {
+     "text": "jobs: the work the workflow does. We define a single job named lint.",
+     "kind": "list_item"
+    },
+    {
+     "text": "runs-on: the kind of virtual machine to run the job on. ubuntu-latest is the standard choice.",
+     "kind": "list_item"
+    },
+    {
+     "text": "steps",
+     "kind": "line"
+    },
+    {
+     "text": ": the individual steps the job runs.",
+     "kind": "line"
+    },
+    {
+     "text": "uses: actions/checkout@v7 invokes a pre-made action named \"checkout\" that checks out a fresh copy of your repo.",
+     "kind": "list_item"
+    },
+    {
+     "text": "uses: astral-sh/setup-uv@v10.3.2 is another pre-made action that installs uv into the Ubuntu environment.",
+     "kind": "list_item"
+    },
+    {
+     "text": "run: uv sync literally runs uv sync in the Ubuntu virtual machine, within the checked-out copy of your repo. This creates a virtual environment from pyproject.toml and uv.lock.",
+     "kind": "list_item"
+    },
+    {
+     "text": "run: uv run ruff check runs the linter inside the venv.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Tip: you can find the latest version of any action by visiting its GitHub page (e.g., https://github.com/actions/checkout or https://github.com/astral-sh/setup-uv) and looking at the Releases.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Commit the workflow file and push the branch. Then open a pull request from add-lint-workflow into main. As soon as the PR is open, the workflow should start running. You can watch it in real time by clicking the Actions tab on GitHub, or by scrolling down to the \"checks\" section at the bottom of the PR.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The check should pass (the main.py that uv init created has no lint errors). Once it does, merge the PR and clean up the branch as before.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 5: Require the action to pass before merging",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Right now, the action runs, but a failing action wouldn't actually block a merge. Let's fix that.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Go back to your repository's settings, but this time find the \"Rules\" section on the left, and go to the \"Rulesets\" page. You should see the branch ruleset you created in Step 2. Click on it, and find the \"Require status checks to pass\" option and check it. Then click the \"Add checks\" button and select the lint check from the dropdown (you might need to search for it to get it to appear). Save your changes by clicking the big green button at the bottom of the page.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now any pull request that fails the lint check will be blocked from merging.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 6: Watch the protection in action",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Time to test it. Back on your machine, update the main branch by pulling the latest changes from GitHub. Then create a new feature branch named break-things. As the name implies, we're going to break things in this branch and see how the lint check prevents us from merging the broken code into main.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Open main.py and modify it to violate at least three different ruff rules. You can find a list of all of the things that ruff checks for in the documentation.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before pushing, try running ruff check to verify that three rules are broken. But don't fix them! Instead, commit and push, then open a new pull request to merge them into main. The lint check should run and fail. With the branch protection rule from Step 5 in place, the Merge pull request button should be disabled.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "On the PR page, you will only see that the check failed, but you won't see the details of the lint errors. To see those, click on the check (it should be named \"Lint / lint (pull_request)\" or similar). This will take you to the page for that workflow run. One of the steps should have failed, indicated by a red circle with an \"X\" inside. Expand that step to see the output of the ruff check command, which will include the lint errors.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note. You might be wondering: how can GitHub know if the ruff check succeeded or failed? Is it parsing the output of the command to look for words like \"fail\" or \"error\"? No, it's actually much simpler than that: every Unix process returns an exit code when it finishes. By convention, an exit code of 0 means the process succeeded, and any non-zero exit code means it failed. When you run uv run ruff check on the faulty main.py, it returns a non-zero exit code, which tells GitHub that the check failed.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 7: Fix the errors and merge",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Back on your local machine, fix the lint errors in main.py. Commit these to the same break-things branch and push. This will automatically update the pull request you already created and will trigger the lint check to run again. This time, it should pass. With the check passing, the Merge pull request button will become enabled. Merge the PR, delete the branch, and pull the latest main back to your local repo as before.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What we have set up here with GitHub actions is called a continuous integration (CI) pipeline. CI is a software development practice in which developers frequently integrate their code into a shared repository, and each integration is automatically verified by running tests, linters, and other checks. This helps catch errors early and ensures that the codebase remains healthy.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 8: Set up a pre-commit hook",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "A failing CI run is annoying. It would be nicer to catch problems before we push to GitHub. That's where pre-commit hooks come in: scripts that run automatically every time you run git commit.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Git supports hooks natively, but the most popular way to manage them is with the pre-commit tool. It is written in Python, so we can install it with uv. Add it as a dev dependency to our project.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "uv add --dev pre-commit",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Pre-commit looks for a configuration file named .pre-commit-config.yaml at the root of your repo. This file contains a list of the hooks that should be run on each commit. You can find the available hooks in the pre-commit registry. For now, we'll use two of the hooks provided by the ruff package.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Following the instructions, set up the check and format hooks in your .pre-commit-config.yaml file. Don't enable automatic lint fixes.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Once that is done, install the hook into your local .git/ directory:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "uv run pre-commit install",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see a message that pre-commit was installed at .git/hooks/pre-commit.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Let's try it out. Edit main.py to introduce some formatting issues. A simple one is to leave out spaces around an operator, like this:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "x=1+2",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now try to commit main.py. You should see something like:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ruff format..............................................................Failed - hook id: ruff-format - files were modified by this hook 1 file reformatted",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The commit will have failed — but if you check main.py, you'll see that it has been automatically reformatted. This is the standard pre-commit workflow: the hook modifies your files in place and aborts the commit so you can inspect the changes. To finish the commit, just stage the formatted file and commit again:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git add main.py git commit -m \"Test pre-commit\"",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This time the hook will have nothing to do and the commit will go through.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 9: Commit the pre-commit configuration",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "The hook itself was installed locally (in .git/, which isn't tracked), but the config file should be checked into the repo so that anyone who clones it can install the same hook with one command.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Create a new feature branch with the .pre-commit-config.yaml file and commit it (along with all other changed project files). Then push it to GitHub and open a pull request to merge it into main. The lint check should pass. Merge the PR and delete the branch.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What to turn in",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Submit to Gradescope a single file named repo_url.txt containing a single line with the URL of your GitHub repository. The autograder will:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "verify that the repo is public and accessible,",
+     "kind": "list_item"
+    },
+    {
+     "text": "check that the expected files (pyproject.toml, uv.lock, .github/workflows/lint.yml, .pre-commit-config.yaml) are present on main,",
+     "kind": "list_item"
+    },
+    {
+     "text": "inspect the commit history to confirm that you went through the PR workflow described above.",
+     "kind": "list_item"
+    },
+    {
+     "text": "All of the autograder tests are public.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/06-date_parser/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/06-date_parser/README.md",
+   "path": "assignments/06-date_parser/README.md",
+   "title": "Assignment 06: Natural-Language Date Parser",
+   "lastModified": null,
+   "contentHash": "92d6762b466bcd85f8e58bb9fad95c20dee34a037b8dc3c8cd00c4f3a9e16080",
+   "blocks": [
+    {
+     "text": "Assignment 06: Natural-Language Date Parser",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, November 10 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this week's lectures, we saw tools such as pytest, mypy, and ruff that help us write good code. We also saw a demonstration of coding agents, and how these tools (pytest in particular) play a role in what we called the \"middle path\" workflow for developing software with AI, where we (the human) write a precise specification in the form of a test suite, and the AI fills in the implementation.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this assignment, you'll use this workflow to build a small Python library called nldate that turns natural-language date strings — things like \"5 days before December 1st, 2025\" and \"next Tuesday\" — into concrete dates.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This is a place where the \"middle path\" workflow shines. The tests are easy and quick to write, since it is straightforward to specify the expected output for a given input. The implementation, on the other hand, is tricky to write by hand. There are a lot of corner cases and branches to get right, and it's easy to make a small mistake. In the \"middle path\", we let the AI agent handle the implementation, and the test cases will serve as guardrails to ensure it gets the right answer.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Scenario",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "You've just started working at a company whose main product is a calendar app. The CEO has caught the AI bug, and they want to see AI features added to the app. \"Users should be able to write a date in English, like 'two weeks from tomorrow' and have the AI figure out what date they mean,\" they tell your project manager. Your project manager, though, is smart: they realize that \"AI\" (in the form of an LLM or similar) is overkill for a task like this (and an expensive overkill at that). Rather, some basic pattern matching is all you need.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your PM sends you an email at 4:30 pm on Friday afternoon laying out the task.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Hey UCSD DSC graduate,",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We need to get some natural date parsing into the calendar app ASAP so we can stay front-footed on the AI trend.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Could you write up a Python package that takes in a natural language date, like \"5 days before December 1st, 2025\", \"1 year and 2 months after yesterday\", or \"next Tuesday\", and returns a datetime.date object?",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Please have it in my queue for review by the open of business on Monday.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Thanks! Have a good weekend!",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Sincerely, Boss",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your boss then stops by your desk before they leave the office and fills in some details. They are expecting you to write a Python package named nldate that has a parse() function with the following signature:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "from datetime import date def parse(s: str, today: date | None = None) -> date: ...",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Given a natural language date, like \"5 days before December 1st, 2025\" or \"next Tuesday\", the parse() function should return a datetime.date object representing the date that the input string refers to. The today parameter is used as a reference point for relative date expressions (like \"next Tuesday\" or \"in 3 days\"). If today is not provided, it should default to the current date.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You ask your boss: \"what, exactly, can the input look like? Can you give me a list of all the different formats I need to support?\" They say: \"Sorry, I don't have time to write up a spec right now. Can you just make it work for the most common kinds of input you can think of? I'm sure you'll figure it out! If you send me a working implementation over the weekend, I'll test it on a bunch of inputs and let you know what to add support for.\"",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Requirements",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "You should implement your code in a public GitHub repository.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Your project should be a Python package named nldate, managed with uv and created with uv init --package nldate (so that your code lives under src/nldate/). Commit the uv.lock file.",
+     "kind": "list_item"
+    },
+    {
+     "text": "pytest, mypy, and ruff should be dev dependencies of your project.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Your project should contain a tests/ directory containing a pytest test suite with at least 10 tests. All tests must pass with uv run pytest.",
+     "kind": "list_item"
+    },
+    {
+     "text": "uv run mypy src/, uv run ruff check, and uv run ruff format --check should all pass with no errors on your codebase.",
+     "kind": "list_item"
+    },
+    {
+     "text": "If parse() is given a string that isn't a date it recognizes (including the empty string), it should raise a ValueError.",
+     "kind": "list_item"
+    },
+    {
+     "text": "The Autograder",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Submit to the autograder a single file named repo_url.txt containing the URL of your GitHub repository. Make sure that your repo is public, as otherwise the autograder won't be able to access it.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The autograder for this assignment will clone your repository and check that the above requirements are met. It will also test your parse() function on a variety of inputs. However, as soon as one of the test cases fails, the autograder will stop and report that failure without proceeding, similar to what your boss would do in real life when they are testing your implementation. Because of this, you should start by writing a date parser that is very general and accepts a wide variety of date formats -- not just those that your boss specified in their original email.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "All of the autograder's tests are public, so if you pass all of them, you will get full credit on this assignment.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/07-reproducibility/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/07-reproducibility/README.md",
+   "path": "assignments/07-reproducibility/README.md",
+   "title": "Assignment 07: Reproducible Data Pipelines",
+   "lastModified": null,
+   "contentHash": "7d6e7f4ec3a62a10a45f76386e1813e91a169f822d621d07f16cd8a79dd37db2",
+   "blocks": [
+    {
+     "text": "Assignment 07: Reproducible Data Pipelines",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, November 17 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This week's lectures introduced two tools designed to keep data analyses reproducible. DVC (Data Version Control) extends git with data pipelines -- named stages with declared inputs and outputs that DVC reruns automatically whenever an input changes. Marimo is a notebook format that, unlike Jupyter, stores notebooks as plain Python files and executes cells in dependency order, sidestepping the hidden-state and version-control issues inherent with .ipynb files.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this assignment, you'll use both together to build a small reproducible analysis: a multi-stage DVC pipeline that processes a raw dataset, and a Marimo notebook that loads the pipeline's output and plots it.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Dataset",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "The raw data is provided at data/raw/events.csv. Each row is a single timestamped event, with the columns:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "user_id,timestamp,event_type,duration_seconds",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The data is messy: some rows are missing fields, some have non-positive duration_seconds, some have invalid event_type values, and timestamps appear in a few different formats. The first thing your pipeline will do is clean it up.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Requirements",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Your project should:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Be a public GitHub repo, managed with uv, with its pyproject.toml and uv.lock committed. The autograder runs DVC with uv run dvc, so dvc must be one of your project's dependencies (uv add dvc), along with anything your scripts and notebook import.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Initialize DVC with dvc init. You do not need to configure a DVC remote -- everything will work against the local DVC cache.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Commit the raw data file at data/raw/events.csv directly to git. In a real project you would track the raw data with dvc add and push it to a DVC remote, but to keep things simple we're skipping the remote step entirely. DVC will still manage every derived file (everything produced by your pipeline) automatically.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Define a pipeline in dvc.yaml with at least three stages:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "clean -- reads data/raw/events.csv, drops rows that have any missing fields, an invalid event_type, or a non-positive duration_seconds, and normalizes timestamp to ISO 8601 (that is, to the format YYYY-MM-DDTHH:MM:SS). Keep duration_seconds as a whole number (e.g., 45, not 45.0). This stage should write its result to data/clean/events.csv.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "transform -- reads data/clean/events.csv and adds a date column containing the date portion of timestamp in YYYY-MM-DD format. Writes the result to data/transformed/events.csv.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "features -- reads data/transformed/events.csv and adds two new columns to each row:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "duration_minutes: the event's duration_seconds divided by 60.",
+     "kind": "list_item"
+    },
+    {
+     "text": "weekday: the day-of-week name of the event's date, written in full (e.g., Monday, Tuesday, ..., Sunday).",
+     "kind": "list_item"
+    },
+    {
+     "text": "Writes the result to data/features/events.csv, with the original columns plus the two new ones. The number of rows should be unchanged from data/transformed/events.csv.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Running dvc repro from a fresh clone of your repository should regenerate every output under data/clean/, data/transformed/, and data/features/.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Include a Marimo notebook at notebooks/report.py that loads data/features/events.csv and produces a histogram of the duration_minutes column, showing the distribution of event durations across the dataset.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Autograder",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Submit to the autograder a single file named repo_url.txt containing the URL of your public GitHub repository.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The autograder will:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Clone your repo and run uv sync.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Run dvc repro and check that every stage succeeds.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Check that data/features/events.csv exists, has the expected columns (the original four plus date, duration_minutes, and weekday), and contains the correct feature values for a known set of input rows.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Check that notebooks/report.py is a Marimo notebook (a Python file that imports marimo and parses cleanly).",
+     "kind": "list_item"
+    },
+    {
+     "text": "All of the autograder's checks are public, so if you pass all of them, you will get full credit on this assignment.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/08-ssh/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/08-ssh/README.md",
+   "path": "assignments/08-ssh/README.md",
+   "title": "Assignment 08: Logging Into a Remote Server with SSH",
+   "lastModified": null,
+   "contentHash": "a2294e8835bc417c2aeba96e9637385f943ec639668085fe2c0eefbe0220ab06",
+   "blocks": [
+    {
+     "text": "Assignment 08: Logging Into a Remote Server with SSH",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Tuesday, November 24 at 11:59 PM on Gradescope",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In lecture, we saw how to use SSH to log into a remote machine, set up key-based authentication, copy files with scp and rsync, and keep long-running processes alive with tmux. In this assignment, you'll put those tools to use on the Data Science / Machine Learning Platform (DSMLP) -- the cluster UCSD provides for compute-heavy data science work.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "DSMLP isn't a single Linux server -- it's a cluster (in particular, it is a Kubernetes cluster, where your jobs run in Docker containers that are scheduled across many machines; Kubernetes is a system for managing large numbers of Docker containers). When you SSH in, you land on a small login node, but you don't actually run your work there. Instead, you ask the cluster to launch a Docker container (sometimes called a pod) just for you, and your work happens inside that container. Your home directory is mounted into the container at the same path, so files you write to ~/something inside the pod also appear at ~/something on the login node.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The goal of this assignment is to take a Python script that runs for about an hour, get it onto DSMLP, run it there as a long-running job while you log out and do something else, and then retrieve the results. The script we provide you downloads data about the water temperature at the Scripps Pier every five minutes for an hour, but you can imagine using the same workflow to run a long training job, grid search, or any other compute-heavy task.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What to turn in: this assignment is a guided tour of DSMLP. As you work through the steps below, you'll set up SSH key authentication to DSMLP, copy a Python script onto the cluster, run it as a batch job, and copy the resulting CSV file back to your machine. At the end, you'll submit that CSV file to Gradescope. The autograder checks the contents of your CSV against authoritative data from NOAA.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 1: Log In With Your Password",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "The DSMLP login node is dsmlp-login.ucsd.edu. From your machine, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ssh <your-ad-username>@dsmlp-login.ucsd.edu",
+     "kind": "paragraph"
+    },
+    {
+     "text": "where <your-ad-username> is your UCSD Active Directory username (the same username you use to log into TritonLink, which is not necessarily the same as your @ucsd.edu email address). When prompted, enter your AD password.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Take a quick look around. Run pwd and ls to see your home directory. Run hostname to see the name of the login node you're on. Notice that you are not yet inside a container -- you are on the shared login node, which is just an entry point. Don't run any real time-consuming work here (or else campus IT will be unhappy with you, and, by extension, unhappy with me).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "When you're done poking around, run exit to disconnect.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 2: Set Up SSH Key Authentication",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Typing your AD password every time you log in is annoying. Let's set up key-based authentication instead.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "On your machine (not on DSMLP), check whether you already have an SSH keypair:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ls ~/.ssh/",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If you see files named id_ed25519 and id_ed25519.pub, you already have a keypair and can skip ahead. Otherwise, generate one:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ssh-keygen -t ed25519",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Accept the default location and leave the passphrase empty (just press Enter twice). This creates two files in ~/.ssh/:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "id_ed25519 -- the private key. Never share this.",
+     "kind": "list_item"
+    },
+    {
+     "text": "id_ed25519.pub -- the public key. This is the one that goes on the server.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Now copy the public key to DSMLP:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ssh-copy-id <your-ad-username>@dsmlp-login.ucsd.edu",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You'll be asked for your AD password one last time. Behind the scenes, ssh-copy-id is appending your public key to ~/.ssh/authorized_keys on the DSMLP login node.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on: verify that key authentication works. Run",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ssh <your-ad-username>@dsmlp-login.ucsd.edu",
+     "kind": "paragraph"
+    },
+    {
+     "text": "again. This time, you should not be asked for a password. If you are, something didn't take -- ask for help on Campuswire before continuing.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Exit back to your machine with exit.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 3: Add an Alias to Your SSH Config",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Typing <your-ad-username>@dsmlp-login.ucsd.edu every time is also annoying. We will add an \"alias\" so that typing ssh dsmlp will log you in.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Open (or create) the file ~/.ssh/config on your machine and add the following block:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Host dsmlp HostName dsmlp-login.ucsd.edu User <your-ad-username>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Save the file. Now you can log in simply by running:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "ssh dsmlp",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on: try ssh dsmlp and confirm it logs you in with no password and no extra typing. Exit back to your machine.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 4: Copy the Script to DSMLP",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Download long_job.py from this repo and save it somewhere sensible on your machine. Then use scp to copy it to your DSMLP home directory.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Before moving on: SSH into DSMLP and confirm that long_job.py is in your home directory.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Take a quick look at the script. You'll see that it queries NOAA's tides & currents API for the current water temperature at the Scripps Pier in La Jolla, records the reading to a CSV file, sleeps for five minutes, and repeats -- twelve times total. The script takes about an hour to run.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 5: Launch the Script as a Batch Job",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "This is the key step. We want to start the script on DSMLP and have it keep running even after we disconnect.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In lecture, we saw tmux as the way to keep a process running after you log out of a remote server. On a generic Linux server, tmux is still the right answer. But DSMLP is a cluster, and it gives us a better tool for the same problem: the launch.sh script that starts containers on the cluster has a -B flag for batch mode, which launches your container with a script as its main process. The job runs independently of your SSH session -- whether you're logged in, logged out, or your machine is closed, the job keeps going until your script finishes (or until you delete it).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "From the DSMLP login node, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "launch-scipy-ml.sh -B -- python long_job.py",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Here are the components of this command:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "launch-scipy-ml.sh is the command that asks DSMLP to launch a Docker container preloaded with Python and the scientific computing stack. (Other launch scripts exist for other images, but this one is fine for us.)",
+     "kind": "list_item"
+    },
+    {
+     "text": "-B tells it to launch the container in batch mode: rather than dropping you into an interactive shell inside the container, DSMLP runs the command you specify as the container's main process and returns control to the login node immediately.",
+     "kind": "list_item"
+    },
+    {
+     "text": "-- separates launch-scipy-ml.sh's own options from the command you want to run inside the container.",
+     "kind": "list_item"
+    },
+    {
+     "text": "python long_job.py is the command you want to run. The script's working directory inside the pod will be your home directory (which is mounted in), so it'll find long_job.py and write readings.csv right next to it.",
+     "kind": "list_item"
+    },
+    {
+     "text": "DSMLP will print something like:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "INFO job was successfully submitted Please remember to shut down via: \"kubectl delete pod <your-username>-NNNN\" You may retrieve output from your pod via: \"kubectl logs <your-username>-NNNN\"",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Write down the pod name (<your-username>-NNNN). You'll need it later.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 6: Disconnect",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Now log out of DSMLP entirely:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "exit",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your pod is still running on the cluster -- it doesn't care whether you're connected. Close your terminal, go grab coffee. Come back in about an hour.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 7: Check on the Job",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "After roughly an hour, SSH back in to DSMLP. Check on your pod. The kubectl command-line tool is the standard way to talk to a Kubernetes cluster, and DSMLP has it set up for you.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "List your running pods:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "kubectl get pods",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If your pod is still listed and its STATUS is Running, the script is still working -- give it a few more minutes. If the STATUS is Completed, your job is done. If the STATUS is Error or CrashLoopBackOff, something went wrong; see the troubleshooting note below.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Now look at what the script has printed:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "kubectl logs <your-pod-name>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see twelve lines of output, one per sample, each showing a timestamp and a water temperature reading.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 8: Copy the Results Back",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "The script has been writing to ~/readings.csv on the pod. Because your home directory is mounted into the pod, this file also lives at ~/readings.csv on the login node.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Copy the file to your machine with scp.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Open readings.csv -- it should have a header row and twelve rows of timestamps and water temperatures in degrees Celsius.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 9: Clean Up",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "A finished pod doesn't consume any compute, but it still hangs around in DSMLP's pod list until you delete it. Be a good citizen: SSH back in and remove it with kubectl delete pod:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "kubectl delete pod <your-pod-name> kubectl get pods # should no longer show your pod",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 10: What to Turn In",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Submit your readings.csv file to Gradescope.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The autograder will:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Verify that the file has the expected shape: a header row, followed by twelve data rows with timestamp and water_temp_c columns.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Query NOAA's historical endpoint for the Scripps Pier station for the time range covered by your timestamps, and verify that the water temperatures you recorded match the authoritative values (within a small tolerance).",
+     "kind": "list_item"
+    },
+    {
+     "text": "Confirm that your timestamps actually span roughly an hour -- so you can't just record the same temperature twelve times in quick succession.",
+     "kind": "list_item"
+    },
+    {
+     "text": "If any of these checks fail, you can re-run the script and resubmit. The autograder's tests are public.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/assignments/final_project/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/assignments/final_project/README.md",
+   "path": "assignments/final_project/README.md",
+   "title": "Final Project",
+   "lastModified": null,
+   "contentHash": "33f7b7e4dc2057e640c2fc9184f046d6108418f5dd7a136e70d729c18293745d",
+   "blocks": [
+    {
+     "text": "Final Project",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Due: Wednesday, December 9 (Late Deadline: Thursday, December 10)",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We have spent this quarter learning the most-used \"tools of the trade\" in data science: things like the shell, git, DVC, etc. Sometimes, however, the most useful tools are the ones you make for yourself.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "In this final project, you will build a tool that solves a problem in your life (as a data scientist, student, or otherwise). The hope is that you will find the tool useful beyond this project, and will continue to use and improve it in the future. For that reason, the project is fairly open-ended, and will only need to meet the requirements below.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To build the tool, it's recommended that you use your AI coding agent of choice. In fact, one of the strongest applications of AI is in building the simple-but-niche tools that previously would have gone unbuilt due to lack of time.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Three Options",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Your tool can be any one of the following:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A Python command-line app.",
+     "kind": "list_item"
+    },
+    {
+     "text": "A web app.",
+     "kind": "list_item"
+    },
+    {
+     "text": "An agentic development environment (ADE).",
+     "kind": "line"
+    },
+    {
+     "text": "This one is a bit more challenging than the other two.",
+     "kind": "list_item"
+    },
+    {
+     "text": "See Lecture 18 for more on each option.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Example Ideas",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Here are some ideas to give you a sense for the kind of tools you could build for this project. While you can take one of the ideas below for your own project, I recommend that you be creative and come up with a project idea that solves specific problem you have in your own life. If you do use one of the ideas below, you should go beyond the idea and customize it to your own needs.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Command-line apps:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "new-quarter: archives the directories for last quarter's classes and creates new ones for this quarter.",
+     "kind": "list_item"
+    },
+    {
+     "text": "hw-status: scans your homework folders for TODO files and summarizes what is left to do for each assignment.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Web apps:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "quarter-planner: drag courses into quarters until graduation, checking prerequisites and major requirements as you go.",
+     "kind": "list_item"
+    },
+    {
+     "text": "grade-what-if: sliders for your remaining assignments and exams that show your final course grade as you move them.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Agentic development environments:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A terminal-based environment that runs several coding agents side by side, each in its own git worktree, and shows what each one is doing.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Requirements",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "For every project",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "To get full credit, your project should:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Solve a non-trivial problem. No idea is too big or too small -- as long as it's something you find useful. However, the problem shouldn't be trivial. For example, your tool can't simply print the current time and still earn full credit. As long as you are attempting to create a genuinely useful tool, you should be in good shape. If you are unsure whether your idea is sufficiently non-trivial, feel free to ask on Campuswire or during office hours.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Have its source code in a public GitHub repository. Your repository should have an organic commit history (it should not just be a single commit with the final code).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "It's OK to have an agent write your code, and for it to make the commits. We just want to see an organic commit history to ensure that you're using version control appropriately.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Have a GitHub Pages page that describes what you built. The page should say:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "what the tool is, and what problem it solves;",
+     "kind": "list_item"
+    },
+    {
+     "text": "how to use it, with examples (and screenshots, if your tool has a graphical interface);",
+     "kind": "list_item"
+    },
+    {
+     "text": "a link to the GitHub repository (and, for a web app, a link to the app).",
+     "kind": "list_item"
+    },
+    {
+     "text": "The page can live in the same repository as your code (for example, built from a docs/ folder). A README rendered by GitHub Pages is fine, as long as it covers the points above.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option 1: Command-line apps",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "A command-line app should also:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Be written as a Python command-line tool.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Be managed with uv, and should be installable with uv add \"git+https://github.com/<your-username>/<your-repo>.git\"",
+     "kind": "list_item"
+    },
+    {
+     "text": "Be documented with a README.md of the following format, with the sections surrounded by < > replaced with your content.",
+     "kind": "list_item"
+    },
+    {
+     "text": "# <Project Name> <A short description of the tool and what problem it solves. Two or three sentences should be enough.> ## Usage <Instructions for how to use the tool. Give example commands, and explain what they do.>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option 2: Web apps",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "A web app should also:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Be deployed somewhere I can reach it whenever I go to grade it. It must stay up until final grades are submitted. A web app that runs entirely in the browser can be hosted on GitHub Pages itself.",
+     "kind": "list_item"
+    },
+    {
+     "text": "If your app requires logging in, you must give me a username and password that works (see What to Submit).",
+     "kind": "list_item"
+    },
+    {
+     "text": "Your web app can be written in any language and use any framework.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option 3: Agentic development environments",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "An agentic development environment doesn't need to be deployed or installable by me -- it probably only runs on your machine, and that's fine. Instead, your GitHub Pages page is what I'll grade, so it should describe in detail what you built: what the environment looks like, what tools it brings together, how you work in it, and how the agents fit in. Include screenshots.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your ADE can be written in any language.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Tools",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "While you may of course use any of the tools we discussed in class (e.g., pytest and mypy), they are not required for this project. You can also use any tool not discussed in class.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What to Submit",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "You will submit a single plain-text file named submission.txt on Gradescope. It should look like this, with each < > replaced:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "option: <cli, web, or ade> repo: https://github.com/<your-username>/<your-repo> page: <the URL of your GitHub Pages page>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If you built a web app, add a line with its URL:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "app: <the URL of your web app>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If your web app requires logging in, also add:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "username: <a username I can log in with> password: <its password>",
+     "kind": "paragraph"
+    },
+    {
+     "text": "For example, here is the submission.txt for a web app that requires logging in:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "option: web repo: https://github.com/tritonstudent/grade-what-if page: https://tritonstudent.github.io/grade-what-if app: https://grade-what-if.onrender.com username: grader password: correct-horse-battery-staple",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Grading",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Your project will be both manually and automatically graded. The autograder will check that your submission is formatted correctly, that your GitHub repository is public, and that your GitHub Pages page (and, for a web app, the app) can be reached. For a command-line app, it will also try to install the tool with uv. The manual grading will check that the tool meets the above requirements and that it solves a non-trivial problem.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/lectures/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/lectures/README.md",
+   "path": "lectures/README.md",
+   "title": "Lecture Slides",
+   "lastModified": null,
+   "contentHash": "25d3cdda4d1dacd84e8b31ea38620462a5971ad3c4eda2ac8dca68b4b3b3b41d",
+   "blocks": [
+    {
+     "text": "Lecture Slides",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "01 | Tools of the Trade | PDF",
+     "kind": "table_row",
+     "cells": [
+      "01",
+      "Tools of the Trade",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "02 | The Shell | PDF",
+     "kind": "table_row",
+     "cells": [
+      "02",
+      "The Shell",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "03 | find and grep | PDF",
+     "kind": "table_row",
+     "cells": [
+      "03",
+      "find and grep",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "04 | Shell Features | PDF",
+     "kind": "table_row",
+     "cells": [
+      "04",
+      "Shell Features",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "05 | Environments | PDF",
+     "kind": "table_row",
+     "cells": [
+      "05",
+      "Environments",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "06 | Virtual Environments and Agents | PDF",
+     "kind": "table_row",
+     "cells": [
+      "06",
+      "Virtual Environments and Agents",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "07 | Learning Git | PDF",
+     "kind": "table_row",
+     "cells": [
+      "07",
+      "Learning Git",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "08 | Git Branching and Remotes | PDF",
+     "kind": "table_row",
+     "cells": [
+      "08",
+      "Git Branching and Remotes",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "09 | Git in Practice | PDF",
+     "kind": "table_row",
+     "cells": [
+      "09",
+      "Git in Practice",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "10 | Python Project Tooling | PDF",
+     "kind": "table_row",
+     "cells": [
+      "10",
+      "Python Project Tooling",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "11 | MyPy and Pytest | PDF",
+     "kind": "table_row",
+     "cells": [
+      "11",
+      "MyPy and Pytest",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "12 | Wordle | PDF",
+     "kind": "table_row",
+     "cells": [
+      "12",
+      "Wordle",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "13 | Data Version Control | PDF",
+     "kind": "table_row",
+     "cells": [
+      "13",
+      "Data Version Control",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "14 | Notebooks | PDF",
+     "kind": "table_row",
+     "cells": [
+      "14",
+      "Notebooks",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "15 | Working Remotely | PDF",
+     "kind": "table_row",
+     "cells": [
+      "15",
+      "Working Remotely",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "16 | Docker | PDF",
+     "kind": "table_row",
+     "cells": [
+      "16",
+      "Docker",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "17 | Deploying Applications | PDF",
+     "kind": "table_row",
+     "cells": [
+      "17",
+      "Deploying Applications",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    },
+    {
+     "text": "18 | Build Your Own Tools | PDF",
+     "kind": "table_row",
+     "cells": [
+      "18",
+      "Build Your Own Tools",
+      "PDF"
+     ],
+     "header": [
+      "#",
+      "Lecture",
+      "Slides"
+     ]
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/resources/00-initial_setup/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/resources/00-initial_setup/README.md",
+   "path": "resources/00-initial_setup/README.md",
+   "title": "Initial Course Setup",
+   "lastModified": null,
+   "contentHash": "b9051814714789a1630bb426854fe82fd2408f2a37542f360b90bb2406f4ad6a",
+   "blocks": [
+    {
+     "text": "Initial Course Setup",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Set Up Your Linux Environment",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "In the first part of the course, we'll learn how to work in a Linux environment. To start quickly, we'll use Docker to give everyone a consistent Linux environment. Docker runs a lightweight container on your machine — think of it as a small Linux computer running inside your computer.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 0) Windows only: set up WSL",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Mac users can skip this step.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Windows doesn't come with a Linux shell, so before continuing, follow Steps 1 and 2 of Setting up a UNIX environment on Windows to install Ubuntu through WSL and install git.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "From then on, whenever these instructions (or lecture) say to use \"your terminal\", Windows users should use the Ubuntu app, not PowerShell.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 1) Install Docker Desktop",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Download and install Docker Desktop for your operating system:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "https://www.docker.com/products/docker-desktop/",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Follow the installer's instructions. Once installed, launch Docker Desktop and make sure it's running (you should see the Docker icon in your menu bar or system tray).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note: On Windows, Docker Desktop works best with WSL2. During installation, make sure the \"Use WSL 2 instead of Hyper-V\" option is selected. After installing, open Docker Desktop's Settings, go to Resources → WSL Integration, and make sure Ubuntu is switched on.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 2) Start the container",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Next, we'll start the Linux container by running a command in the terminal. On macOS, use the built-in Terminal app. On Windows, use the Ubuntu app you set up in Step 0.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "First, open your terminal app and check that your terminal can talk to Docker by running the following command:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "docker run hello-world",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see a message starting with \"Hello from Docker!\". If you don't, see Troubleshooting below.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "We've made a script that starts the course's Linux container for you. It lives in the course repository, so first download (clone) the repository using git (a tool we will learn about in detail later in the quarter), then run the script from inside it:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "git clone https://github.com/dsc-courses/dsc190-tools-2026-fa.git cd dsc190-tools-2026-fa bash start-linux.sh",
+     "kind": "paragraph"
+    },
+    {
+     "text": "On a Mac, the git clone command may ask you to install the \"command line developer tools\". Say yes, wait for the install to finish (it takes a few minutes), and then run the git clone command again.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should now be inside a Linux shell, ready to go! This is the environment we'll use for the first part of the quarter.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You only need to clone the repository once. Next time, just open your terminal and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "cd dsc190-tools-2026-fa bash start-linux.sh",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Troubleshooting",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "bash (or bash.exe) \"is not recognized\" | You're in PowerShell | Open the Ubuntu app instead (see Step 0)",
+     "kind": "table_row",
+     "cells": [
+      "bash (or bash.exe) \"is not recognized\"",
+      "You're in PowerShell",
+      "Open the Ubuntu app instead (see Step 0)"
+     ],
+     "header": [
+      "You see",
+      "Why",
+      "Fix"
+     ]
+    },
+    {
+     "text": "docker: command not found (in Ubuntu) | Docker isn't connected to WSL | Turn on WSL Integration for Ubuntu (see Step 1), then close and reopen Ubuntu",
+     "kind": "table_row",
+     "cells": [
+      "docker: command not found (in Ubuntu)",
+      "Docker isn't connected to WSL",
+      "Turn on WSL Integration for Ubuntu (see Step 1), then close and reopen Ubuntu"
+     ],
+     "header": [
+      "You see",
+      "Why",
+      "Fix"
+     ]
+    },
+    {
+     "text": "\"Cannot connect to the Docker daemon\" | Docker Desktop isn't running | Start Docker Desktop and wait for it to finish starting",
+     "kind": "table_row",
+     "cells": [
+      "\"Cannot connect to the Docker daemon\"",
+      "Docker Desktop isn't running",
+      "Start Docker Desktop and wait for it to finish starting"
+     ],
+     "header": [
+      "You see",
+      "Why",
+      "Fix"
+     ]
+    },
+    {
+     "text": "git: command not found (in Ubuntu) | git isn't installed | Run sudo apt update && sudo apt install git",
+     "kind": "table_row",
+     "cells": [
+      "git: command not found (in Ubuntu)",
+      "git isn't installed",
+      "Run sudo apt update && sudo apt install git"
+     ],
+     "header": [
+      "You see",
+      "Why",
+      "Fix"
+     ]
+    },
+    {
+     "text": "fatal: destination path 'dsc190-tools-2026-fa' already exists | You've already cloned the repository | Skip the git clone step and just cd into it",
+     "kind": "table_row",
+     "cells": [
+      "fatal: destination path 'dsc190-tools-2026-fa' already exists",
+      "You've already cloned the repository",
+      "Skip the git clone step and just cd into it"
+     ],
+     "header": [
+      "You see",
+      "Why",
+      "Fix"
+     ]
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/resources/01-unix_on_mac/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/resources/01-unix_on_mac/README.md",
+   "path": "resources/01-unix_on_mac/README.md",
+   "title": "Setting up a UNIX environment on MacOS",
+   "lastModified": null,
+   "contentHash": "d31c833907022096603ab8d777aa94361b3d992acfeaa47f094dcbb7fd21853c",
+   "blocks": [
+    {
+     "text": "Setting up a UNIX environment on MacOS",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "UNIX/Linux is the standard environment for data science and software development, and so you'll want to be able to run such an environment on your own computer. If you have a Mac, you're in luck -- macOS is based on UNIX[^1]. This means that there is only a little bit of setup required.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 1: Install Homebrew",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "We have seen that Linux distributions come with command-line package managers (Debian's is called apt). macOS doesn't, but there is a very popular third-party package manager called Homebrew. Homebrew allows us to easily install the tools we need for this class, and it also provides a convenient way to manage updates.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To install Homebrew, you'll run a command in your terminal that downloads the installer script and runs it with bash. The install command is found on the front page of the Homebrew website: https://brew.sh/.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Homebrew works by manipulating the PATH environment variable, as we discussed in lecture. To check that it is installed correctly, run brew --version in your terminal. If you see the version number, then Homebrew is installed and ready to use.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 2: Install git",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "One of the most important tools we'll cover in this class is git, which is a version control system.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "macOS already comes with git installed, but it is an older version. To get the latest version, you can install it with Homebrew. Run the following command in your terminal:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "brew install git",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Then check that it is installed correctly by running:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "type -a git",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see several locations, with the top one being the Homebrew version (probably something like /opt/homebrew/bin/git).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 3 (Optional): Make it nice",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Next, you might want to install some more modern tools to make your experience nicer (and the nicer your experience, the more you'll reach for these tools). This, however, is totally optional.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A new terminal (Ghostty)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "First, you might want to install a nicer terminal app than the one that comes with macOS. I recommend Ghostty, which provides modern features like tabs, clickable links, lots of colors, and ligatures (fancy fonts). It is also very fast. Install it with Homebrew:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "brew install --cask ghostty",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A better shell (Fish)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "The default shell on macOS is zsh, which is a more feature-rich version of the bash shell. However, there is an even more modern shell called fish that has many nice features like better autocompletion and syntax highlighting. Using it is highly recommended, as it makes it easier to use the command line.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "It can be installed with Homebrew, too:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "brew install fish",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To use the Fish shell, you can run the fish command in your terminal. However, to make it your default, we recommend updating your terminal's settings. First, run type fish and note the path of the fish executable. Then, open your terminal's settings and find a place to specify the default shell or the command that is run on start. In Ghostty, this is done by pressing Cmd + , to open settings, then finding (or adding) a line starting with Command = .... Change this to point to your fish executable, e.g.,",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Command = /opt/homebrew/bin/fish",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A better prompt (Starship)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "The prompt is the text that is shown before your cursor in the terminal. By default, it contains your username, the computer's name, and the current directory. However, there are many modern prompts that show much more information, like the current git status, the status of your Python virtual environment, and more. One of the most popular is called Starship. Install it with Homebrew:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "brew install starship",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You might also need to follow the setup instructions listed at the Starship install guide. For example, to install Starship into the Fish shell, you must add the following to the end of ~/.config/fish/config.fish:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "starship init fish | source",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Better miscellaneous tools (fd, rg, etc.)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "There are also many other modern command-line tools that you might want to install. Most are available with Homebrew. Here are a few that we use:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "fd: a modern replacement for find. Install with brew install fd.",
+     "kind": "list_item"
+    },
+    {
+     "text": "rg: a modern replacement for grep. Install with brew install ripgrep.",
+     "kind": "list_item"
+    },
+    {
+     "text": "bat: a modern replacement for less. Install with brew install bat.",
+     "kind": "list_item"
+    },
+    {
+     "text": "lsd: a modern replacement for ls. Install with brew install lsd.",
+     "kind": "list_item"
+    },
+    {
+     "text": "If you install lsd, you might also want to add an alias to your shell configuration file (e.g., ~/.config/fish/config.fish for Fish) to make it run when you type ls. The below will configure your shell so that ls automatically prints in list form, grouping directories first. It will also create a tree command that shows a directory tree.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "alias ls='command lsd -l --group-dirs first' alias tree='command lsd --tree --group-dirs first --no-symlink'",
+     "kind": "paragraph"
+    },
+    {
+     "text": "[^1]: In fact MacOS is based on FreeBSD, which itself was based on BSD (Berkeley Software Distribution), which was a flavor of UNIX developed at UCB.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/resources/01-unix_on_windows/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/resources/01-unix_on_windows/README.md",
+   "path": "resources/01-unix_on_windows/README.md",
+   "title": "Setting up a UNIX environment on Windows",
+   "lastModified": null,
+   "contentHash": "0c5420fdb4406ddab897975f6c29fa9b2cdec43b266c9cef0d534169a35d551f",
+   "blocks": [
+    {
+     "text": "Setting up a UNIX environment on Windows",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "UNIX/Linux is the standard environment for data science and software development, and so you'll want to be able to run such an environment on your own computer. Windows is not based on UNIX, but Microsoft provides an official way to run a real Linux environment alongside Windows called the Windows Subsystem for Linux (WSL). Once it is set up, you'll have a full Ubuntu Linux system accessible from your Windows machine, and most of the rest of this class will work just like it does on macOS or Linux.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 1: Install WSL",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Note: to check whether you already have Ubuntu, open PowerShell and run wsl -l -v. If Ubuntu is listed, you can skip this step. Installing Docker sets up WSL but doesn't install Ubuntu, so a docker-desktop entry on its own doesn't count.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Open PowerShell as an Administrator (right-click the Start menu, search for PowerShell, and choose \"Windows PowerShell (Admin)\"). Then run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "wsl --install",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This installs WSL and, by default, the latest Ubuntu distribution. When it finishes, restart your computer.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "After rebooting, launch \"Ubuntu\" from the Start menu. The first time you run it, it will finish setting up and ask you to create a UNIX username and password. This account is separate from your Windows account -- pick something short and memorable, and remember the password, since you'll need it when running commands with sudo.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "From here on, whenever these notes (or lecture) say to \"run something in your terminal\", you should run it inside this Ubuntu shell, not in PowerShell or cmd.exe. Ubuntu is a real Linux environment, so commands like ls, cat, and apt all work as expected.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To check that things are working, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "uname -a",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see output mentioning Linux and Ubuntu.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 2: Update packages and install git",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Ubuntu comes with the same command-line package manager as Debian: apt. Before installing anything, it's a good idea to update the list of available packages and upgrade the system:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo apt update sudo apt upgrade",
+     "kind": "paragraph"
+    },
+    {
+     "text": "One of the most important tools we'll cover in this class is git. Ubuntu usually comes with git already, but to make sure you have it (and the latest version from Ubuntu's repositories), run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo apt install git",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Then check that it is installed correctly:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "type -a git git --version",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should see git located at /usr/bin/git.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Step 3 (Optional): Make it nice",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Next, you might want to install some more modern tools to make your experience nicer (and the nicer your experience, the more you'll reach for these tools). This, however, is totally optional.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A new terminal (Windows Terminal)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "If you're on Windows 11, the built-in Windows Terminal app is already quite good. It should be installed by default on Windows 11; if you're using Windows 10, get it from the Microsoft Store. When you open Windows Terminal, click the down-arrow next to the tab bar and choose \"Ubuntu\" to open a WSL tab. You can also set Ubuntu as the default profile in Settings.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A better shell (Fish)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "The default shell in Ubuntu is bash. However, there is a more modern shell called fish that has many nice features like better autocompletion and syntax highlighting. Using it is highly recommended, as it makes it easier to use the command line.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Install it with apt:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sudo apt install fish",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To use the Fish shell, you can run the fish command in your terminal. To make it your default shell, first run type fish and note the path of the fish executable (probably /usr/bin/fish). Then run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "chsh -s /usr/bin/fish",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Close and reopen your terminal; fish should now start automatically.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A better prompt (Starship)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "The prompt is the text that is shown before your cursor in the terminal. By default, it contains your username, the computer's name, and the current directory. However, there are many modern prompts that show much more information, like the current git status, the status of your Python virtual environment, and more. One of the most popular is called Starship. Install it with:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "curl -sS https://starship.rs/install.sh | sh",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You might also need to follow the setup instructions listed at the Starship install guide. For example, to install Starship into the Fish shell, you must add the following to the end of ~/.config/fish/config.fish:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "starship init fish | source",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Better miscellaneous tools (fd, rg, etc.)",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "There are also many other modern command-line tools that you might want to install. Most are available with apt. Here are a few that we use:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "fd: a modern replacement for find. Install with sudo apt install fd-find. On Ubuntu, the binary is called fdfind; you may want to add an alias alias fd='fdfind'.",
+     "kind": "list_item"
+    },
+    {
+     "text": "rg: a modern replacement for grep. Install with sudo apt install ripgrep.",
+     "kind": "list_item"
+    },
+    {
+     "text": "bat: a modern replacement for less. Install with sudo apt install bat. On Ubuntu, the binary is called batcat; you may want to add an alias alias bat='batcat'; see below for an example of adding an alias.",
+     "kind": "list_item"
+    },
+    {
+     "text": "lsd: a modern replacement for ls. Install with sudo apt install lsd.",
+     "kind": "list_item"
+    },
+    {
+     "text": "If you install lsd, you might also want to add an alias to your shell configuration file (e.g., ~/.config/fish/config.fish for Fish) to make it run when you type ls. The below will configure your shell so that ls automatically prints in list form, grouping directories first. It will also create a tree command that shows a directory tree.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "alias ls='command lsd -l --group-dirs first' alias tree='command lsd --tree --group-dirs first --no-symlink'",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A note on files and editors",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Your WSL Ubuntu system has its own filesystem, separate from Windows. Your Linux home directory lives at /home/<your-unix-username> inside WSL, and you can also reach it from Windows at \\\\wsl$\\Ubuntu\\home\\<your-unix-username>. Your Windows drives are mounted inside WSL at /mnt/c, /mnt/d, etc.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "For best performance, keep the files you work on for this class inside the Linux filesystem (i.e., somewhere under /home/...) rather than on /mnt/c.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "If you use VS Code, install the \"WSL\" extension and then, from inside your Ubuntu shell, run code . in any project directory. VS Code will launch on Windows but edit, run, and debug your code inside Linux.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/resources/02-picking_an_ai/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/resources/02-picking_an_ai/README.md",
+   "path": "resources/02-picking_an_ai/README.md",
+   "title": "Picking an AI Subscription",
+   "lastModified": null,
+   "contentHash": "ee0d9f33046b79261e1f23853368d328d4614f28b88ef9d23bd5483c8fe40b8a",
+   "blocks": [
+    {
+     "text": "Picking an AI Subscription",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "To get the most out of this course, you will need access to an AI coding agent, such as Anthropic's Claude Code or OpenAI's Codex. In fact, some of the assignments will require you to use an agent. There are many options to choose from -- some are free and some cost money. We will not require you to use any specific model or subscription.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Because of the complexity of picking an AI agent, we will walk you through the options. At a high-level, there are two \"paths\" you can take, depending on your preferences:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The easy path (free). This path is recommended if you just want something that \"just works\", is free, and you don't necessarily care about using the latest and greatest models. Here, you'll use OpenCode. The setup is about as simple as it gets, and it costs nothing. The catch is that the free models are decent but not best-in-class, and they might go away or change at any time.",
+     "kind": "list_item"
+    },
+    {
+     "text": "The cutting-edge path (free or paid): This path gets access to more capable models, like OpenAI's Codex, Claude Code, or OpenCode's paid plans. Several of these options are also free (for example, if you already pay for ChatGPT Plus, or if you grab the free student credits from OpenAI), but the setup involves a few more steps (or a few more dollars).",
+     "kind": "list_item"
+    },
+    {
+     "text": "If you're not sure, start with the easy path -- you can always come back and set up something more capable later.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Prerequisite: Install Docker Sandboxes",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Regardless of which path you take, you should run coding agents in a sandbox for security. One of the simplest ways to do this is with Docker Sandboxes (sbx).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "On macOS, install with Homebrew:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "brew install docker/tap/sbx",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note that you might be asked to sign in to Docker when you first run sbx.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "On Windows, follow the instructions for installing sbx on Ubuntu at GitHub. Note that you want the Ubuntu instructions, not the Windows instructions, since you'll be using sbx from inside WSL, not Windows.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You might be asked to sign in to Docker when you first run sbx.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note: Docker Sandboxes are very new, and they might have some compatibility issues with older operating systems. If you are on WSL and you see an error mentioning \"KVM\" or \"nested virtualization\", you might need to enable nested virtualization in your WSL Settings (search for \"WSL Settings\" in the Start menu). Moreover, Docker Sandboxes might not work on Windows 10 or on macOS versions before Tahoe. If you have trouble getting sbx to work, see Using Docker Containers as Agent Sandboxes for an alternative approach.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option 1) The easy path with OpenCode (free)",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "In the \"easy path\", you will use OpenCode with free models.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "OpenCode is a unified terminal app that can talk to many different models. Out of the box, it comes with access to a handful of free models. These models are perhaps not as capable as OpenAI's or Anthropic's frontier models, but they should be good enough for this class.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "A few caveats:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The free models are free for an undetermined amount of time and usage, so they might go away during the quarter and you might need to switch to a paid option.",
+     "kind": "list_item"
+    },
+    {
+     "text": "By using the free models, you are implicitly agreeing to let OpenCode collect data on your usage, which they use to improve their models (that's how they can afford to offer them for free -- they are selling your data).",
+     "kind": "list_item"
+    },
+    {
+     "text": "Running OpenCode in a sandbox",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Assuming you've installed sbx as described above, cd into the directory where you want to use OpenCode, and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sbx run opencode",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This will create a sandbox, install OpenCode, share the current directory with the sandbox, and configure OpenCode so that it can read and write files within that sandbox (but not outside of it).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You don't need to log in to OpenCode to use the free models, however, the first time you run sbx run opencode, you may be asked to sign in to Docker. Once OpenCode has started, you may need to choose a model. Type /models and hit enter, then look through the list for a model labeled \"Free\" on the right side -- at the time of writing, these are Big Pickle, MiniMax M2.5, and Nemotron 3 Super, but they change regularly. Pick one and you're ready to go.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "That's it -- you can start using OpenCode to work on your assignments. If you later want to try more capable models, read on.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option 2) The cutting-edge path with Codex, Claude Code, etc. (free or paid)",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "If you want access to more capable models, there are several routes. Pick whichever matches your situation:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option A: You already have a $20/month ChatGPT Plus subscription",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "If you have the $20/month ChatGPT subscription (as some of you probably do), then you already have access to Codex, OpenAI's coding agent (note: free ChatGPT accounts do not have permanent access to Codex, but might have temporary access when OpenAI runs promotions -- you should check).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The Plus subscription comes with a limited amount of Codex usage, but OpenAI's usage limits are quite liberal, and you should have more than enough for the quarter. Still, you might want to grab the free OpenAI credits for students at https://developers.openai.com/community/students just to be safe.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "See \"Running Codex in a sandbox\" below for how to set it up.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option B: You don't have ChatGPT Plus, but you're OK with using OpenAI",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "If you don't pay for ChatGPT Plus and you're OK using OpenAI's products, then you can redeem $100 of free Codex credits for students at https://developers.openai.com/community/students. This will let you use Codex for free until you run out of credits, which probably won't happen during the quarter (unless you go on a coding spree).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "See \"Running Codex in a sandbox\" below for how to set it up.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option C: You want better models through OpenCode",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Beyond the free models, OpenCode offers a cheap subscription plan called OpenCode Go, and a pay-as-you-go plan called OpenCode Zen.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "OpenCode Go is one of the cheapest coding agent subscriptions available, at $5 for the first month and then $10/month after that. Go gives you access to a handful of capable (but not quite best-in-class) models, like GLM-5. Usage is limited, but quite generous.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "OpenCode Zen is a pay-as-you-go service that provides access to frontier models, including the latest from OpenAI, Anthropic, Google and more. You pay for what you use, so it can be cheaper than a subscription if you don't use AI much, or more expensive if you use it a lot. The price also depends on which model you use. For example, as of March 2026, Qwen3 Coder is $1.50 per 1 million output tokens, while Claude Opus 4.6 is $25. If you use Zen, we recommend setting monthly usage limits and making sure that auto-reload is disabled so that you don't accidentally rack up an unexpectedly high bill.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Some people use both OpenCode Go and Zen at the same time -- they use an expensive but very capable model (like Opus) through Zen to do the planning, and then use a cheaper model (like GLM-5) through Go to do the actual implementation. This saves money while still giving good results.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To run OpenCode Go or Zen in a sandbox, you can use the same instructions as for the free OpenCode models (see \"Running OpenCode in a sandbox\" above). That is, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sbx run opencode",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To use Go or Zen, you'll need to log in with your OpenCode account inside the sandbox. Follow the instructions on the OpenCode documentation.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Option D: Claude Code",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Claude Code is quite good -- it's what I use -- but its cheapest subscription (the $20/month Claude Pro plan) has quite small usage limits in my experience, and so it is hard to recommend for a class where we want you to use the AI a lot.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Still, Claude Code with Opus 4.6 is one of the best agentic coding experiences available at the moment. If you want to try it out, I would recommend signing up for the $20/month subscription with the expectation that you'll need to pair it with one of the options above (like OpenCode Go) to get enough usage for the quarter.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To run Claude Code in a sandbox, run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sbx run claude",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Running Codex in a sandbox",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "If you're using OpenAI's models (Options 1 or 2), you will likely want to use codex, OpenAI's terminal app for working with their coding agents. cd into the project that you want to isolate and run:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sbx run codex",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This takes care of installing codex and sharing the current directory. On the first run, you may be asked to determine the network permissions: we recommend \"Allow all\" for now.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "After a few questions, you'll be dropped inside of codex itself. If you type a message, you'll likely get a \"401 Unauthorized\" error -- this is because you haven't yet connected codex to your OpenAI account. To do so:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Type /logout and hit enter. This will quit the sandbox.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Run",
+     "kind": "line"
+    },
+    {
+     "text": "sbx run codex",
+     "kind": "line"
+    },
+    {
+     "text": "again. This time, you should see a sign-in screen with several options:",
+     "kind": "line"
+    },
+    {
+     "text": "If you are using the free OpenAI credits, pick the third option and follow the instructions.",
+     "kind": "list_item"
+    },
+    {
+     "text": "If you have a ChatGPT Plus subscription, choose the \"Sign in with Device Code\" option (the \"Sign in with ChatGPT\" option looks more relevant, but it won't work inside of the sandbox). You will be provided with a link: follow it, log in, and follow the instructions. You will likely reach an error page saying that you must enable device codes in your ChatGPT settings -- if so, go ahead and do so and then repeat this step.",
+     "kind": "list_item"
+    },
+    {
+     "text": "You should now be ready to use codex in the sandbox. Note that (unfortunately) you'll need to repeat this process for every new sandbox you create. However, once you've created a sandbox in a directory, you can reuse it by running sbx run codex from that directory again -- you won't need to repeat the sign-in process.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Note that you can also use your ChatGPT Plus subscription or free credits in OpenCode instead of Codex, by following these instructions.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "What about local models?",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "There are a number of free coding agents that you can run locally, on your own machine, at no cost (well, except for electricity). While these have the advantage of being free, they are probably not the best choice for most students. The reason is simple: most people do not have a machine capable of running a capable model at any reasonable speed. For AI to be useful, it needs to be somewhat responsive, or else you will avoid using it.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Still, if you're interested in going this route, we recommend using ollama or LM Studio, which make it easy to run local models. You can connect either of them to OpenCode by following the instructions on the providers page of the documentation.",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "url": "https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/resources/03-docker_container_sandboxes/README.md",
+   "viewUrl": "https://github.com/dsc-courses/dsc190-tools-2026-fa/blob/main/resources/03-docker_container_sandboxes/README.md",
+   "path": "resources/03-docker_container_sandboxes/README.md",
+   "title": "Using Docker Containers as Agent Sandboxes",
+   "lastModified": null,
+   "contentHash": "6dde4ffbb0f2ed34b1140180863ad7daa178ba0c935a48f980a5cb4c1410e23c",
+   "blocks": [
+    {
+     "text": "Using Docker Containers as Agent Sandboxes",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "In Picking an AI Subscription, it was suggested to use Docker Sandboxes (sbx) to contain your coding agent. Docker Sandboxes are a new feature, and they aren't compatible with older operating systems (Windows 10 and macOS pre-Tahoe). This note walks you through an alternative that uses plain Docker containers. Docker containers are not quite as secure as Docker Sandboxes, but they are good enough for practical purposes.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "You should already have Docker installed from before.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Installing the sandbox-agent script",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "The sandbox-agent script in this directory is what you'll run to launch an agent. To use it from any directory, you need to put it somewhere on your PATH. To do so:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Open the Terminal (in WSL if you're on Windows).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Create a ~/bin directory if you don't already have one:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "mkdir -p ~/bin",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Download sandbox-agent into ~/bin and make it executable:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "curl -fsSL -o ~/bin/sandbox-agent \\ https://raw.githubusercontent.com/dsc-courses/dsc190-tools-2026-fa/main/resources/03-docker_container_sandboxes/sandbox-agent chmod +x ~/bin/sandbox-agent",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Add ~/bin to your PATH if it isn't already by modifying ~/.profile (or whatever the appropriate startup file is for your shell).",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Verify the script works by running:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "which sandbox-agent sandbox-agent --help",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Using sandbox-agent",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "cd into the project directory you want the agent to work in, then run one of:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sandbox-agent claude sandbox-agent codex sandbox-agent opencode",
+     "kind": "paragraph"
+    },
+    {
+     "text": "The first time you run each agent, the container image will be pulled from GitHub Container Registry (a few hundred MB, one-time cost per agent), and you'll need to log in using the agent's built-in flow (e.g. /login for claude, codex login for codex, or opencode's auth menu). Credentials are stored in a per-agent Docker volume (dsc190-agent-sandbox-<agent>-home) and reused on later runs, so you only have to log in once per agent.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "To fetch the latest image on a subsequent run, pass --pull:",
+     "kind": "paragraph"
+    },
+    {
+     "text": "sandbox-agent claude --pull",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Your sandbox will be isolated from your main machine, however, the agent will be able to read and modify anything and everything under the directory that it is created in. Moreover, the agent has been pre-configured to not require permission to run commands, write to files, etc. It also has unrestricted access to the internet. Giving this amount of freedom to the agent is permissible because it is sandboxed.",
+     "kind": "paragraph"
+    }
+   ]
+  }
+ ]
+}

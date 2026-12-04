@@ -1,0 +1,52 @@
+{
+ "id": "rochester-csc290-fa26",
+ "split": "heldout",
+ "institution": "University of Rochester",
+ "course": "CSC 290/420 (Machine Learning Systems)",
+ "discipline": "Computer science",
+ "sourceType": "web",
+ "difficulty": "easy",
+ "why": "One date/topic table; four obligations among lecture topics, holidays and reading lists.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-08-26",
+  "endDate": "2026-12-22",
+  "week1Start": "2026-08-24",
+  "finalsStart": "2026-12-15",
+  "finalsEnd": "2026-12-22",
+  "timezone": "America/New_York"
+ },
+ "termNote": "Term dates approximate; only used for the year and week numbers.",
+ "reference": "2026-08-25",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-04, before any extractor was run on it.",
+ "items": [
+  {
+   "title": "Midterm 1",
+   "date": "2026-10-07",
+   "time": null
+  },
+  {
+   "title": "Midterm 2",
+   "date": "2026-11-23",
+   "time": null
+  },
+  {
+   "title": "Project presentations",
+   "date": "2026-12-14",
+   "time": null,
+   "aliases": [
+    "5-minute project presentations",
+    "5 minute project presentations"
+   ]
+  },
+  {
+   "title": "Final presentations",
+   "date": "2026-12-19",
+   "time": null,
+   "aliases": [
+    "Final presentation"
+   ]
+  }
+ ],
+ "ignore": []
+}

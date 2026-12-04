@@ -1,0 +1,559 @@
+{
+ "url": "https://stat243.berkeley.edu/fall-2026/schedule",
+ "kind": "web",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T09:34:36.451Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://stat243.berkeley.edu/fall-2026/schedule",
+   "viewUrl": "https://stat243.berkeley.edu/fall-2026/schedule",
+   "path": null,
+   "title": "Scheduling information",
+   "lastModified": "2026-12-02T16:33:46.000Z",
+   "contentHash": "5fd1599590dd43fc0dc11a5496ba1a4c6ba783ff247fb8f07ccdd0e8f0c3c2f5",
+   "blocks": [
+    {
+     "text": "Scheduling information",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Schedule",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Week 1",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Fri Aug 28: | Lab 0 (Optional) help session for software installation/setup and UNIX-style command line basics | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Aug 28:",
+      "Lab 0 (Optional) help session for software installation/setup and UNIX-style command line basics",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Activity 1 Class Survey | ",
+     "kind": "table_row",
+     "cells": [
+      "Activity 1 Class Survey",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Activity 2 (Optional) work through the UNIX basics tutorial and answer (for yourself) the questions at the end | ",
+     "kind": "table_row",
+     "cells": [
+      "Activity 2 (Optional) work through the UNIX basics tutorial and answer (for yourself) the questions at the end",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Activity 3 Login to github.berkeley.edu with your CalNet credentials | ",
+     "kind": "table_row",
+     "cells": [
+      "Activity 3 Login to github.berkeley.edu with your CalNet credentials",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Event 1 (Optional) Library Introduction to LaTeX with Overleaf session (1-2 pm) | ",
+     "kind": "table_row",
+     "cells": [
+      "Event 1 (Optional) Library Introduction to LaTeX with Overleaf session (1-2 pm)",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 2",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Aug 31: | Assignment 1 Bash shell tutorial and exercises | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Aug 31:",
+      "Assignment 1 Bash shell tutorial and exercises",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Sep 4: | Lab 1 Using Git and Quarto and problem set submission | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Sep 4:",
+      "Lab 1 Using Git and Quarto and problem set submission",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Assignment 2 Regex tutorial and exercises | ",
+     "kind": "table_row",
+     "cells": [
+      "Assignment 2 Regex tutorial and exercises",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 3",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Wed Sep 9: | Event 2 (Optional) Library Introduction to LaTeX with Overleaf session (12-1 pm) | ",
+     "kind": "table_row",
+     "cells": [
+      "Wed Sep 9:",
+      "Event 2 (Optional) Library Introduction to LaTeX with Overleaf session (12-1 pm)",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Sep 11: | Problem_Set 1 Problem Set 1 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Sep 11:",
+      "Problem_Set 1 Problem Set 1",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Lab 2 Exceptions and Testing | ",
+     "kind": "table_row",
+     "cells": [
+      "Lab 2 Exceptions and Testing",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 1 PS 1 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 1 PS 1 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 4",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Sep 14 - Wed Sep 16 (10 am): | Quiz 1alt PS 1 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Sep 14 - Wed Sep 16 (10 am):",
+      "Quiz 1alt PS 1 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Sep 18: | Lab 3 Debugging | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Sep 18:",
+      "Lab 3 Debugging",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 5",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Fri Sep 25: | Problem_Set 2 Problem Set 2 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Sep 25:",
+      "Problem_Set 2 Problem Set 2",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Lab 4 Reproducibility | ",
+     "kind": "table_row",
+     "cells": [
+      "Lab 4 Reproducibility",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 2 PS 2 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 2 PS 2 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 6",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Sep 28 - Wed Sep 30 (10 am): | Quiz 2alt PS 2 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Sep 28 - Wed Sep 30 (10 am):",
+      "Quiz 2alt PS 2 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Oct 2: | Lab 5 Linux Cluster/Slurm | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Oct 2:",
+      "Lab 5 Linux Cluster/Slurm",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 7",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Wed Oct 7: | Problem_Set 3 Problem Set 3 | ",
+     "kind": "table_row",
+     "cells": [
+      "Wed Oct 7:",
+      "Problem_Set 3 Problem Set 3",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Oct 9: | Lab Exam Review | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Oct 9:",
+      "Lab Exam Review",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 3 PS 3 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 3 PS 3 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 8",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Oct 12: | Exam Exam (in class) | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 12:",
+      "Exam Exam (in class)",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Mon Oct 12 - Wed Oct 14 (10 am): | Quiz 3alt PS 3 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 12 - Wed Oct 14 (10 am):",
+      "Quiz 3alt PS 3 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Oct 16: | Problem_Set 4 Problem Set 4 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Oct 16:",
+      "Problem_Set 4 Problem Set 4",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 4 PS 4 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 4 PS 4 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 9",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Oct 19 (only): | Quiz 4alt PS 4 Quiz Makeup (no retake option) | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Oct 19 (only):",
+      "Quiz 4alt PS 4 Quiz Makeup (no retake option)",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 10",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Fri Oct 30: | Problem_Set 5 Problem Set 5 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Oct 30:",
+      "Problem_Set 5 Problem Set 5",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Lab 6 Simulation Studies | ",
+     "kind": "table_row",
+     "cells": [
+      "Lab 6 Simulation Studies",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 5 PS 5 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 5 PS 5 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 11",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Nov 2 - Wed Nov 4 (10 am): | Quiz 5alt PS 5 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 2 - Wed Nov 4 (10 am):",
+      "Quiz 5alt PS 5 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Nov 6: | Problem_Set 6 Problem Set 6 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Nov 6:",
+      "Problem_Set 6 Problem Set 6",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 6 PS 6 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 6 PS 6 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 12",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Nov 9 - Wed Nov 11 (10 am): | Quiz 6alt PS 6 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 9 - Wed Nov 11 (10 am):",
+      "Quiz 6alt PS 6 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Nov 13: | Problem_Set 7 Problem Set 7 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Nov 13:",
+      "Problem_Set 7 Problem Set 7",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 7 PS 7 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 7 PS 7 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 13",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Nov 16 - Wed Nov 18 (10 am): | Quiz 7alt PS 7 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Nov 16 - Wed Nov 18 (10 am):",
+      "Quiz 7alt PS 7 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Fri Nov 20: | Lab Exam Review | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Nov 20:",
+      "Lab Exam Review",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 15",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Fri Dec 4: | Problem_Set 8 Problem Set 8 | ",
+     "kind": "table_row",
+     "cells": [
+      "Fri Dec 4:",
+      "Problem_Set 8 Problem Set 8",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Quiz 8 PS 8 Quiz | ",
+     "kind": "table_row",
+     "cells": [
+      "Quiz 8 PS 8 Quiz",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 16",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Mon Dec 7 - Wed Dec 9: | Quiz 8alt PS 8 Quiz Makeup/Retake | ",
+     "kind": "table_row",
+     "cells": [
+      "Mon Dec 7 - Wed Dec 9:",
+      "Quiz 8alt PS 8 Quiz Makeup/Retake",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "Week 17",
+     "kind": "heading",
+     "level": 4
+    },
+    {
+     "text": "Wed Dec 16: | Problem_Set 8 Mini-Project | ",
+     "kind": "table_row",
+     "cells": [
+      "Wed Dec 16:",
+      "Problem_Set 8 Mini-Project",
+      ""
+     ],
+     "header": []
+    },
+    {
+     "text": "No matching items",
+     "kind": "line"
+    },
+    {
+     "text": "Exams",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "These are in-person only.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "243A exam: Monday October 12 in class",
+     "kind": "line"
+    },
+    {
+     "text": "Review session October 9 in section.",
+     "kind": "list_item"
+    },
+    {
+     "text": "243B exam: Monday November 23 in class.",
+     "kind": "line"
+    },
+    {
+     "text": "Review session November 20 in section.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Notes on assignments and activities",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Optional library LaTeX session: I highly recommend (in particular if you are a Statistics graduate student) that you know how to create equations in LaTeX. Even if you develop your documents using Quarto, Jupyter notebooks, R Markdown, etc. rather than LaTeX-based documents, LaTeX math syntax is the common tool for writing math syntax that will render beautifully.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Optional Lab A0 software/command line help session: (August 28 in lab room) Help session for installing software, accessing a UNIX-style command line, and basic command line usage (e.g., the UNIX basics tutorial). You can show up at any time (unlike all remaining labs). You should have software installed, be able to access the command line, and have started to become familiar with basic command line usage before class on Monday August 31.",
+     "kind": "list_item"
+    },
+    {
+     "text": "Lab A1: (September 4) First section/lab on using Git, setting up your GitHub repository for problem sets, and using Quarto to generate dynamic documents. Please come only to the section you are registered for given space limits in the room, unless you have talked with Chris and have his permission.",
+     "kind": "list_item"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,259 @@
+{
+ "id": "ucsd-dsc190-fa26",
+ "split": "dev",
+ "institution": "UC San Diego",
+ "course": "DSC 190 (Tools for Data Science)",
+ "discipline": "Data science",
+ "sourceType": "github",
+ "difficulty": "hard",
+ "why": "Items spread over 17 repository files; the quiz schedule is a rule stated once (8 weekly quizzes at the start of Friday discussion); optional and conditional work.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-09-21",
+  "endDate": "2026-12-12",
+  "week1Start": "2026-09-28",
+  "finalsStart": "2026-12-05",
+  "finalsEnd": "2026-12-12",
+  "timezone": "America/Los_Angeles",
+  "holidays": [
+   {
+    "date": "2026-11-11",
+    "name": "Veterans Day"
+   },
+   {
+    "date": "2026-11-26",
+    "name": "Thanksgiving"
+   },
+   {
+    "date": "2026-11-27",
+    "name": "Thanksgiving"
+   }
+  ]
+ },
+ "reference": "2026-09-25",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-03. Development case: the extractor was developed against this source.",
+ "items": [
+  {
+   "title": "Quiz 1",
+   "date": "2026-10-02",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "explicit",
+   "aliases": [
+    "Quiz 01"
+   ]
+  },
+  {
+   "title": "Quiz 2",
+   "date": "2026-10-09",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 02"
+   ]
+  },
+  {
+   "title": "Quiz 3",
+   "date": "2026-10-16",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 03"
+   ]
+  },
+  {
+   "title": "Quiz 4",
+   "date": "2026-10-23",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 04"
+   ]
+  },
+  {
+   "title": "Quiz 5",
+   "date": "2026-10-30",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 05"
+   ]
+  },
+  {
+   "title": "Quiz 6",
+   "date": "2026-11-06",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 06"
+   ]
+  },
+  {
+   "title": "Quiz 7",
+   "date": "2026-11-13",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 07"
+   ]
+  },
+  {
+   "title": "Quiz 8",
+   "date": "2026-11-20",
+   "time": "16:00",
+   "end": "16:10",
+   "basis": "derived",
+   "aliases": [
+    "Quiz 08"
+   ]
+  },
+  {
+   "title": "Assignment 01",
+   "date": "2026-10-06",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 02",
+   "date": "2026-10-13",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 03",
+   "date": "2026-10-20",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 04",
+   "date": "2026-10-27",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 05",
+   "date": "2026-11-03",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 06",
+   "date": "2026-11-10",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 07",
+   "date": "2026-11-17",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Assignment 08",
+   "date": "2026-11-24",
+   "time": "23:59",
+   "basis": "explicit"
+  },
+  {
+   "title": "Final Project",
+   "date": "2026-12-09",
+   "time": null,
+   "late": "2026-12-10",
+   "basis": "explicit"
+  },
+  {
+   "title": "Redemption Quiz 1",
+   "date": "2026-10-09",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 2",
+   "date": "2026-10-16",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 3",
+   "date": "2026-10-23",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 4",
+   "date": "2026-10-30",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 5",
+   "date": "2026-11-06",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 6",
+   "date": "2026-11-13",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 7",
+   "date": "2026-11-20",
+   "time": null,
+   "requirement": "optional",
+   "basis": "derived"
+  },
+  {
+   "title": "Redemption Quiz 8",
+   "date": null,
+   "time": null,
+   "requirement": "optional",
+   "note": "Would fall on Thanksgiving Friday (no discussion); date unknown."
+  },
+  {
+   "title": "Oral exam",
+   "date": null,
+   "time": null,
+   "window": {
+    "start": "2026-11-30",
+    "end": "2026-12-04"
+   },
+   "requirement": "conditional",
+   "aliases": [
+    "Too Cool for School oral exam",
+    "Comprehensive oral exam"
+   ],
+   "note": "Only for students who opt out of weekly quizzes; during Week 10."
+  },
+  {
+   "title": "Oral exam opt-in email",
+   "date": null,
+   "time": null,
+   "window": {
+    "start": "2026-10-05",
+    "end": "2026-10-11"
+   },
+   "requirement": "conditional",
+   "aliases": [
+    "Opt-in email",
+    "Email to opt in to the oral exam"
+   ],
+   "note": "By the end of Week 2."
+  }
+ ],
+ "ignore": []
+}

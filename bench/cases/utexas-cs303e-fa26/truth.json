@@ -1,0 +1,264 @@
+{
+ "id": "utexas-cs303e-fa26",
+ "split": "dev",
+ "institution": "UT Austin",
+ "course": "CS 303E (Elements of Computers and Programming)",
+ "discipline": "Computer science",
+ "sourceType": "pdf",
+ "difficulty": "medium",
+ "why": "PDF table split across pages; several items per date; some rows lose their table structure in the PDF text.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-08-24",
+  "endDate": "2026-12-16",
+  "week1Start": "2026-08-24",
+  "finalsStart": "2026-12-10",
+  "finalsEnd": "2026-12-16",
+  "timezone": "America/Chicago"
+ },
+ "termNote": "Term dates approximate; only used for the year and week numbers.",
+ "reference": "2026-08-20",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-04, before any extractor was run on it. Moved from held-out to dev after the first run: two general date-parsing bugs found on it were fixed (a week number read as a time; a date after an item number lost).",
+ "items": [
+  {
+   "title": "HW1",
+   "date": "2026-09-02",
+   "time": null,
+   "aliases": [
+    "HW 1",
+    "Homework 1"
+   ]
+  },
+  {
+   "title": "HW2",
+   "date": "2026-09-08",
+   "time": null,
+   "aliases": [
+    "HW 2",
+    "Homework 2"
+   ]
+  },
+  {
+   "title": "HW3",
+   "date": "2026-09-14",
+   "time": null,
+   "aliases": [
+    "HW 3",
+    "Homework 3"
+   ]
+  },
+  {
+   "title": "HW4",
+   "date": "2026-09-21",
+   "time": null,
+   "aliases": [
+    "HW 4",
+    "Homework 4"
+   ]
+  },
+  {
+   "title": "HW5",
+   "date": "2026-09-29",
+   "time": null,
+   "aliases": [
+    "HW 5",
+    "Homework 5"
+   ]
+  },
+  {
+   "title": "HW6",
+   "date": "2026-10-05",
+   "time": null,
+   "aliases": [
+    "HW 6",
+    "Homework 6"
+   ]
+  },
+  {
+   "title": "HW7",
+   "date": "2026-10-14",
+   "time": null,
+   "aliases": [
+    "HW 7",
+    "Homework 7"
+   ]
+  },
+  {
+   "title": "HW8",
+   "date": "2026-10-19",
+   "time": null,
+   "aliases": [
+    "HW 8",
+    "Homework 8"
+   ]
+  },
+  {
+   "title": "HW9",
+   "date": "2026-10-26",
+   "time": null,
+   "aliases": [
+    "HW 9",
+    "Homework 9"
+   ]
+  },
+  {
+   "title": "HW10",
+   "date": "2026-11-03",
+   "time": null,
+   "aliases": [
+    "HW 10",
+    "Homework 10"
+   ]
+  },
+  {
+   "title": "HW11",
+   "date": "2026-11-13",
+   "time": null,
+   "aliases": [
+    "HW 11",
+    "Homework 11"
+   ]
+  },
+  {
+   "title": "HW12",
+   "date": "2026-11-20",
+   "time": null,
+   "aliases": [
+    "HW 12",
+    "Homework 12"
+   ]
+  },
+  {
+   "title": "Worksheet2",
+   "date": "2026-09-07",
+   "time": null,
+   "aliases": [
+    "Worksheet 2"
+   ]
+  },
+  {
+   "title": "Worksheet3",
+   "date": "2026-09-14",
+   "time": null,
+   "aliases": [
+    "Worksheet 3"
+   ]
+  },
+  {
+   "title": "Worksheet4",
+   "date": "2026-09-21",
+   "time": null,
+   "aliases": [
+    "Worksheet 4"
+   ]
+  },
+  {
+   "title": "Worksheet5",
+   "date": "2026-09-28",
+   "time": null,
+   "aliases": [
+    "Worksheet 5"
+   ]
+  },
+  {
+   "title": "Worksheet6",
+   "date": "2026-10-05",
+   "time": null,
+   "aliases": [
+    "Worksheet 6"
+   ]
+  },
+  {
+   "title": "Worksheet7",
+   "date": "2026-10-12",
+   "time": null,
+   "aliases": [
+    "Worksheet 7"
+   ]
+  },
+  {
+   "title": "Worksheet8",
+   "date": "2026-10-19",
+   "time": null,
+   "aliases": [
+    "Worksheet 8"
+   ]
+  },
+  {
+   "title": "Worksheet9",
+   "date": "2026-10-26",
+   "time": null,
+   "aliases": [
+    "Worksheet 9"
+   ]
+  },
+  {
+   "title": "Worksheet10",
+   "date": "2026-11-02",
+   "time": null,
+   "aliases": [
+    "Worksheet 10"
+   ]
+  },
+  {
+   "title": "Worksheet11",
+   "date": "2026-11-09",
+   "time": null,
+   "aliases": [
+    "Worksheet 11"
+   ]
+  },
+  {
+   "title": "Worksheet12",
+   "date": "2026-11-16",
+   "time": null,
+   "aliases": [
+    "Worksheet 12"
+   ]
+  },
+  {
+   "title": "Worksheet13",
+   "date": "2026-11-30",
+   "time": null,
+   "aliases": [
+    "Worksheet 13"
+   ]
+  },
+  {
+   "title": "Project 1",
+   "date": "2026-10-09",
+   "time": null
+  },
+  {
+   "title": "Project 2",
+   "date": "2026-11-16",
+   "time": null
+  },
+  {
+   "title": "Project 3",
+   "date": "2026-11-30",
+   "time": null
+  },
+  {
+   "title": "Exam 1",
+   "date": "2026-09-25",
+   "time": null
+  },
+  {
+   "title": "Exam 2",
+   "date": "2026-10-30",
+   "time": null
+  },
+  {
+   "title": "Exam 3",
+   "date": "2026-12-04",
+   "time": null
+  }
+ ],
+ "ignore": [
+  {
+   "pattern": "^hw ?0\\b",
+   "why": "Marked 'no submission'."
+  }
+ ]
+}

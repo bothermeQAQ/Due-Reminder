@@ -1,0 +1,713 @@
+{
+ "url": "https://courses.csc.ncsu.edu/csc216/schedule/F26_CSC216-002_Schedule",
+ "kind": "web",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T09:34:38.867Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://courses.csc.ncsu.edu/csc216/schedule/F26_CSC216-002_Schedule/",
+   "viewUrl": "https://courses.csc.ncsu.edu/csc216/schedule/F26_CSC216-002_Schedule/",
+   "path": null,
+   "title": "CSC216-002 & CSC 217 Schedule (Fall 2026)",
+   "lastModified": "2026-11-22T21:26:39.000Z",
+   "contentHash": "f71be1c6f9b1f28511fb6e99099e3f03438faebf7e9b4a2463bc4515dbb0b8a6",
+   "blocks": [
+    {
+     "text": "Skip to main content",
+     "kind": "line"
+    },
+    {
+     "text": "Top",
+     "kind": "line"
+    },
+    {
+     "text": "CSC216-002 & CSC 217 Schedule (Fall 2026)",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Home",
+     "kind": "list_item"
+    },
+    {
+     "text": "CSC216-002 Schedule",
+     "kind": "list_item"
+    },
+    {
+     "text": "CSC 216-002 - Fall 2026 - Schedule",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "Tentative Course Schedule",
+     "kind": "heading",
+     "level": 2
+    },
+    {
+     "text": "Note: The course schedule and assignment deadlines are subject to change due to weather, etc.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Lecture",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "OO Review and Composition | 8/18/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "OO Review and Composition",
+      "8/18/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Software Testing & the Debugger | 8/20/0206 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Software Testing & the Debugger",
+      "8/20/0206 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "SE Best Practices | 8/25/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "SE Best Practices",
+      "8/25/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Java Collections | 8/27/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Java Collections",
+      "8/27/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Inheritance and Polymorphism | 9/1/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Inheritance and Polymorphism",
+      "9/1/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Abstract Classes and Interfaces | 9/3/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Abstract Classes and Interfaces",
+      "9/3/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Exceptions and Libraries | 9/8/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Exceptions and Libraries",
+      "9/8/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Design and Patterns | 9/10/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Design and Patterns",
+      "9/10/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "FSMs | 9/15/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "FSMs",
+      "9/15/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "FSMs and the State Pattern | 9/17/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "FSMs and the State Pattern",
+      "9/17/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Exam 1 | 9/22/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Exam 1",
+      "9/22/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "SDLC + Task Planning | 9/24/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "SDLC + Task Planning",
+      "9/24/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Wellness Day | 9/29/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Wellness Day",
+      "9/29/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "ArrayLists | 10/1/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "ArrayLists",
+      "10/1/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Generic ArrayLists | 10/6/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Generic ArrayLists",
+      "10/6/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Linked Nodes | 10/8/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Linked Nodes",
+      "10/8/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "LinkedLists | 10/13/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "LinkedLists",
+      "10/13/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Project Work Day | 10/15/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Project Work Day",
+      "10/15/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Fall Break | 10/20/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Fall Break",
+      "10/20/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Career Planning Workshop | 10/22/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Career Planning Workshop",
+      "10/22/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Stacks and Queues | 10/27/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Stacks and Queues",
+      "10/27/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Iterators | 10/29/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Iterators",
+      "10/29/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Exam 2 | 11/3/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Exam 2",
+      "11/3/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Recursion | 11/5/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Recursion",
+      "11/5/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Recursion and Lists | 11/10/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Recursion and Lists",
+      "11/10/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Project Work Day | 11/12/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Project Work Day",
+      "11/12/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "GUI | 11/17/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "GUI",
+      "11/17/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Searching + BST | 11/19/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Searching + BST",
+      "11/19/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "BST + Sorting | 11/24/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "BST + Sorting",
+      "11/24/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Advanced ADT+ Exam Review | 12/1/2026 from 3:00:00PM to 4:15:00PM",
+     "kind": "table_row",
+     "cells": [
+      "Advanced ADT+ Exam Review",
+      "12/1/2026 from 3:00:00PM to 4:15:00PM"
+     ],
+     "header": [
+      "Lecture Topic",
+      "Date"
+     ]
+    },
+    {
+     "text": "Labs",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "The dates for the lab are when the lab sections would meet. The deadlines for the labs are 10 minutes before the next lab except for Lab 11, which is due for all students on December 5 at 11:45pm. See the lab writeups for section specific deadlines.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Lab 0: Installfest | 8/17/2026 to 8/27/2026 - due at 11:45pm on 8/27/2026 for all sections",
+     "kind": "table_row",
+     "cells": [
+      "Lab 0: Installfest",
+      "8/17/2026 to 8/27/2026 - due at 11:45pm on 8/27/2026 for all sections"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 1: Pair Programming & Create Project | 8/24/2026 to 8/26/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 1: Pair Programming & Create Project",
+      "8/24/2026 to 8/26/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 2: Collections | 8/31/2026 to 9/2/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 2: Collections",
+      "8/31/2026 to 9/2/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 3: Design | 9/14/2026 to 9/16/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 3: Design",
+      "9/14/2026 to 9/16/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 4: Debugging | 9/21/2026 to 9/23/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 4: Debugging",
+      "9/21/2026 to 9/23/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 5: FSMs | 10/5/2026 to 10/7/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 5: FSMs",
+      "10/5/2026 to 10/7/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 6: ArrayLists | 10/12/2026 to 10/14/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 6: ArrayLists",
+      "10/12/2026 to 10/14/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 7: Linked Lists | 10/26/2026 to 10/28/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 7: Linked Lists",
+      "10/26/2026 to 10/28/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 8: Stacks and Queues | 11/2/2026 to 11/4/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 8: Stacks and Queues",
+      "11/2/2026 to 11/4/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 9: Iterators | 11/9/2026 to 11/11/2026 - due 10 minutes before the next lab",
+     "kind": "table_row",
+     "cells": [
+      "Lab 9: Iterators",
+      "11/9/2026 to 11/11/2026 - due 10 minutes before the next lab"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Lab 10: Recursion | 11/16/2026 to 12/1/2026 - due at 11:45pm on 12/1/2026 for all sections",
+     "kind": "table_row",
+     "cells": [
+      "Lab 10: Recursion",
+      "11/16/2026 to 12/1/2026 - due at 11:45pm on 12/1/2026 for all sections"
+     ],
+     "header": [
+      "Lab",
+      "Date"
+     ]
+    },
+    {
+     "text": "Projects",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "Project Deadlines are on Thursdays. Late deadlines vary by project and are detailed in the project writeups.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Syllabus Quiz Due | 8/27/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "Syllabus Quiz Due",
+      "8/27/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "Guided Project 1 | 9/3/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "Guided Project 1",
+      "9/3/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "Guided Project 2 | 9/10/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "Guided Project 2",
+      "9/10/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "Guided Project 3 | 9/17/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "Guided Project 3",
+      "9/17/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P1P1 | 9/24/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P1P1",
+      "9/24/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P1P2 PP 1 | 10/1/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P1P2 PP 1",
+      "10/1/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P1P2 PP 2 | 10/8/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P1P2 PP 2",
+      "10/8/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P1P2 | 10/15/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P1P2",
+      "10/15/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P2P1 | 10/29/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P2P1",
+      "10/29/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P2P2 PP 1 | 11/5/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P2P2 PP 1",
+      "11/5/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P2P2 PP 2 | 11/12/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P2P2 PP 2",
+      "11/12/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    },
+    {
+     "text": "P2P2 | 11/19/2026 at 11:45 PM",
+     "kind": "table_row",
+     "cells": [
+      "P2P2",
+      "11/19/2026 at 11:45 PM"
+     ],
+     "header": [
+      "Assignment",
+      "Deadline"
+     ]
+    }
+   ]
+  }
+ ]
+}

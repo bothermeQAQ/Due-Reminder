@@ -1,0 +1,202 @@
+{
+ "id": "ncsu-csc216-fa26",
+ "split": "heldout",
+ "institution": "NC State University",
+ "course": "CSC 216 (Software Development Fundamentals)",
+ "discipline": "Computer science",
+ "sourceType": "web",
+ "difficulty": "medium",
+ "why": "Three tables (lectures with exams, labs with section-relative deadlines, projects at 11:45 PM); project codes as titles.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-08-17",
+  "endDate": "2026-12-11",
+  "week1Start": "2026-08-17",
+  "finalsStart": "2026-12-03",
+  "finalsEnd": "2026-12-11",
+  "timezone": "America/New_York"
+ },
+ "termNote": "Term dates approximate; only used for the year and week numbers.",
+ "reference": "2026-08-14",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-04, before any extractor was run on it.",
+ "items": [
+  {
+   "title": "Exam 1",
+   "date": "2026-09-22",
+   "time": "15:00",
+   "end": "16:15"
+  },
+  {
+   "title": "Exam 2",
+   "date": "2026-11-03",
+   "time": "15:00",
+   "end": "16:15"
+  },
+  {
+   "title": "Lab 0",
+   "date": "2026-08-27",
+   "time": "23:45",
+   "aliases": [
+    "Lab 0: Installfest"
+   ]
+  },
+  {
+   "title": "Lab 10",
+   "date": "2026-12-01",
+   "time": "23:45",
+   "aliases": [
+    "Lab 10: Recursion"
+   ]
+  },
+  {
+   "title": "Lab 11",
+   "date": "2026-12-05",
+   "time": "23:45"
+  },
+  {
+   "title": "Lab 1",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 1: Pair Programming & Create Project"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 2",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 2: Collections"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 3",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 3: Design"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 4",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 4: Debugging"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 5",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 5: FSMs"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 6",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 6: ArrayLists"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 7",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 7: Linked Lists"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 8",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 8: Stacks and Queues"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Lab 9",
+   "date": null,
+   "time": null,
+   "aliases": [
+    "Lab 9: Iterators"
+   ],
+   "note": "Due 10 minutes before the student's next lab section; section-specific."
+  },
+  {
+   "title": "Syllabus Quiz",
+   "date": "2026-08-27",
+   "time": "23:45",
+   "aliases": [
+    "Syllabus Quiz Due"
+   ]
+  },
+  {
+   "title": "Guided Project 1",
+   "date": "2026-09-03",
+   "time": "23:45"
+  },
+  {
+   "title": "Guided Project 2",
+   "date": "2026-09-10",
+   "time": "23:45"
+  },
+  {
+   "title": "Guided Project 3",
+   "date": "2026-09-17",
+   "time": "23:45"
+  },
+  {
+   "title": "P1P1",
+   "date": "2026-09-24",
+   "time": "23:45"
+  },
+  {
+   "title": "P1P2 PP 1",
+   "date": "2026-10-01",
+   "time": "23:45"
+  },
+  {
+   "title": "P1P2 PP 2",
+   "date": "2026-10-08",
+   "time": "23:45"
+  },
+  {
+   "title": "P1P2",
+   "date": "2026-10-15",
+   "time": "23:45"
+  },
+  {
+   "title": "P2P1",
+   "date": "2026-10-29",
+   "time": "23:45"
+  },
+  {
+   "title": "P2P2 PP 1",
+   "date": "2026-11-05",
+   "time": "23:45"
+  },
+  {
+   "title": "P2P2 PP 2",
+   "date": "2026-11-12",
+   "time": "23:45"
+  },
+  {
+   "title": "P2P2",
+   "date": "2026-11-19",
+   "time": "23:45"
+  }
+ ],
+ "ignore": []
+}

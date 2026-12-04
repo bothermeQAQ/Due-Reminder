@@ -1,0 +1,558 @@
+{
+ "url": "https://www.cs.utexas.edu/~byoung/cs303e/schedule-fall2026.pdf",
+ "kind": "pdf",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T09:34:41.396Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://www.cs.utexas.edu/~byoung/cs303e/schedule-fall2026.pdf",
+   "viewUrl": "https://www.cs.utexas.edu/~byoung/cs303e/schedule-fall2026.pdf",
+   "path": null,
+   "title": "schedule-fall2026.pdf",
+   "lastModified": "Fri, 16 Oct 2026 19:38:50 GMT",
+   "contentHash": "a8826d793b6de7afd1282f790a16e47f2f601c3197f678c7888ff8e36027778b",
+   "blocks": [
+    {
+     "text": "CS303E Schedule",
+     "kind": "heading",
+     "level": 1,
+     "page": 1
+    },
+    {
+     "text": "Fall 2026: Dr. Bill Young",
+     "kind": "heading",
+     "level": 2,
+     "page": 1
+    },
+    {
+     "text": "This schedule is very likely correct; dates will change only in the event of extraordinary circum- stances. This contains two schedules:",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "The topics for each week of the semester; find the actual slides and videos on the class webpage.",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "Due dates for weekly assignents, projects, quizzes, etc.",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "The only in-class meetings are on Fridays; these are optional, but you’ll receive a small amount of extra credit for attending. You are required to view the videotaped lectures during the week assigned.",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "1 8/24 Syllabus; Lecture 0: Computing",
+     "kind": "table_row",
+     "cells": [
+      "1 8/24 Syllabus; Lecture 0: Computing",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "Lecture 1: What is Python",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "2 8/31 Lecture 2: Simple Python",
+     "kind": "table_row",
+     "cells": [
+      "2 8/31 Lecture 2: Simple Python",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "3 9/7 Lecture 3: More Simple Python",
+     "kind": "table_row",
+     "cells": [
+      "3 9/7 Lecture 3: More Simple Python",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "4 9/14 Lecture 4: Selections",
+     "kind": "table_row",
+     "cells": [
+      "4 9/14 Lecture 4: Selections",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "5 9/21 Lecture 5: Loops",
+     "kind": "table_row",
+     "cells": [
+      "5 9/21 Lecture 5: Loops",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "9/25 Exam 1 (slidesets 1–4)",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "6 9/28 Lecture 6: Functions",
+     "kind": "table_row",
+     "cells": [
+      "6 9/28 Lecture 6: Functions",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "7 10/5 Lecture 7: Objects and Classes",
+     "kind": "table_row",
+     "cells": [
+      "7 10/5 Lecture 7: Objects and Classes",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "8 10/12 Lecture 8: More on Strings 9 10/19 Lecture 9: Lists 10 10/26 Lecture 10: More on Lists 10/30 Exam 2 (slidesets 1–9) 11 11/2 Lecture 11: Tuples, Sets, Dictionaries 12 11/9 Lecture 12: Files Lecture 12a: Exception Handling 13 11/16 Lecture 13: Recursion",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "11/23 Thanksgiving Week",
+     "kind": "table_row",
+     "cells": [
+      "11/23 Thanksgiving Week",
+      ""
+     ],
+     "header": [
+      "Wk Date",
+      "Topics"
+     ],
+     "page": 1
+    },
+    {
+     "text": "14 11/30 Review 12/4 Exam 3 (slidesets 1-13)",
+     "kind": "paragraph",
+     "page": 1
+    },
+    {
+     "text": "CS303E Schedule: Fall 2026 | 2",
+     "kind": "table_row",
+     "cells": [
+      "CS303E Schedule: Fall 2026",
+      "2"
+     ],
+     "header": [],
+     "page": 2
+    },
+    {
+     "text": "This is a tentative weekly schedule of assignments for CS303E in Fall 2026. Homeworks and projects will be posted on the class webpage; they may also be posted on Ed and/or Canvas. Turn in worksheets, homeworks and projects on Canvas.",
+     "kind": "paragraph",
+     "page": 2
+    },
+    {
+     "text": "1 Friday, 8/28 | HW0 (no submission)",
+     "kind": "table_row",
+     "cells": [
+      "1 Friday, 8/28",
+      "HW0 (no submission)"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "2 Wednesday, 9/2 | HW1",
+     "kind": "table_row",
+     "cells": [
+      "2 Wednesday, 9/2",
+      "HW1"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "3 Monday, 9/7 | Worksheet2",
+     "kind": "table_row",
+     "cells": [
+      "3 Monday, 9/7",
+      "Worksheet2"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Tuesday, 9/8 | HW2",
+     "kind": "table_row",
+     "cells": [
+      "Tuesday, 9/8",
+      "HW2"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "4 Monday, 9/14 | Worksheet3",
+     "kind": "table_row",
+     "cells": [
+      "4 Monday, 9/14",
+      "Worksheet3"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Monday, 9/14 | HW3",
+     "kind": "table_row",
+     "cells": [
+      "Monday, 9/14",
+      "HW3"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "5 Monday, 9/21 | Worksheet4",
+     "kind": "table_row",
+     "cells": [
+      "5 Monday, 9/21",
+      "Worksheet4"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Monday, 9/21 | HW 4",
+     "kind": "table_row",
+     "cells": [
+      "Monday, 9/21",
+      "HW 4"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Friday, 9/25 | Exam 1",
+     "kind": "table_row",
+     "cells": [
+      "Friday, 9/25",
+      "Exam 1"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "6 Monday, 9/28 | Worksheet5",
+     "kind": "table_row",
+     "cells": [
+      "6 Monday, 9/28",
+      "Worksheet5"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Tuesday, 9/29 | HW5",
+     "kind": "table_row",
+     "cells": [
+      "Tuesday, 9/29",
+      "HW5"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "7 Monday, 10/5 | Worksheet6",
+     "kind": "table_row",
+     "cells": [
+      "7 Monday, 10/5",
+      "Worksheet6"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Monday, 10/5 | HW6",
+     "kind": "table_row",
+     "cells": [
+      "Monday, 10/5",
+      "HW6"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Friday, 10/9 | Project 1",
+     "kind": "table_row",
+     "cells": [
+      "Friday, 10/9",
+      "Project 1"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "8 Monday, 10/12 | Worksheet7",
+     "kind": "table_row",
+     "cells": [
+      "8 Monday, 10/12",
+      "Worksheet7"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Wednesday, 10/14 HW7",
+     "kind": "paragraph",
+     "page": 2
+    },
+    {
+     "text": "9 Monday, 10/19 | Worksheet8",
+     "kind": "table_row",
+     "cells": [
+      "9 Monday, 10/19",
+      "Worksheet8"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Monday, 10/19 | HW8",
+     "kind": "table_row",
+     "cells": [
+      "Monday, 10/19",
+      "HW8"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "10 Monday, 10/26 | Worksheet9",
+     "kind": "table_row",
+     "cells": [
+      "10 Monday, 10/26",
+      "Worksheet9"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Monday, 10/26 | HW9",
+     "kind": "table_row",
+     "cells": [
+      "Monday, 10/26",
+      "HW9"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Friday, 10/30 | Exam 2",
+     "kind": "table_row",
+     "cells": [
+      "Friday, 10/30",
+      "Exam 2"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "11 Monday, 11/2 | Worksheet10",
+     "kind": "table_row",
+     "cells": [
+      "11 Monday, 11/2",
+      "Worksheet10"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "Tuesday,11/3 | HW10",
+     "kind": "table_row",
+     "cells": [
+      "Tuesday,11/3",
+      "HW10"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 2
+    },
+    {
+     "text": "CS303E Schedule: Fall 2026 | 3",
+     "kind": "table_row",
+     "cells": [
+      "CS303E Schedule: Fall 2026",
+      "3"
+     ],
+     "header": [],
+     "page": 3
+    },
+    {
+     "text": "12 Monday, 11/9 Worksheet11",
+     "kind": "paragraph",
+     "page": 3
+    },
+    {
+     "text": "Friday, 11/13 | HW11",
+     "kind": "table_row",
+     "cells": [
+      "Friday, 11/13",
+      "HW11"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 3
+    },
+    {
+     "text": "13 Monday, 11/16 Worksheet12 Monday, 11/16 Project 2",
+     "kind": "paragraph",
+     "page": 3
+    },
+    {
+     "text": "Friday, 11/20 | HW12",
+     "kind": "table_row",
+     "cells": [
+      "Friday, 11/20",
+      "HW12"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 3
+    },
+    {
+     "text": "14 11/23-27 | Thanksgiving Week (no classes)",
+     "kind": "table_row",
+     "cells": [
+      "14 11/23-27",
+      "Thanksgiving Week (no classes)"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 3
+    },
+    {
+     "text": "15 Monday, 11/30 Worksheet13 Monday, 11/30 Project 3",
+     "kind": "paragraph",
+     "page": 3
+    },
+    {
+     "text": "Friday, 12/4 | Exam 3",
+     "kind": "table_row",
+     "cells": [
+      "Friday, 12/4",
+      "Exam 3"
+     ],
+     "header": [
+      "Wk Due Day",
+      "Assignment"
+     ],
+     "page": 3
+    }
+   ]
+  }
+ ]
+}

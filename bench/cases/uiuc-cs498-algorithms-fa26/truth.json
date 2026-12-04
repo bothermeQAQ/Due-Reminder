@@ -1,0 +1,107 @@
+{
+ "id": "uiuc-cs498-algorithms-fa26",
+ "split": "heldout",
+ "institution": "University of Illinois Urbana-Champaign",
+ "course": "CS 498 MCS Algorithms",
+ "discipline": "Computer science",
+ "sourceType": "web",
+ "difficulty": "medium",
+ "why": "Dates in a list; the due time is a rule stated once (every Tuesday at 9pm unless announced otherwise), with one Thursday exception.",
+ "term": {
+  "name": "Fall 2026",
+  "startDate": "2026-08-24",
+  "endDate": "2026-12-18",
+  "week1Start": "2026-08-24",
+  "finalsStart": "2026-12-11",
+  "finalsEnd": "2026-12-18",
+  "timezone": "America/Chicago"
+ },
+ "termNote": "Term dates approximate; only used for the year and week numbers.",
+ "reference": "2026-08-20",
+ "labeledBy": "Labeled by hand from the stored snapshot (source.json), 2026-12-04, before any extractor was run on it.",
+ "items": [
+  {
+   "title": "Homework 0",
+   "date": "2026-09-01",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 1",
+   "date": "2026-09-08",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 2",
+   "date": "2026-09-15",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 3",
+   "date": "2026-09-22",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 4",
+   "date": "2026-10-01",
+   "time": null,
+   "basis": "explicit",
+   "note": "Thursday: an announced exception to the Tuesday 9pm rule; no time given."
+  },
+  {
+   "title": "Homework 5",
+   "date": "2026-10-13",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 6",
+   "date": "2026-10-20",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 7",
+   "date": "2026-10-27",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 8",
+   "date": "2026-11-03",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 9",
+   "date": "2026-11-17",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 10",
+   "date": "2026-12-01",
+   "time": "21:00",
+   "basis": "explicit"
+  },
+  {
+   "title": "Homework 11",
+   "date": "2026-12-08",
+   "time": "21:00",
+   "requirement": "optional",
+   "basis": "explicit",
+   "aliases": [
+    "Homework 11 (optional)"
+   ]
+  }
+ ],
+ "ignore": [
+  {
+   "pattern": "^midterm",
+   "why": "Exams appear only in 'No homework' rows, without their own date or time."
+  }
+ ]
+}

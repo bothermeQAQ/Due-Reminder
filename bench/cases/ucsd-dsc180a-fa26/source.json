@@ -1,0 +1,256 @@
+{
+ "url": "https://dsc-capstone.org/2026-27/",
+ "kind": "web",
+ "repoName": null,
+ "fetchedAt": "2026-12-04T05:42:18.161Z",
+ "warnings": [],
+ "docs": [
+  {
+   "url": "https://dsc-capstone.org/2026-27/",
+   "viewUrl": "https://dsc-capstone.org/2026-27/",
+   "path": null,
+   "title": "Data Science Capstone",
+   "lastModified": "2026-11-24T19:03:26.000Z",
+   "contentHash": "95bf85f20d27a5dd5eff187edf2832793cc5f5e54324b7b8e6f9ebc9392ee2a6",
+   "blocks": [
+    {
+     "text": "Skip to main content",
+     "kind": "line"
+    },
+    {
+     "text": "DSC 180AB",
+     "kind": "line"
+    },
+    {
+     "text": "Data Science Capstone",
+     "kind": "heading",
+     "level": 1
+    },
+    {
+     "text": "DSC 180AB, Fall 2026 and Winter 2027 at UC San Diego",
+     "kind": "paragraph"
+    },
+    {
+     "text": "This is the student-facing course website for the 2026-27 offering of the capstone sequence. See dsc-capstone.org for general information.",
+     "kind": "paragraph"
+    },
+    {
+     "text": "** Note: This schedule is subject to change. We expect this schedule to stabilize by mid Oct for the Fall quarter and by mid-January for the Winter Quarter **",
+     "kind": "paragraph"
+    },
+    {
+     "text": "Fall 2026 Schedule",
+     "kind": "heading",
+     "level": 3
+    },
+    {
+     "text": "0 | Live on Monday, Oct 5 (Subject to finding a venue): Introduction Read the Syllabus AWS Fundamentals: S3 and EC2 |  |  | ",
+     "kind": "table_row",
+     "cells": [
+      "0",
+      "Live on Monday, Oct 5 (Subject to finding a venue): Introduction Read the Syllabus AWS Fundamentals: S3 and EC2",
+      "",
+      "",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "1 | Servers I: Accessing DSMLP | MA 1 (due Oct. 5th) | PA for Week 1 due on Sunday, Oct 4th | ",
+     "kind": "table_row",
+     "cells": [
+      "1",
+      "Servers I: Accessing DSMLP",
+      "MA 1 (due Oct. 5th)",
+      "PA for Week 1 due on Sunday, Oct 4th",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "2 | Servers II: GPUs and Background Tasks |  | As before, Participation questions are due Sunday evening by 11.59pm These are in addition to any tasks or readings your mentor assigned you. | ",
+     "kind": "table_row",
+     "cells": [
+      "2",
+      "Servers II: GPUs and Background Tasks",
+      "",
+      "As before, Participation questions are due Sunday evening by 11.59pm These are in addition to any tasks or readings your mentor assigned you.",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "3 | Software Development for Data Science Watch this video on command-line arguments in Python! |  | ",
+     "kind": "table_row",
+     "cells": [
+      "3",
+      "Software Development for Data Science Watch this video on command-line arguments in Python!",
+      "",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "4 | Effective Communication and Scientific Writing featuring Prof. Benjamin Smarr | MA 2 (due Oct. 26th)",
+     "kind": "table_row",
+     "cells": [
+      "4",
+      "Effective Communication and Scientific Writing featuring Prof. Benjamin Smarr",
+      "MA 2 (due Oct. 26th)"
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "5 | Using Git | MA 3 (due Nov. 2nd) | ",
+     "kind": "table_row",
+     "cells": [
+      "5",
+      "Using Git",
+      "MA 3 (due Nov. 2nd)",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "6 | LaTeX, Markdown, and GitHub Pages (MA 4 due Nov. 9th) |  | The Q1 Project report checkpoint (Report and Code) is due on Friday, Nov 6th | ",
+     "kind": "table_row",
+     "cells": [
+      "6",
+      "LaTeX, Markdown, and GitHub Pages (MA 4 due Nov. 9th)",
+      "",
+      "The Q1 Project report checkpoint (Report and Code) is due on Friday, Nov 6th",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "7 | Environments and Containerization (MA 5 due Nov 16th) |  | ",
+     "kind": "table_row",
+     "cells": [
+      "7",
+      "Environments and Containerization (MA 5 due Nov 16th)",
+      "",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "8 | Agentic Programming (MA 6 due Nov 23rd) |  | TA Checkin for Weeks 8/9. Be ready to pitch your proposal for the Q2 project.",
+     "kind": "table_row",
+     "cells": [
+      "8",
+      "Agentic Programming (MA 6 due Nov 23rd)",
+      "",
+      "TA Checkin for Weeks 8/9. Be ready to pitch your proposal for the Q2 project."
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "9 | Ethics and Values by Prof. David Danks | MA 7 (due Nov. 30th) | Remember that final submissions for Q1 project and Q2 proposal are due by Dec 4th",
+     "kind": "table_row",
+     "cells": [
+      "9",
+      "Ethics and Values by Prof. David Danks",
+      "MA 7 (due Nov. 30th)",
+      "Remember that final submissions for Q1 project and Q2 proposal are due by Dec 4th"
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "9 | Project Management |  | Work on your Q1 project and Q2 project proposal (Due by Dec 4th)",
+     "kind": "table_row",
+     "cells": [
+      "9",
+      "Project Management",
+      "",
+      "Work on your Q1 project and Q2 project proposal (Due by Dec 4th)"
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    },
+    {
+     "text": "10 | No lesson. | Submit your Q1 project as well as the Q2 project proposal (By 11.59pm, Friday, Dec 4th) | ",
+     "kind": "table_row",
+     "cells": [
+      "10",
+      "No lesson.",
+      "Submit your Q1 project as well as the Q2 project proposal (By 11.59pm, Friday, Dec 4th)",
+      ""
+     ],
+     "header": [
+      "Week",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Methodology Lessons and assignments are released on Mondays. Assignments are due on a week later on Mondays at 11:59PM. Participation Assignments are due on each Sunday by 11.59pm",
+      "Domain",
+      "Project"
+     ]
+    }
+   ]
+  }
+ ]
+}

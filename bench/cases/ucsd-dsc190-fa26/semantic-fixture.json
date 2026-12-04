@@ -1,0 +1,394 @@
+{
+ "_note": "SIMULATED. Hand-written contract output that a correct extraction would return for this snapshot. Used only to verify validation, materialization and ingest downstream of a provider. Not model output; not a measure of model accuracy.",
+ "contractVersion": "1.0.0",
+ "obligations": [
+  {
+   "id": "quiz",
+   "title": "Quiz",
+   "kind": "quiz",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "derived",
+   "precision": "datetime",
+   "schedule": {
+    "type": "recurring",
+    "rule": {
+     "frequency": "weekly",
+     "interval": 1,
+     "weekdays": [
+      4
+     ],
+     "meeting": {
+      "meeting": "Discussion",
+      "at": "start"
+     },
+     "durationMinutes": 10,
+     "firstDate": "2026-10-02",
+     "count": 8,
+     "numbering": {
+      "template": "Quiz {n}",
+      "start": 1
+     },
+     "holidays": "unknown",
+     "timeBasis": "meeting"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "There will be 8 weekly quizzes. Each quiz will be held in-person at the beginning of discussion section",
+     "section": "Syllabus › Weekly Quizzes"
+    },
+    {
+     "document": "D2",
+     "quote": "The first quiz is on Friday, October 2."
+    },
+    {
+     "document": "D2",
+     "quote": "each quiz will be timed to take 10 minutes"
+    }
+   ]
+  },
+  {
+   "id": "redemption",
+   "title": "Redemption Quiz",
+   "kind": "quiz",
+   "requirement": "optional",
+   "lifecycle": "tentative",
+   "status": "derived",
+   "precision": "date",
+   "schedule": {
+    "type": "relative",
+    "to": "quiz",
+    "offsetDays": 7,
+    "time": null,
+    "timeBasis": "none"
+   },
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "you'll have an opportunity to improve your score the very next week by taking the redemption quiz. The redemption quiz will also be held during discussion section"
+    },
+    {
+     "document": "D2",
+     "quote": "Details about the redemption quiz will be provided before the first redemption quiz."
+    }
+   ]
+  },
+  {
+   "id": "oral",
+   "title": "Oral exam (instead of weekly quizzes)",
+   "kind": "exam",
+   "requirement": "conditional",
+   "condition": "you choose the oral exam instead of the weekly quizzes",
+   "lifecycle": "scheduled",
+   "status": "derived",
+   "precision": "week",
+   "schedule": {
+    "type": "week",
+    "week": 10,
+    "weekday": null,
+    "time": null,
+    "timeBasis": "none"
+   },
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "you can instead opt to take a single, comprehensive, oral exam with me during Week 10 of the quarter"
+    }
+   ]
+  },
+  {
+   "id": "optin",
+   "title": "Email to choose the oral exam",
+   "kind": "other",
+   "requirement": "conditional",
+   "condition": "you want the oral exam instead of the weekly quizzes",
+   "lifecycle": "scheduled",
+   "status": "derived",
+   "precision": "week",
+   "schedule": {
+    "type": "week",
+    "week": 2,
+    "weekday": null,
+    "time": null,
+    "timeBasis": "none",
+    "boundary": "end"
+   },
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "If you want to do this option, you must let me know via email by the end of Week 2."
+    }
+   ]
+  },
+  {
+   "id": "assignment-01",
+   "title": "Assignment 01: The Haunted Server",
+   "kind": "assignment",
+   "number": "01",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-10-06",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D3",
+     "quote": "Due: Tuesday, October 6 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-02",
+   "title": "Assignment 02: Shell Scripting",
+   "kind": "assignment",
+   "number": "02",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-10-13",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D4",
+     "quote": "Due: Tuesday, October 13 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-03",
+   "title": "Assignment 03: Your Shell Environment",
+   "kind": "assignment",
+   "number": "03",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-10-20",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D5",
+     "quote": "Due: Tuesday, October 20 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-04",
+   "title": "Assignment 04: Collaborating with Git",
+   "kind": "assignment",
+   "number": "04",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-10-27",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D6",
+     "quote": "Due: Tuesday, October 27 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-05",
+   "title": "Assignment 05: GitHub Actions and Pre-commit Hooks",
+   "kind": "assignment",
+   "number": "05",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-11-03",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D7",
+     "quote": "Due: Tuesday, November 3 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-06",
+   "title": "Assignment 06: Natural-Language Date Parser",
+   "kind": "assignment",
+   "number": "06",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-11-10",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D8",
+     "quote": "Due: Tuesday, November 10 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-07",
+   "title": "Assignment 07: Reproducible Data Pipelines",
+   "kind": "assignment",
+   "number": "07",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-11-17",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D9",
+     "quote": "Due: Tuesday, November 17 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "assignment-08",
+   "title": "Assignment 08: Logging Into a Remote Server with SSH",
+   "kind": "assignment",
+   "number": "08",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "datetime",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-11-24",
+     "time": "23:59",
+     "timeBasis": "stated"
+    }
+   },
+   "evidence": [
+    {
+     "document": "D10",
+     "quote": "Due: Tuesday, November 24 at 11:59 PM on Gradescope"
+    }
+   ]
+  },
+  {
+   "id": "final",
+   "title": "Final Project",
+   "kind": "project",
+   "requirement": "required",
+   "lifecycle": "scheduled",
+   "status": "explicit",
+   "precision": "date",
+   "schedule": {
+    "type": "point",
+    "due": {
+     "date": "2026-12-09",
+     "time": null,
+     "timeBasis": "none"
+    }
+   },
+   "late": {
+    "date": "2026-12-10",
+    "time": null,
+    "timeBasis": "none"
+   },
+   "evidence": [
+    {
+     "document": "D11",
+     "quote": "Due: Wednesday, December 9 (Late Deadline: Thursday, December 10)"
+    },
+    {
+     "document": "D2",
+     "quote": "There will be a final project due at the end of the quarter, during finals week."
+    }
+   ]
+  }
+ ],
+ "meetings": [
+  {
+   "name": "Lecture",
+   "weekdays": [
+    1,
+    3
+   ],
+   "start": "17:00",
+   "end": "18:20",
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "Lecture: Tuesdays and Thursdays, 5:00–6:20pm in Coalition Building B17."
+    }
+   ]
+  },
+  {
+   "name": "Discussion",
+   "weekdays": [
+    4
+   ],
+   "start": "16:00",
+   "end": "16:50",
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "Discussion: Fridays, 4:00–4:50pm in Pepper Canyon Hall 121. This is where the weekly quizzes are held."
+    }
+   ]
+  }
+ ],
+ "policies": [
+  {
+   "appliesTo": "assignments",
+   "weekday": 1,
+   "time": "23:59",
+   "evidence": [
+    {
+     "document": "D2",
+     "quote": "they will always be due on Tuesday at 11:59 pm"
+    }
+   ]
+  }
+ ]
+}
