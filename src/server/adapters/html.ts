@@ -34,17 +34,32 @@ export function htmlToBlocks(html: string, opts: { keepLinks?: boolean } = {}): 
     });
   }
 
+  /** Cell text with a space where block elements and line breaks separate words ("Methodology<br>Lessons…"). */
+  const cellText = (c: AnyNode) => {
+    const copy = $(c).clone();
+    copy.find("br").replaceWith(" ");
+    copy.find("p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, section, article, blockquote").each((_, e) => {
+      $(e).prepend(" ").append(" ");
+    });
+    return clean(copy.text());
+  };
   const emitTable = (table: Element) => {
     let header: string[] | undefined;
     $(table)
       .find("tr")
       .each((i, tr) => {
-        const cells = $(tr)
-          .children("th,td")
-          .map((_, c) => clean($(c).text()))
-          .get();
-        if (cells.length === 0) return;
-        const isHeader = $(tr).children("th").length === cells.length || (i === 0 && $(tr).parent().is("thead"));
+        const raw = $(tr).children("th,td").toArray();
+        if (raw.length === 0) return;
+        const isHeader = $(tr).children("th").length === raw.length || (i === 0 && $(tr).parent().is("thead"));
+        // A cell spanning several columns keeps the columns aligned: a header repeats over the columns it
+        // covers, a data cell is followed by empty cells.
+        const cells: string[] = [];
+        for (const c of raw) {
+          const span = Math.min(Math.max(Number($(c).attr("colspan")) || 1, 1), 20);
+          const t = cellText(c);
+          cells.push(t);
+          for (let k = 1; k < span; k++) cells.push(isHeader ? t : "");
+        }
         if (isHeader && !header) {
           header = cells;
           return;

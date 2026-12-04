@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       </header>
       <main className="page-width max-w-[720px] pb-16 pt-6 text-body leading-relaxed text-ink-2 [&_h2]:mb-2 [&_h2]:mt-9 [&_h2]:text-[20px] [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
         <h1 className="text-[34px] font-[650] leading-tight tracking-[-0.03em] text-ink">Privacy</h1>
-        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 2, 2026.</p>
+        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 4, 2026.</p>
         <p className="mt-6">Due Reminder keeps your course deadlines in one list. It stores only what it needs for that, shows no ads, has no analytics or tracking, and never sells data.</p>
 
         <h2>What is stored</h2>
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         <p>If you connect Gmail, access is read-only. The server searches only for course platforms and the course codes you choose. For matched messages, the server keeps identifying details such as the subject and sender, plus short evidence excerpts. Automatic Gmail sync uses built-in rules and does not send email text to an AI provider.</p>
 
         <h2>AI help</h2>
-        <p>Off unless you turn it on in Settings, and only available if the server is set up with an AI provider. When on, the text of syllabi you import may be sent to that provider to find dates. Manually uploaded or pasted email can also be sent for extraction when you enable both AI extraction and the separate email AI permission.</p>
+        <p>Off unless you turn it on in Settings, and only available if the server is set up with an AI provider. When on, the text of syllabi you import and course pages you follow may be sent to that provider to find dates. Manually uploaded or pasted email can also be sent for extraction when you enable both AI extraction and the separate email AI permission.</p>
 
         <h2>On your iPhone</h2>
         <ul>

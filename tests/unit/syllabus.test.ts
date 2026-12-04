@@ -98,3 +98,60 @@ Presentation: Week 10 Thursday`;
     expect(r.meta.termName).toBe("Fall 2026");
   });
 });
+
+describe("schedule rows whose table structure the PDF lost", () => {
+  const fa26 = TERM_PRESETS[0];
+  const read = (text: string) =>
+    byTitle(
+      extractSyllabus(blocksFromPlainText(text, undefined, { mergeWrapped: true }), {
+        reference: DateTime.fromISO("2026-09-24", { zone: fa26.timezone }),
+        timezone: fa26.timezone,
+        term: fa26,
+        sourceType: "syllabus_pdf",
+        fileLabel: "schedule.pdf",
+      }).candidates,
+    );
+
+  it("never reads a week number in front of a date as a time", () => {
+    const t = read("12 Monday, 11/9 Worksheet11\n14 11/30 Review 12/4 Exam 3 (slidesets 1-13)");
+    expect(t["Worksheet11"]).toMatchObject({ dateStatus: "time_assumed", allDay: true });
+    expect(DateTime.fromISO(t["Worksheet11"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-11-09");
+    expect(t["Exam 3"].allDay).toBe(true);
+  });
+
+  it("keeps a stated time", () => {
+    const t = read("Homework 3 due Monday 10/26 at 10\nQuiz 2 on 10/26 10am\nExam 1: 9/22 from 3:00PM to 4:15PM");
+    expect([t["Homework 3"], t["Quiz 2"], t["Exam 1"]].every((c) => c.allDay === false && c.dateStatus === "confirmed")).toBe(true);
+  });
+
+  it("reads an item written on a day line, and keeps that day to it", () => {
+    const t = read("Wednesday, 10/14 HW7\n13 Monday, 11/16 Worksheet12 Monday, 11/16 Project 2");
+    expect(DateTime.fromISO(t["HW7"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-10-14");
+    expect(DateTime.fromISO(t["Project 2"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-11-16");
+  });
+
+  it("does not take an instruction to hand work in for a deadline", () => {
+    expect(Object.keys(read("Week 11\nTurn in worksheets, homeworks and projects on Canvas."))).toEqual([]);
+  });
+
+  it("never reads the date in a merged week-and-date cell as a week number", () => {
+    const blocks = [
+      { kind: "table_row" as const, text: "11/23 Thanksgiving Week", cells: ["11/23 Thanksgiving Week", ""], header: ["Wk Date", "Topics"] },
+      { kind: "paragraph" as const, text: "Reading reflection due by the end of the week." },
+    ];
+    const r = extractSyllabus(blocks, { reference: DateTime.fromISO("2026-09-24", { zone: fa26.timezone }), timezone: fa26.timezone, term: fa26, sourceType: "syllabus_pdf", fileLabel: "schedule.pdf" });
+    expect(r.candidates.filter((c) => c.dateStatus === "week_only")).toEqual([]);
+  });
+
+  it("trusts neither day when a document lists one numbered item on two", () => {
+    const r = extractSyllabus(blocksFromPlainText("10/30 Exam 2 (slidesets 1–9) 11 11/2 Lecture 11: Tuples\nFriday, 10/30: Exam 2", undefined, { mergeWrapped: false }), { reference: DateTime.fromISO("2026-09-24", { zone: fa26.timezone }), timezone: fa26.timezone, term: fa26, sourceType: "syllabus_pdf", fileLabel: "schedule.pdf" });
+    const exams = r.candidates.filter((c) => c.title === "Exam 2");
+    expect(exams.length).toBe(2);
+    expect(exams.every((c) => c.confidence <= 0.5 && c.warnings?.some((w) => /^Also listed for /.test(w)))).toBe(true);
+  });
+
+  it("keeps a date that follows an item number ('Review 12/4')", () => {
+    const t = read("Review 12/4 Exam 3");
+    expect(DateTime.fromISO(t["Exam 3"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-12-04");
+  });
+});

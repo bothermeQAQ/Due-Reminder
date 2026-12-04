@@ -5,7 +5,7 @@ import { importBatches, taskSources, type User } from "../db/schema";
 import { canvasOAuthConfigs } from "../adapters/canvas-api";
 import { googleOAuthConfig } from "../adapters/gmail";
 import { findTesseract } from "../adapters/syllabus";
-import { aiProviderStatus } from "../ai/extract-ai";
+import { semanticStatus } from "../intelligence";
 import { listIntegrations } from "./integrations";
 import type { IntegrationCatalogDTO, IntegrationDTO, IntegrationStatus } from "@/lib/types";
 
@@ -37,7 +37,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
   const gmailCfg = googleOAuthConfig();
   const oauthCanvas = canvasOAuthConfigs();
   const ocr = await findTesseract();
-  const ai = aiProviderStatus();
+  const ai = semanticStatus();
   const demo = user.isDemo;
 
   return [
@@ -104,7 +104,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
       name: "Syllabus PDF",
       summary: "Extract homework, exams, projects and schedules from syllabus PDFs or text.",
       status: "not_connected",
-      statusDetail: `Import-only source · ${imp("syllabus_pdf") + imp("syllabus_text")} file(s) imported · OCR ${ocr ? "available" : "unavailable on this server"}${ai.enabled ? " · AI assist available (opt-in)" : ""}`,
+      statusDetail: `Import-only source · ${imp("syllabus_pdf") + imp("syllabus_text")} file(s) imported · OCR ${ocr ? "available" : "unavailable on this server"}${ai.available ? " · AI assist available (opt-in)" : ""}`,
       methods: [
         { id: "pdf_upload", name: "Upload PDF(s)", description: "Text PDFs and scanned PDFs (OCR). You review every item before it's imported.", available: true, verification: ocr ? "Implemented · Unit tested (text + OCR)" : "Implemented · OCR unavailable here" },
         { id: "syllabus_paste", name: "Paste syllabus text", description: "Copy from a course page or document.", available: true, verification: "Implemented · Unit tested" },

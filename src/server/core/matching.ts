@@ -2,7 +2,7 @@
  * Cross-source matching and conflict policy. Pure functions so they can be unit tested without a
  * database; the ingest engine feeds them the user's current tasks.
  */
-import { extractNumber, normalizeTitle, stripCourseSuffix, tokenContainment, tokenSimilarity, typeFamily, typesCompatible } from "./normalize";
+import { extractNumber, identityTokens, normalizeTitle, stripCourseSuffix, tokenContainment, tokenSimilarity, typeFamily, typesCompatible } from "./normalize";
 import type { Candidate, Intent, SourceType, TaskType } from "./types";
 
 /** How much we trust each source's statement about a deadline. */
@@ -57,6 +57,42 @@ export function distinctCanvasAssignments(left: string[], right: string[]): bool
   });
 }
 
+const SERIES_ITEM = /^(.*?)\b(assignment|homework|problem set|project|lab|quiz|exam|midterm|paper|essay|worksheet|reading|report|presentation|milestone|checkpoint)\s+\d/;
+
+/**
+ * Two numbered series of the same kind told apart by a qualifier ("Methodology Assignment 2" and
+ * "Participation Assignment 2", "Written Homework 3" and "Online Homework 3"): never the same item.
+ * Takes normalized titles.
+ */
+export function differentSeries(a: string, b: string): boolean {
+  const ma = SERIES_ITEM.exec(a);
+  const mb = SERIES_ITEM.exec(b);
+  if (!ma || !mb || ma[2] !== mb[2]) return false;
+  const qa = identityTokens(ma[1]);
+  const qb = identityTokens(mb[1]);
+  return qa.length > 0 && qb.length > 0 && !qa.some((t) => qb.includes(t));
+}
+
+/**
+ * Whether two readings of one source name the same item, from the titles alone: identical once
+ * normalized, or the same number where one title only adds a subtitle ("Assignment 01" and
+ * "Assignment 01: The Haunted Server"). Words before the item word are part of its name:
+ * "Redemption Quiz 1" is not "Quiz 1".
+ */
+export function sameItemTitle(a: { title: string; type: TaskType }, b: { title: string; type: TaskType }): boolean {
+  const ta = stripCourseSuffix(a.title).title;
+  const tb = stripCourseSuffix(b.title).title;
+  const na = normalizeTitle(ta);
+  const nb = normalizeTitle(tb);
+  if (na === nb) return true;
+  if (!typesCompatible(a.type, b.type)) return false;
+  const sa = SERIES_ITEM.exec(na);
+  const sb = SERIES_ITEM.exec(nb);
+  if (sa && sb && (sa[2] !== sb[2] || identityTokens(sa[1]).join(" ") !== identityTokens(sb[1]).join(" "))) return false;
+  const xa = extractNumber(ta);
+  return !!xa && xa === extractNumber(tb) && tokenContainment(na, nb) >= 0.99;
+}
+
 /**
  * Score how likely `cand` describes `task`. Returns null if they can't be the same item
  * (different course, different number, incompatible type).
@@ -78,16 +114,13 @@ export function scoreMatch(
   }
   if (candCourseId && task.courseId && candCourseId !== task.courseId) return null;
   const candTitle = stripCourseSuffix(cand.title).title;
-  const assignmentSeries = (title: string) => title.match(/^(methodology|participation) assignment\b/i)?.[1].toLowerCase();
-  const series = assignmentSeries(candTitle);
-  const otherSeries = assignmentSeries(task.title);
-  if (series && otherSeries && series !== otherSeries) return null;
+  const nc = normalizeTitle(candTitle);
+  if (differentSeries(nc, task.normalizedTitle)) return null;
   const cn = cand.number ?? extractNumber(candTitle);
   const tn = task.taskNumber ?? extractNumber(task.title);
   if (cn && tn && cn.toLowerCase() !== tn.toLowerCase()) return null;
   if (!typesCompatible(cand.type, task.type)) return null;
 
-  const nc = normalizeTitle(candTitle);
   const sim = tokenSimilarity(nc, task.normalizedTitle);
   let score: number;
   if (nc === task.normalizedTitle) {

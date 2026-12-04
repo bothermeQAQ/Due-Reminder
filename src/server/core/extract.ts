@@ -22,6 +22,8 @@ import {
   weekdayInWeek,
 } from "./dates";
 import { cleanTitle, extractNumber, findCourseCodes, inferType, normalizeTitle, typeFamily } from "./normalize";
+import { expandRecurrence } from "./recurrence";
+import { abbreviationsOf, expandTitleAbbreviation, findSeries, policyFor, weekNumbered, type PolicyInfo, type SeriesInfo } from "./series";
 import type { Candidate, DateStatus, Intent, SourceType, TaskType } from "./types";
 import { EXAM_TYPES } from "./types";
 
@@ -131,16 +133,13 @@ function findTitles(text: string): TitleHit[] {
     // Trim trailing words that belong to the sentence, not the title.
     raw = raw.replace(/\s+(?:is|are|will|was|has|have|due|on|by|at|from|for|in|the)\b.*$/i, "");
     const afterHit = text.slice(m.index + m[0].length, m.index + m[0].length + 20);
-    if (/^\s+(review|tutoring|prep|practice|solutions?|study\s+guide|office\s+hours?)\b/i.test(afterHit) || /\b(practice|sample|mock|past)\s+$/i.test(text.slice(Math.max(0, m.index - 12), m.index))) continue;
+    if (/^\s+(review|tutoring|prep|practice|solutions?|study\s+guide|office\s+hours?|management|planning|overview|introduction|intro|guidelines?|rubric|tips|ideas|examples?|resources?|instructions|logistics|policy|policies|grading|template)\b/i.test(afterHit) || /\b(practice|sample|mock|past)\s+$/i.test(text.slice(Math.max(0, m.index - 12), m.index))) continue;
     // "Project 2 Checkpoint", "Paper 1 Proposal": the sub-item word after the number is part of the title.
     // …and so are ranges with what they're for: "Assignment 2-4 resubmissions" is not Assignment 2.
     const tail = text.slice(m.index + m[0].length).match(/^(\s*[-–]\s*\d{1,3})?\s+(checkpoint|milestone|proposal|report|draft|write-?up|presentation|resubmissions?|revisions?|regrades?|corrections?)\b/i);
-    if (tail && /\d\s*$/.test(raw)) raw = `${raw}${(tail[1] ?? "").replace(/\s+/g, "")} ${tail[2]}`;
+    // "Q1 Project report checkpoint": a checkpoint, milestone or draft word right after a title belongs to it.
+    if (tail && (/\d\s*$/.test(raw) || (!tail[1] && /^(checkpoint|milestone|draft)$/i.test(tail[2])))) raw = `${raw}${(tail[1] ?? "").replace(/\s+/g, "")} ${tail[2]}`;
     let title = cleanTitle(raw).replace(/^(midterm\s+\d+)\s+exam$/i, "$1");
-    if (/^ma\s*#?\d/i.test(title)) {
-      if (!/\bmethodology\b/i.test(text) && !/\bdue\b/i.test(text)) continue;
-      title = title.replace(/^ma/i, "Methodology Assignment");
-    }
     if (/^final$/i.test(title)) {
       // "Final Submission", "final draft", "final version" are not the final exam.
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
@@ -174,6 +173,8 @@ function dropRepeatedTitles(hits: TitleHit[]): TitleHit[] {
       const sameFamily = typeFamily(inferType(prev.title)) === typeFamily(inferType(h.title)) || (/^exam$/i.test(prev.title) && EXAM_TYPES.includes(inferType(h.title)));
       const pn = extractNumber(prev.title);
       const hn = extractNumber(h.title);
+      // "The Q1 Project report checkpoint (Report and Code)": the bare "Report" is part of the item just named.
+      if (!hn && out.some((o) => normalizeTitle(o.title).split(" ").length > 1 && ` ${normalizeTitle(o.title)} `.includes(` ${normalizeTitle(h.title)} `))) continue;
       if (sameFamily && (pn === hn || !pn)) {
         // A bare upper-case tag ("EXAM", "QUIZ") gives way to the real name that follows it.
         if (!pn && /^[A-Z]{2,6}$/.test(prev.raw.trim())) out[out.length - 1] = { ...h, index: prev.index };
@@ -484,6 +485,10 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   let weekCtx: number | null = null;
   const docCourseCodes = ctx.course?.code ? [] : findCourseCodes(blocks.slice(0, 30).map((b) => b.text).join(" "));
   const course = ctx.course ?? (docCourseCodes[0] ? { code: docCourseCodes[0] } : null);
+  // Facts stated once for the whole document: recurring series, class meetings, course-wide due times.
+  const docFacts = ctx.mode === "document" ? findSeries(blocks, ctx) : { series: [] as SeriesInfo[], meetings: [], policies: [] as PolicyInfo[] };
+  const abbreviations = abbreviationsOf(blocks);
+  const seriesFamilies = new Set(docFacts.series.map((x) => typeFamily(x.type)));
 
   // The item a section heading names ("### Lab 8", "Final Project Released!"): following lines that say
   // "Was due Monday, Nov 24 at 11:59 PM" or "Checkpoint 1: Thursday…" belong to it.
@@ -491,11 +496,12 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   let dayCtx: FoundDate | null = null;
   const SUB_ITEM = /^(checkpoint|milestone|part|phase|proposal|report|draft|write-?up|presentation|submission|final submission|demo)\b/i;
 
-  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false) => {
+  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false, column?: string) => {
     if (/\b\d+\s+(?:hours?|days?)\s+(?:after|before)\s+(?:the\s+)?(?:due date|deadline)[.!]?$/i.test(segment)) return;
     if (/\bsection:\s*problem set\s+\d+,?\s+questions?\s+\d/i.test(segment) && !/\b(?:due|submit)\b/i.test(segment)) return;
     if (/^\s*(?:midterm(?:\s+\d+)?(?:\s+exam)?|final\s+exam)\s+review\s*:/i.test(segment)) return;
-    let titles = dropRepeatedTitles(findTitles(segment));
+    // "PA 1", "MA 4": spelled out when the document or the column heading defines the abbreviation.
+    let titles = dropRepeatedTitles(findTitles(segment)).map((t) => ({ ...t, title: expandTitleAbbreviation(t.title, abbreviations, column) }));
     const parts: Array<{ title: string | null; text: string; titleIndex: number; weak?: boolean }> = [];
     if (section && block.kind !== "heading" && block.kind !== "table_row") {
       // Qualify sub-items with their section: "Checkpoint 1" under "Final Project" → "Final Project: Checkpoint 1".
@@ -546,18 +552,22 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         // sentence explicitly states one.
         const explicit = findDates(part.text, ctx).some((d) => d.dayCertain);
         const isExamType = EXAM_TYPES.includes(type);
-        if (isExamType ? !explicit : !(/\b(due|deadline)\b/i.test(part.text) && (explicit || (resolved && resolved.status !== "derived")))) continue;
+        // "Submit your Q1 project … (By 11.59pm, Friday, Dec 4th)": an instruction to hand something in is a
+        // deadline when it gives a date ("Turn in worksheets, homeworks and projects on Canvas" gives none).
+        const dueWord = /\b(due|deadline)\b/i.test(part.text);
+        const submitWithDate = explicit && /^\W*(submit|turn\s+in|hand\s+in)\b/i.test(segment);
+        if (isExamType ? !explicit : !((dueWord && (explicit || (resolved && resolved.status !== "derived"))) || submitWithDate)) continue;
       }
       if (!resolved && !intentful) {
         // Recurrence: "Reading responses due every Sunday at 11:59pm".
         const rec = findRecurrence(part.text);
-        if (rec) emitRecurring(part.title, type, part.text, block, rec);
+        if (rec && !seriesFamilies.has(typeFamily(type))) emitRecurring(part.title, type, part.text, block, rec);
         continue;
       }
       // Avoid treating a document's recurrence sentence as a single due date.
       const rec = findRecurrence(part.text);
       if (rec && resolved && resolved.status === "derived" && ctx.mode === "document") {
-        emitRecurring(part.title, type, part.text, block, rec);
+        if (!seriesFamilies.has(typeFamily(type))) emitRecurring(part.title, type, part.text, block, rec);
         continue;
       }
       const norm = normalizeTitle(part.title);
@@ -655,6 +665,69 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     });
   };
 
+  /** A series the document states across sentences or blocks ("8 weekly quizzes … the first quiz is on Friday, October 2"). */
+  const emitSeries = (info: SeriesInfo) => {
+    const hhmm = info.time ? `${String(info.time.hour).padStart(2, "0")}:${String(info.time.minute).padStart(2, "0")}` : null;
+    const x = expandRecurrence(
+      {
+        frequency: "weekly",
+        weekdays: info.weekdays,
+        time: hhmm,
+        durationMinutes: info.durationMinutes,
+        firstDate: info.firstDate,
+        firstWeek: info.firstWeek,
+        count: info.count,
+        numbering: info.numbered ? { template: `${info.base} {n}`, start: 1 } : null,
+        // A class meeting may not happen on a holiday; a submission deadline usually still stands.
+        holidays: info.timeBasis === "meeting" ? "unknown" : "keep",
+      },
+      { timezone: ctx.timezone, term: ctx.term },
+    );
+    const seriesKey = info.numbered ? `${normalizeTitle(info.base)}:series` : `${normalizeTitle(info.base)}:each:${info.weekdays.join("")}`;
+    const evidence = info.evidence.join(" · ").slice(0, 600);
+    const isExam = EXAM_TYPES.includes(info.type);
+    const common = {
+      sourceType: ctx.sourceType,
+      course: course ?? undefined,
+      type: info.type,
+      timezone: ctx.timezone,
+      evidence,
+      evidenceLocation: { ...(ctx.evidenceLocationBase ?? {}), ...(blocks[info.block]?.page ? { page: blocks[info.block].page } : {}) },
+      evidenceAt: ctx.evidenceAt ?? null,
+      sourceUrl: ctx.sourceUrl ?? null,
+      sourceLabel: ctx.sourceLabel,
+      seriesKey,
+      requirement: info.optional ? ("optional" as const) : undefined,
+      extractor: "rules" as const,
+    };
+    if (!x.occurrences.length) {
+      candidates.push({ ...common, externalId: `${ctx.externalIdPrefix}:${seriesKey}`, title: `${info.base} (weekly)`, dateStatus: "tbd", dateText: null, allDay: true, confidence: 0.4, warnings: x.issues.slice(0, 2) });
+      return;
+    }
+    for (const o of x.occurrences) {
+      const at = o.hasTime ? o.at : isExam ? o.at.startOf("day") : o.at;
+      const warnings: string[] = [];
+      if (o.basis === "derived") warnings.push("Date follows the course's recurring schedule.");
+      if (x.endFrom === "term") warnings.push("The source doesn't say when this series ends.");
+      warnings.push(...o.notes);
+      candidates.push({
+        ...common,
+        externalId: `${ctx.externalIdPrefix}:${seriesKey}:${o.key}`,
+        title: info.numbered ? `${info.base} ${o.number}` : `${info.base} (${o.at.toFormat("LLL d")})`,
+        number: info.numbered ? String(o.number) : null,
+        dueAt: toIso(at),
+        startAt: isExam && o.hasTime ? toIso(o.at) : null,
+        endAt: o.end ? toIso(o.end) : null,
+        allDay: !o.hasTime,
+        dateStatus: o.basis === "explicit" ? (o.hasTime ? "confirmed" : "time_assumed") : "derived",
+        dateText: null,
+        intent: o.state === "cancelled" ? "cancellation" : undefined,
+        confidence: o.state === "holiday" ? 0.4 : o.basis === "explicit" ? 0.75 : x.resolution === "resolved" ? 0.7 : 0.45,
+        warnings,
+      });
+    }
+  };
+
   let tableCols: TableColumns | null = null;
   let lastHeader: string[] | undefined;
   for (const block of blocks) {
@@ -668,8 +741,10 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     if (block.kind !== "heading" && block.kind !== "table_row" && text.length <= 28) {
       const only = findDates(text, ctx);
       // Nothing but the date may be on the line ("Fri Oct 10", "Monday, Nov 3") — "Exam 02 on Saturday, Dec 06" is an item.
-      const rest = only.length === 1 ? normalizeDateText(text).replace(only[0].text, "").replace(/[^A-Za-z]/g, "") : "x";
-      if (only.length === 1 && only[0].dayCertain && rest.length <= 2) {
+      const remainder = only.length === 1 ? normalizeDateText(text).replace(only[0].text, "") : "x";
+      const rest = remainder.replace(/[^A-Za-z]/g, "");
+      // "Wednesday, 10/14 HW7" is an item on that day, not a day line ("Th 10/8" is one).
+      if (only.length === 1 && only[0].dayCertain && rest.length <= 2 && !/\d/.test(remainder)) {
         dayCtx = only[0];
         continue;
       }
@@ -689,8 +764,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       }
       const cols = tableCols!;
       if (cols.week !== undefined) {
-        const n = (block.cells[cols.week] ?? "").match(/\d{1,2}/);
-        if (n) weekCtx = Number(n[0]);
+        // The week number, not the start of a date in a merged "Wk Date" column ("11/23" is not week 11).
+        const n = (block.cells[cols.week] ?? "").match(/^\D*?(\d{1,2})\b(?!\s*[/.-]\s*\d)/);
+        if (n) weekCtx = Number(n[1]);
       }
       let rowDate: FoundDate | null = null;
       if (cols.date !== undefined && block.cells[cols.date]) rowDate = findDates(block.cells[cols.date], ctx)[0] ?? null;
@@ -710,36 +786,17 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         const isDueCol = cols.due.includes(ci) && /\b(due|deadline|deliverable|what'?s due|assignment|homework|hw)\b/i.test(block.header[ci] ?? "");
         for (const item of cell.split(/\s*(?:<br>|\n|;|•)\s*/)) {
           if (!item.trim()) continue;
-          // A numbered participation row uses PA as defined by this table's header.
-          const participation = item.match(/^PA for Week (\d{1,2}) due (.+)$/i);
-          const participationPolicy = block.header.join(" ").match(/Participation Assignments are due on each (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) by (\d{1,2}[.:]\d{2}\s*[ap]m)/i);
-          if (participation && participationPolicy) {
-            const due = findDates(participation[2], ctx)[0];
-            const sameDay = due?.dayCertain && due.at.setLocale("en").toFormat("cccc").toLowerCase() === participationPolicy[1].toLowerCase();
-            const time = sameDay && !due.hasTime ? " at " + participationPolicy[2].replace(".", ":") : "";
-            const first = candidates.length;
-            emit(`Participation Assignment ${participation[1]} due ${participation[2]}${time}`, block, rowDate, isDueCol);
-            for (const c of candidates.slice(first)) c.evidence = item + " · " + participationPolicy[0];
-            continue;
-          }
-          // Some schedules declare the deadline time once in the table header.
-          // Apply it only to numbered methodology assignments when the weekday agrees.
-          const policy = block.header.join(" ").match(/assignments are due[^.!?]{0,55}?on (Mondays|Tuesdays|Wednesdays|Thursdays|Fridays|Saturdays|Sundays) at (\d{1,2}:\d{2}\s*[ap]m)/i);
-          const date = policy && /\bMA\s*\d+\b/i.test(item) ? findDates(item, ctx)[0] : null;
-          if (policy && date?.dayCertain && !date.hasTime && date.at.setLocale("en").toFormat("cccc").toLowerCase() === policy[1].slice(0, -1).toLowerCase()) {
-            const before = candidates.length;
-            emit(item.trim() + " at " + policy[2], block, rowDate, isDueCol);
-            for (const c of candidates.slice(before)) c.evidence = item.trim() + " · " + policy[0];
-          } else {
-            emit(item.trim(), block, rowDate, isDueCol);
-          }
+          emit(weekNumbered(item.trim(), abbreviations), block, rowDate, isDueCol, false, block.header[ci]);
         }
       }
       continue;
     }
-    for (const seg of segmentsOf(text)) emit(seg, block, dayCtx, false, dayCtx !== null);
+    for (const seg of segmentsOf(text)) emit(weekNumbered(seg, abbreviations), block, dayCtx, false, dayCtx !== null);
   }
-  return { candidates: pruneRedundantSeries(dedupeWithinDocument(candidates)), warnings };
+  for (const s of docFacts.series) emitSeries(s);
+  reconcileSeries(candidates);
+  applyPolicies(candidates, docFacts.policies);
+  return { candidates: flagConflictingDays(pruneRedundantSeries(dedupeWithinDocument(candidates))), warnings };
 }
 
 /**
@@ -749,7 +806,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
  */
 export function pruneRedundantSeries(cands: Candidate[]): Candidate[] {
   const series = new Map<string, Candidate[]>();
-  for (const c of cands) if (c.seriesKey) series.set(c.seriesKey, [...(series.get(c.seriesKey) ?? []), c]);
+  for (const c of cands) if (c.seriesKey && !isDocumentSeries(c)) series.set(c.seriesKey, [...(series.get(c.seriesKey) ?? []), c]);
   if (series.size === 0) return cands;
   const explicit = cands.filter((c) => !c.seriesKey && c.dueAt);
   const drop = new Set<string>();
@@ -762,13 +819,107 @@ export function pruneRedundantSeries(cands: Candidate[]): Candidate[] {
   return cands.filter((c) => !c.seriesKey || !drop.has(c.seriesKey));
 }
 
+const localDay = (c: Candidate) => DateTime.fromISO(c.dueAt!, { zone: c.timezone ?? "UTC" }).toISODate();
+const isDocumentSeries = (c: Candidate) => !!c.seriesKey && /:(series|each:\d+)$/.test(c.seriesKey);
+
+/**
+ * Explicit items and a document series that describe the same occurrence become one candidate. An
+ * item the source lists by name ("Participation Assignment 1", "Quiz 3") keeps its identity and its
+ * stated date, and gains the series' time when it has none. An unnamed mention ("The first quiz is
+ * on Friday, October 2") becomes the numbered occurrence it describes (Quiz 1). A placeholder for a
+ * series whose weeks are unknown goes away once explicit items of that kind exist.
+ */
+export function reconcileSeries(cands: Candidate[]): void {
+  for (const o of cands.filter((c) => isDocumentSeries(c) && c.dueAt)) {
+    const fam = typeFamily(o.type);
+    const match = cands.find((c) => !c.seriesKey && c.dueAt && typeFamily(c.type) === fam && (o.number && c.number ? c.number === o.number : localDay(c) === localDay(o)));
+    if (!match) continue;
+    const timed = !o.allDay && o.dueAt;
+    if (match.number || !o.number) {
+      // The named item stays; the series lends it the time the source gives for every occurrence.
+      if (match.allDay && match.dateStatus === "time_assumed" && timed && localDay(match) === localDay(o)) {
+        match.dueAt = o.dueAt;
+        match.startAt = o.startAt ?? match.startAt;
+        match.endAt = o.endAt ?? match.endAt;
+        match.allDay = false;
+        match.dateStatus = "confirmed";
+        match.warnings = (match.warnings ?? []).filter((w) => !/no time given|time not stated|time not specified/i.test(w));
+        match.evidence = `${match.evidence} · ${o.evidence}`.slice(0, 2000);
+      }
+      cands.splice(cands.indexOf(o), 1);
+      continue;
+    }
+    // An unnamed mention of one occurrence: the occurrence takes its stated date (and time, if any).
+    if (localDay(match) !== localDay(o) || (!match.allDay && match.dueAt !== o.dueAt)) {
+      o.dueAt = match.dueAt;
+      o.startAt = match.startAt;
+      o.endAt = match.endAt;
+      o.allDay = match.allDay;
+    }
+    if (o.dateStatus === "derived") o.dateStatus = o.allDay ? "time_assumed" : "confirmed";
+    o.confidence = Math.max(o.confidence, Math.min(match.confidence, 0.75));
+    o.warnings = (o.warnings ?? []).filter((w) => !/recurring schedule/.test(w));
+    o.evidence = `${match.evidence} · ${o.evidence}`.slice(0, 2000);
+    // A student who imported the single mention keeps that task: it becomes this occurrence.
+    o.previousExternalIds = [...new Set([...(o.previousExternalIds ?? []), match.externalId, ...(match.previousExternalIds ?? [])])].slice(0, 5);
+    cands.splice(cands.indexOf(match), 1);
+  }
+  for (const p of cands.filter((c) => isDocumentSeries(c) && !c.dueAt && c.dateStatus === "tbd")) {
+    if (cands.some((c) => c !== p && !isDocumentSeries(c) && c.dueAt && typeFamily(c.type) === typeFamily(p.type))) cands.splice(cands.indexOf(p), 1);
+  }
+}
+
+/** A course-wide due time ("Assignments are due on Mondays at 11:59PM") gives a time to items listed without one. */
+export function applyPolicies(cands: Candidate[], policies: PolicyInfo[]): void {
+  if (!policies.length) return;
+  for (const c of cands) {
+    if (c.dateStatus !== "time_assumed" || !c.allDay || !c.dueAt || EXAM_TYPES.includes(c.type)) continue;
+    const day = DateTime.fromISO(c.dueAt, { zone: c.timezone ?? "UTC" });
+    const p = policyFor(policies, c.title, c.type, day.weekday - 1);
+    if (!p || (p.weekday !== null && p.weekday !== day.weekday - 1)) continue;
+    c.dueAt = toIso(day.set({ hour: p.time.hour, minute: p.time.minute, second: 0, millisecond: 0 }));
+    c.allDay = false;
+    c.dateStatus = "confirmed";
+    c.dateText = null;
+    c.confidence = Math.min(0.9, Number((c.confidence + 0.1).toFixed(2)));
+    c.warnings = (c.warnings ?? []).filter((w) => !/no time given|time not specified/i.test(w));
+    if (!c.evidence.includes(p.evidence)) c.evidence = `${c.evidence} · ${p.evidence}`.slice(0, 2000);
+  }
+}
+
+/**
+ * One numbered item listed on two different days in a document ("Exam 2" in a run-on schedule line
+ * and again in the deliverables table): neither day is trusted, and each names the other for Review.
+ */
+function flagConflictingDays(cands: Candidate[]): Candidate[] {
+  const day = (c: Candidate) => DateTime.fromISO(c.dueAt!, { zone: c.timezone ?? "UTC" }).toISODate()!;
+  const groups = new Map<string, Candidate[]>();
+  for (const c of cands) {
+    if (!c.dueAt || c.seriesKey || !extractNumber(c.title)) continue;
+    const k = normalizeTitle(c.title);
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  }
+  for (const g of groups.values()) {
+    const days = [...new Set(g.map(day))];
+    if (days.length < 2) continue;
+    for (const c of g) {
+      const others = days.filter((d) => d !== day(c)).map((d) => DateTime.fromISO(d).toFormat("LLL d"));
+      c.confidence = Math.min(c.confidence, 0.5);
+      c.warnings = [...(c.warnings ?? []), `Also listed for ${others.join(", ")}.`];
+    }
+  }
+  return cands;
+}
+
 /** Same title + same due date twice in one document → keep the most confident. */
 function dedupeWithinDocument(cands: Candidate[]): Candidate[] {
   const byKey = new Map<string, Candidate>();
   for (const c of cands) {
     const k = `${normalizeTitle(c.title)}|${c.dueAt ?? c.dateText ?? ""}`;
     const prev = byKey.get(k);
-    if (!prev || c.confidence > prev.confidence) byKey.set(k, c);
+    // A stated time beats "end of day" for the same moment, then the more confident reading.
+    const better = !prev || (prev.allDay && !c.allDay) || (prev.allDay === c.allDay && c.confidence > prev.confidence);
+    if (better) byKey.set(k, c);
   }
   // Collapse "#2" duplicates that resolved to the same task with no date into the dated one.
   let out = [...byKey.values()];
@@ -781,6 +932,12 @@ function dedupeWithinDocument(cands: Candidate[]): Candidate[] {
   const localDayKey = (c: Candidate) => normalizeTitle(c.title) + "|" + DateTime.fromISO(c.dueAt!, { zone: c.timezone }).toISODate();
   const timed = new Set(out.filter(c => c.dueAt && !c.allDay).map(localDayKey));
   out = out.filter(c => !c.dueAt || !c.allDay || !timed.has(localDayKey(c)));
+  // A bare "Proposal" and "Project Proposal" due the same day in one document are one item.
+  out = out.filter((c) => {
+    const n = normalizeTitle(c.title);
+    if (!c.dueAt || c.number || n.includes(" ")) return true;
+    return !out.some((d) => d !== c && d.dueAt && typeFamily(d.type) === typeFamily(c.type) && localDayKey(d).split("|")[1] === localDayKey(c).split("|")[1] && ` ${normalizeTitle(d.title)} `.includes(` ${n} `) && normalizeTitle(d.title) !== n);
+  });
   const dated = new Set(out.filter((c) => c.dueAt).map((c) => normalizeTitle(c.title)));
   return out.filter((c) => c.dueAt || c.startAt || !dated.has(normalizeTitle(c.title)) || c.seriesKey);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestMatch, decideDueChange, scoreMatch, type MatchableTask } from "../../src/server/core/matching";
+import { bestMatch, decideDueChange, differentSeries, sameItemTitle, scoreMatch, type MatchableTask } from "../../src/server/core/matching";
 import { extractNumber, normalizeCourseCode, normalizeTitle, inferType } from "../../src/server/core/normalize";
 
 const task = (over: Partial<MatchableTask>): MatchableTask => ({ id: "t", courseId: "c1", title: "", normalizedTitle: "", taskNumber: null, type: "assignment", dueAt: null, deletedAt: null, crossKeys: [], ...over });
@@ -45,6 +45,22 @@ describe("matching", () => {
   });
   it("quiz and project with same number are not merged", () => {
     expect(scoreMatch({ title: "Quiz 2", type: "quiz" }, "c1", T("Project 2", { type: "project" }))).toBeNull();
+  });
+  it("keeps two qualified series of the same kind apart, whatever the qualifier", () => {
+    expect(scoreMatch({ title: "Participation Assignment 2", type: "assignment" }, "c1", T("Methodology Assignment 2"))).toBeNull();
+    expect(scoreMatch({ title: "Written Homework 3", type: "homework" }, "c1", T("Online Homework 3"))).toBeNull();
+    expect(scoreMatch({ title: "Lab Quiz 1", type: "quiz" }, "c1", T("Lecture Quiz 1"))).toBeNull();
+    // A qualifier on one side only is still the same item.
+    expect(scoreMatch({ title: "Homework 3", type: "homework" }, "c1", T("Written Homework 3"))).not.toBeNull();
+    expect(differentSeries(normalizeTitle("Group Project 2"), normalizeTitle("Project 2: Proposal"))).toBe(false);
+  });
+  it("tells from titles alone when two readings name the same item", () => {
+    expect(sameItemTitle({ title: "Assignment 01", type: "assignment" }, { title: "Assignment 01: The Haunted Server", type: "assignment" })).toBe(true);
+    expect(sameItemTitle({ title: "HW3", type: "homework" }, { title: "Homework 3", type: "homework" })).toBe(true);
+    expect(sameItemTitle({ title: "Quiz 1", type: "quiz" }, { title: "Quiz 10", type: "quiz" })).toBe(false);
+    expect(sameItemTitle({ title: "Quiz 1", type: "quiz" }, { title: "Redemption Quiz 1", type: "quiz" })).toBe(false);
+    expect(sameItemTitle({ title: "Participation Assignment 2", type: "assignment" }, { title: "Methodology Assignment 2", type: "assignment" })).toBe(false);
+    expect(sameItemTitle({ title: "Project", type: "project" }, { title: "Project Proposal", type: "project" })).toBe(false);
   });
 });
 

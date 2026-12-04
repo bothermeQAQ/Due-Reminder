@@ -1,7 +1,8 @@
 /**
  * Published term calendars, offered only to students who say they attend that school (no account
  * starts with any school's calendar). UCSD dates verified against the official
- * "Academic and Administrative Calendar 2026–2027" (blink.ucsd.edu, last updated 2026-10-07).
+ * "Academic and Administrative Calendar 2026–2027" (blink.ucsd.edu, last updated 2026-10-07),
+ * holidays included (checked again 2026-12-03).
  * Everyone else enters their own term dates (start/end, when week 1 begins, an optional finals window).
  */
 import { DateTime } from "luxon";
@@ -28,6 +29,11 @@ export const TERM_PRESETS: TermPreset[] = [
     finalsStart: "2026-12-05",
     finalsEnd: "2026-12-12",
     timezone: "America/Los_Angeles",
+    holidays: [
+      { date: "2026-11-11", name: "Veterans Day" },
+      { date: "2026-11-26", name: "Thanksgiving" },
+      { date: "2026-11-27", name: "Thanksgiving" },
+    ],
   },
   {
     id: "ucsd-wi27",
@@ -39,6 +45,10 @@ export const TERM_PRESETS: TermPreset[] = [
     finalsStart: "2027-03-13",
     finalsEnd: "2027-03-20",
     timezone: "America/Los_Angeles",
+    holidays: [
+      { date: "2027-01-18", name: "Martin Luther King Jr. Day" },
+      { date: "2027-02-15", name: "Presidents' Day" },
+    ],
   },
   {
     id: "ucsd-sp27",
@@ -50,6 +60,10 @@ export const TERM_PRESETS: TermPreset[] = [
     finalsStart: "2027-06-05",
     finalsEnd: "2027-06-11",
     timezone: "America/Los_Angeles",
+    holidays: [
+      { date: "2027-03-26", name: "Farmworkers Day" },
+      { date: "2027-05-31", name: "Memorial Day" },
+    ],
   },
 ];
 

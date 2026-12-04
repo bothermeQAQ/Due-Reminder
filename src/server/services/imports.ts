@@ -145,6 +145,9 @@ export async function routeCandidates(
       if ((c.sourceType === "web" || c.sourceType === "github" || c.sourceType === "schedule_table") && p.canSeparate) review.push(c);
       // Forum emails carry student posts too: a student's guess must never move a deadline on its own.
       else if (c.evidenceLocation?.forum && p.action !== "unchanged") review.push(c);
+      // A semantic reading, and optional or conditional work, is a suggestion until the student accepts it,
+      // whatever the auto-import threshold.
+      else if ((c.extractor === "semantic" || (c.requirement && c.requirement !== "required")) && p.action !== "unchanged") review.push(c);
       else if (c.extractor === "structured" || c.confidence >= threshold) auto.push(c);
       else if (known && (c.confidence >= 0.6 || p.action === "unchanged")) auto.push(c);
       else if (p.action === "skipped_no_match" || p.action === "invalid") return;

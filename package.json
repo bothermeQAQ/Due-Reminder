@@ -29,10 +29,11 @@
     "local": "npm run db:migrate && next build && ENABLE_INPROCESS_SCHEDULER=true next start --port 3000",
     "local:start": "ENABLE_INPROCESS_SCHEDULER=true next start --port 3000",
     "backup": "tsx scripts/backup.ts",
-    "restore": "tsx scripts/backup.ts restore"
+    "restore": "tsx scripts/backup.ts restore",
+    "bench": "tsx scripts/bench.ts",
+    "bench:snapshot": "tsx scripts/bench-snapshot.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@napi-rs/canvas": "^1.2.1",
     "cheerio": "^1.2.0",

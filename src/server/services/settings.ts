@@ -13,7 +13,7 @@ import { schoolById } from "../core/schools";
 import { canvasOAuthConfigs } from "../adapters/canvas-api";
 import { googleOAuthConfig } from "../adapters/gmail";
 import { findTesseract } from "../adapters/syllabus";
-import { aiProviderStatus } from "../ai/extract-ai";
+import { semanticConfig, semanticStatus } from "../intelligence";
 import { emailConfigured, pushConfigured } from "../notifications/channels";
 import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
 import { COURSE_COLORS } from "@/lib/course-colors";
@@ -30,7 +30,7 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
   let [s] = await db.select().from(userSettings).where(eq(userSettings.userId, user.id));
   if (!s) [s] = await db.insert(userSettings).values({ userId: user.id }).returning();
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id));
-  const ai = aiProviderStatus();
+  const ai = semanticStatus();
   return {
     user: { id: user.id, email: user.email, name: user.name, timezone: user.timezone, isDemo: user.isDemo, demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null },
     reminderOffsets: s.reminderOffsets,
@@ -55,8 +55,8 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
       emailConfigured: emailConfigured(),
       pushConfigured: pushConfigured(),
       vapidPublicKey: pushConfigured() ? process.env.VAPID_PUBLIC_KEY! : null,
-      aiConfigured: ai.enabled,
-      aiModel: ai.model,
+      aiConfigured: ai.available,
+      aiService: ai.available ? semanticConfig().serviceLabel : null,
       ocrAvailable: !!(await findTesseract()),
       gmailConfigured: !!googleOAuthConfig(),
       canvasOAuthInstances: canvasOAuthConfigs().map((c) => c.baseUrl),
@@ -181,7 +181,7 @@ export async function createTerm(db: DB, user: User, input: z.infer<typeof termI
   if (v.startDate > v.endDate) throw new ApiError(400, "Start date must be before end date.");
   const [t] = await db
     .insert(terms)
-    .values({ userId: user.id, name: v.name, startDate: v.startDate, endDate: v.endDate, week1Start: v.week1Start ?? null, finalsStart: v.finalsStart ?? null, finalsEnd: v.finalsEnd ?? null, timezone: v.timezone ?? user.timezone })
+    .values({ userId: user.id, name: v.name, startDate: v.startDate, endDate: v.endDate, week1Start: v.week1Start ?? null, finalsStart: v.finalsStart ?? null, finalsEnd: v.finalsEnd ?? null, timezone: v.timezone ?? user.timezone, holidays: preset?.holidays ?? null })
     .returning();
   if (input.makeCurrent !== false) await db.update(userSettings).set({ currentTermId: t.id }).where(eq(userSettings.userId, user.id));
   return termDTO(t);

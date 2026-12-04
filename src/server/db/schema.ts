@@ -112,6 +112,8 @@ export const terms = pgTable(
     finalsStart: date("finals_start", { mode: "string" }),
     finalsEnd: date("finals_end", { mode: "string" }),
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
+    /** Days without instruction (from the school's calendar), so a recurring date on one is flagged. */
+    holidays: jsonb("holidays").$type<Array<{ date: string; name: string }> | null>(),
     createdAt: createdAt(),
   },
   (t) => [index("terms_user_idx").on(t.userId)],
@@ -166,6 +168,154 @@ export const courseMerges = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("course_merges_user_idx").on(t.userId)],
+);
+
+// ─────────────────────────── Shared course intelligence ───────────────────────────
+//
+// Public course materials are fetched and understood once and reused by every student who follows
+// them. Nothing here is user data: private sources (a personal sheet, an upload, an email) never get
+// a public source, and their extraction runs carry the owner's user_id and are deleted with them.
+// A user's tasks stay in `tasks`; these tables only feed them.
+
+/**
+ * One course as taught in one term (and section, when the source names one). The key includes the
+ * term, so Fall 2026 and Winter 2027 of the same course are never the same offering.
+ */
+export const courseOfferings = pgTable(
+  "course_offerings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** institution|term|course|section, normalised. */
+    offeringKey: text("offering_key").notNull(),
+    institution: text("institution"),
+    termName: text("term_name").notNull(),
+    courseCode: text("course_code").notNull(),
+    courseName: text("course_name"),
+    section: text("section"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("course_offerings_key_idx").on(t.offeringKey)],
+);
+
+/** A public course page or repository, fetched once for everyone who follows it. */
+export const publicSources = pgTable(
+  "public_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Normalised URL (no fragment, no tracking parameters). Never holds credentials. */
+    canonicalUrl: text("canonical_url").notNull(),
+    kind: text("kind").notNull(),
+    offeringId: uuid("offering_id").references(() => courseOfferings.id, { onDelete: "set null" }),
+    /** Not a foreign key (the version row references this one). */
+    currentVersionId: uuid("current_version_id"),
+    lastFetchedAt: ts("last_fetched_at"),
+    lastError: text("last_error"),
+    consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+    /** Lease that lets one sync fetch the source while the others reuse what it stores. */
+    fetchLeaseUntil: ts("fetch_lease_until"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("public_sources_url_idx").on(t.canonicalUrl)],
+);
+
+/** One distinct content of a public source. A fetch that finds the same content adds no row. */
+export const sourceVersions = pgTable(
+  "source_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceId: uuid("source_id")
+      .notNull()
+      .references(() => publicSources.id, { onDelete: "cascade" }),
+    contentHash: text("content_hash").notNull(),
+    /** The fetched documents, structure preserved (blocks, tables), as the extractors read them. */
+    documents: jsonb("documents").$type<unknown[]>().notNull(),
+    warnings: jsonb("warnings").$type<string[]>().notNull().default([]),
+    repoName: text("repo_name"),
+    fetchedAt: ts("fetched_at").notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("source_versions_hash_idx").on(t.sourceId, t.contentHash), index("source_versions_source_idx").on(t.sourceId, t.fetchedAt)],
+);
+
+/**
+ * One extraction of one source version under one context and one set of versions. It is both the
+ * cache (cache_key is unique, and a succeeded run is reused) and the job (status, attempts, lease).
+ * A failed run is never served from the cache: it is retried or replaced.
+ */
+export const extractionRuns = pgTable(
+  "extraction_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Hash of the content, context, extractor, contract/instructions/processing/rules versions, provider and model. */
+    cacheKey: text("cache_key").notNull(),
+    /** public: shared by every subscriber of the source. private: one user's source; user_id is set. */
+    scope: text("scope").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id").references(() => publicSources.id, { onDelete: "cascade" }),
+    sourceVersionId: uuid("source_version_id").references(() => sourceVersions.id, { onDelete: "cascade" }),
+    contentHash: text("content_hash").notNull(),
+    /** rules | semantic */
+    extractor: text("extractor").notNull(),
+    contractVersion: text("contract_version"),
+    instructionsVersion: text("instructions_version"),
+    processingVersion: text("processing_version").notNull(),
+    rulesVersion: text("rules_version").notNull(),
+    provider: text("provider"),
+    model: text("model"),
+    /** Time zone and term the run used: the same page read for another term is another run. */
+    context: jsonb("context").$type<Record<string, unknown>>().notNull(),
+    /** pending | running | succeeded | failed | skipped */
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    leaseUntil: ts("lease_until"),
+    nextAttemptAt: ts("next_attempt_at"),
+    errorKind: text("error_kind"),
+    error: text("error"),
+    result: jsonb("result").$type<Record<string, unknown> | null>(),
+    /** Provider-reported usage only; never estimated. */
+    usage: jsonb("usage").$type<Record<string, unknown> | null>(),
+    timings: jsonb("timings").$type<Record<string, unknown> | null>(),
+    createdAt: createdAt(),
+    startedAt: ts("started_at"),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [
+    uniqueIndex("extraction_runs_cache_key_idx").on(t.cacheKey),
+    index("extraction_runs_queue_idx").on(t.status, t.nextAttemptAt),
+    index("extraction_runs_source_idx").on(t.sourceId, t.createdAt),
+    index("extraction_runs_user_idx").on(t.userId),
+  ],
+);
+
+/**
+ * The obligations one run found, one row per dated item (a recurring rule's occurrences each get a
+ * row; `rule` keeps the rule). Comparing two runs' rows is how changes to a source are detected.
+ */
+export const sourceObligations = pgTable(
+  "source_obligations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => extractionRuns.id, { onDelete: "cascade" }),
+    /** The stable external id the item has in every subscriber's tasks. */
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    type: text("type").notNull(),
+    requirement: text("requirement").notNull().default("required"),
+    dueAt: ts("due_at"),
+    startAt: ts("start_at"),
+    endAt: ts("end_at"),
+    dateStatus: text("date_status").notNull(),
+    seriesKey: text("series_key"),
+    rule: jsonb("rule").$type<Record<string, unknown> | null>(),
+    /** Hash of the fields a student would notice changing. */
+    signature: text("signature").notNull(),
+    candidate: jsonb("candidate").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [uniqueIndex("source_obligations_run_key_idx").on(t.runId, t.key)],
 );
 
 // ───────────────────────────────── Tasks ─────────────────────────────────
@@ -358,10 +508,12 @@ export const integrations = pgTable(
     /** Lease used to prevent concurrent syncs of the same integration. */
     lockedUntil: ts("locked_until"),
     consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+    /** The shared public source this website subscription reads, when the source is public. */
+    publicSourceId: uuid("public_source_id").references(() => publicSources.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("integrations_user_idx").on(t.userId), index("integrations_next_sync_idx").on(t.nextSyncAt)],
+  (t) => [index("integrations_user_idx").on(t.userId), index("integrations_next_sync_idx").on(t.nextSyncAt), index("integrations_public_source_idx").on(t.publicSourceId)],
 );
 
 export const syncRuns = pgTable(

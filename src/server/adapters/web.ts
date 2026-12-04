@@ -7,7 +7,7 @@
  */
 import { DateTime } from "luxon";
 import { createHash } from "node:crypto";
-import { extractDeadlines, pruneRedundantSeries, type TextBlock } from "../core/extract";
+import { extractDeadlines, pruneRedundantSeries, reconcileSeries, type TextBlock } from "../core/extract";
 import { normalizeCourseCode, findCourseCodes } from "../core/normalize";
 import { detectTermName } from "../core/terms";
 import type { AdapterResult, Candidate, TermInfo } from "../core/types";
@@ -136,7 +136,7 @@ async function fetchMarkdown(owner: string, repo: string, branch: string, path: 
   return { url, viewUrl: `https://github.com/${owner}/${repo}/blob/${branch}/${path}`, path, title, blocks, contentHash: sha(md), lastModified: lastModifiedOf(res.headers) };
 }
 
-export async function fetchGithub(t: GithubTarget, maxFiles = 40): Promise<{ docs: WebDocument[]; warnings: string[]; repoName: string }> {
+export async function fetchGithub(t: GithubTarget, maxFiles = 40): Promise<{ docs: WebDocument[]; warnings: string[]; repoName: string; partial: boolean }> {
   const warnings: string[] = [];
   let branch = t.branch;
   if (!branch) {
@@ -145,7 +145,7 @@ export async function fetchGithub(t: GithubTarget, maxFiles = 40): Promise<{ doc
     if (j.private) throw new Error("This repository is private; only public repositories can be imported.");
     branch = j.default_branch ?? "main";
   }
-  if (t.kind === "blob" && t.path) return { docs: [await fetchMarkdown(t.owner, t.repo, branch, t.path)], warnings, repoName: t.repo };
+  if (t.kind === "blob" && t.path) return { docs: [await fetchMarkdown(t.owner, t.repo, branch, t.path)], warnings, repoName: t.repo, partial: false };
   const tree = await safeFetch(`https://api.github.com/repos/${t.owner}/${t.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, {
     headers: ghHeaders(),
     allowedContentTypes: /json/,
@@ -162,14 +162,17 @@ export async function fetchGithub(t: GithubTarget, maxFiles = 40): Promise<{ doc
     .sort((a, b) => score(a.path) - score(b.path));
   if (files.length > maxFiles) warnings.push(`Only the first ${maxFiles} of ${files.length} course files were read.`);
   const docs: WebDocument[] = [];
+  let failed = 0;
   for (const f of files.slice(0, maxFiles)) {
     try {
       docs.push(await fetchMarkdown(t.owner, t.repo, branch, f.path));
     } catch (e) {
+      failed++;
       warnings.push(`${f.path}: ${(e as Error).message}`);
     }
   }
-  return { docs, warnings, repoName: t.repo };
+  // A file that failed to load this time: this copy of the repository is incomplete.
+  return { docs, warnings, repoName: t.repo, partial: failed > 0 };
 }
 
 function score(p: string): number {
@@ -257,6 +260,8 @@ export function extractFromDocuments(docs: WebDocument[], opts: WebExtractOption
     }
     warnings.push(...r.warnings);
   }
+  // A series stated in the syllabus and the items listed on their own pages are the same work.
+  reconcileSeries(candidates);
   // A syllabus window and an assignment README can describe the same final project.
   // Prefer the exact deadline only when one matching deadline falls inside that window.
   const pruned = pruneRedundantSeries(candidates).filter((c) => {
@@ -269,7 +274,16 @@ export function extractFromDocuments(docs: WebDocument[], opts: WebExtractOption
   return { candidates: all, snapshotIds: all.map((c) => c.externalId), warnings, detected: { courseCode, termName } };
 }
 
-export async function fetchSource(url: string, opts: { allowPrivateForTests?: boolean; table?: boolean } = {}): Promise<{ docs: WebDocument[]; warnings: string[]; repoName?: string; kind: "github" | "web" | "sheet" }> {
+export interface FetchedSource {
+  docs: WebDocument[];
+  warnings: string[];
+  repoName?: string;
+  kind: "github" | "web" | "sheet";
+  /** Some of the source failed to load this time (not a permanent limit). Never stored as a shared copy. */
+  partial?: boolean;
+}
+
+export async function fetchSource(url: string, opts: { allowPrivateForTests?: boolean; table?: boolean } = {}): Promise<FetchedSource> {
   if (opts.table || isScheduleSheetUrl(url)) return { docs: [await fetchTable(url, opts)], warnings: [], kind: "sheet" };
   const gh = parseGithubUrl(url);
   if (gh) {

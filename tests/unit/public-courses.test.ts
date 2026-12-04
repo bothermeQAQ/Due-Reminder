@@ -13,8 +13,12 @@ function parse(blocks: TextBlock[]) {
 
 describe("public UCSD course formats", () => {
   it("reads a numbered methodology deadline inside a merged lesson cell", () => {
-    const { blocks } = htmlToBlocks("<main><table><tr><th>Week<th>Lesson<th>Project<tr><td>6<td colspan=2>Tools (MA 4 due Nov. 9th)</table></main>");
+    // The real schedule heads a two-column "Methodology" group; MA is spelled out by that heading.
+    const { blocks } = htmlToBlocks("<main><table><thead><tr><th>Week<th colspan=2>Methodology<th>Project</thead><tr><td>6<td>Tools (MA 4 due Nov. 9th)<td><td></table></main>");
     expect(parse(blocks)).toMatchObject([{ title: "Methodology Assignment 4", dueAt: "2026-11-10T07:59:00Z", allDay: true }]);
+    // Nothing in this page says what MA stands for: the title stays as written.
+    const plain = htmlToBlocks("<main><table><tr><th>Week<th>Lesson<th>Project<tr><td>6<td colspan=2>Tools (MA 4 due Nov. 9th)</table></main>");
+    expect(parse(plain.blocks)).toMatchObject([{ title: "MA 4", dueAt: "2026-11-10T07:59:00Z", allDay: true }]);
   });
   it("uses a matching weekday policy from the methodology schedule header", () => {
     const { blocks } = htmlToBlocks("<table><tr><th>Week<th>Methodology: assignments are due on Mondays at 11:59PM<th>Project<tr><td>9<td>MA 7 (due Nov. 30th)<td></table>");
@@ -22,7 +26,12 @@ describe("public UCSD course formats", () => {
   });
   it("extracts the dated participation row and its header time", () => {
     const { blocks } = htmlToBlocks("<table><tr><th>Week<th>Participation Assignments are due on each Sunday by 11.59pm<tr><td>1<td>PA for Week 1 due on Sunday, Oct 4th</table>");
-    expect(parse(blocks)).toMatchObject([{ title: "Participation Assignment 1", dueAt: "2026-10-05T06:59:00Z", allDay: false }]);
+    const found = parse(blocks);
+    expect(found[0]).toMatchObject({ title: "Participation Assignment 1", dueAt: "2026-10-05T06:59:00Z", allDay: false, dateStatus: "confirmed" });
+    // "Due on each Sunday" means one every week: the later Sundays follow the rule, as derived dates for review.
+    const later = found.slice(1);
+    expect(later.map((c) => c.dueAt)).toEqual(["2026-10-12T06:59:00Z", "2026-10-19T06:59:00Z", "2026-10-26T06:59:00Z", "2026-11-02T07:59:00Z", "2026-11-09T07:59:00Z", "2026-11-16T07:59:00Z", "2026-11-23T07:59:00Z", "2026-11-30T07:59:00Z"]);
+    expect(later.every((c) => c.dateStatus === "derived" && c.title.startsWith("Participation Assignment") && c.confidence < 0.5)).toBe(true);
   });
   it("keeps a relative late-work policy out of the task list", () => {
     expect(parse([{ text: "Assignments will not be accepted 48 hours after the due date." }])).toEqual([]);

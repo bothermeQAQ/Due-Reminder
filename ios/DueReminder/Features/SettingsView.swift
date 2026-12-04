@@ -218,7 +218,7 @@ struct SettingsView: View {
         } header: {
             Text("Privacy and data")
         } footer: {
-            if s.capabilities.aiConfigured == true { Text("When on, syllabus and email text is sent to an AI service to find dates. Nothing else is shared.") }
+            if s.capabilities.aiConfigured == true { Text("When on, syllabus, course page and email text is sent to an AI service to find dates. Nothing else is shared.") }
         }
     }
 

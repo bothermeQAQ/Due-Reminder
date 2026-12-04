@@ -447,14 +447,14 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
               checked={s.allowAiProcessing}
               onChange={(v) => save(v ? { allowAiProcessing: true } : { allowAiProcessing: false, allowAiForGmail: false })}
               label="Let AI help read syllabi"
-              description={`Syllabus text is sent to ${s.capabilities.aiModel ?? "an AI service"} to find dates.`}
+              description={`Syllabus and course page text is sent to ${s.capabilities.aiService ?? "an AI service"} to find dates.`}
             />
             {s.allowAiProcessing && (
               <Switch
                 checked={s.allowAiForGmail}
                 onChange={(v) => save({ allowAiForGmail: v })}
                 label="Allow AI for email I paste or upload"
-                description={`Email text you import is sent to ${s.capabilities.aiModel ?? "an AI service"} to find dates.`}
+                description={`Email text you import is sent to ${s.capabilities.aiService ?? "an AI service"} to find dates.`}
               />
             )}
           </>

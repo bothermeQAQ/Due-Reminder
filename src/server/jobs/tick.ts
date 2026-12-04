@@ -1,5 +1,6 @@
 /**
- * The background tick: due syncs → reminders/overdue/digests → deliveries → cleanup.
+ * The background tick: due syncs → reminders/overdue/digests → deliveries → queued semantic
+ * extraction (only when configured) → cleanup.
  * Idempotent and safe to run concurrently: a DB lease prevents overlapping ticks, integration
  * leases prevent double syncs, and notification dedupe keys prevent duplicate reminders.
  * Triggered by `npm run worker`, `POST /api/cron/tick`, or the opt-in in-process scheduler.
@@ -11,6 +12,7 @@ import { purgeExpiredSessions } from "../auth/session";
 import { deliverPending, generateDigests, generateReminders } from "../notifications/scheduler";
 import { runDueSyncs } from "../services/integrations";
 import { purgeExpiredDemos } from "../services/accounts";
+import { cleanupIntelligence, processSemanticQueue } from "../intelligence/service";
 
 export async function acquireLease(db: DB, name: string, ttlSeconds: number): Promise<boolean> {
   const now = new Date();
@@ -34,6 +36,7 @@ export interface TickResult {
   overdue?: number;
   digests?: number;
   deliveries?: { sent: number; failed: number; skipped: number };
+  semanticRuns?: number;
   purgedDemos?: number;
   ms?: number;
   errors?: string[];
@@ -59,8 +62,11 @@ export async function tick(db: DB, now = new Date(), opts: { skipSyncs?: boolean
     res.overdue = r?.overdue;
     res.digests = await step("digests", () => generateDigests(db, now));
     res.deliveries = await step("deliveries", () => deliverPending(db, now));
+    // Last, so a slow provider never delays reminders. Does nothing unless a provider is configured.
+    res.semanticRuns = await step("semantic", () => processSemanticQueue(db, now));
     res.purgedDemos = await step("cleanup", async () => {
       await purgeExpiredSessions(db);
+      await cleanupIntelligence(db, now);
       return purgeExpiredDemos(db);
     });
   } finally {

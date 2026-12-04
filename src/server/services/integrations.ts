@@ -28,8 +28,12 @@ import {
   type GmailTokens,
 } from "../adapters/gmail";
 import { extractFromEmail, parseRawEmail } from "../adapters/email";
-import { extractFromDocuments, fetchSource, isScheduleSheetUrl, googleSheetCsvUrl, SourceAccessError } from "../adapters/web";
-import { findMissing, markMissingAsRemoved } from "../engine/ingest";
+import { extractFromDocuments, fetchSource, isScheduleSheetUrl, googleSheetCsvUrl, parseGithubUrl, SourceAccessError, type WebDocument } from "../adapters/web";
+import { adoptRenamedSources, findMissing, markMissingAsRemoved } from "../engine/ingest";
+import { semanticConfig, semanticStatus } from "../intelligence";
+import { mergeSemantic } from "../intelligence/merge";
+import { attachPublicSource, FRESH_MS, fetchShared, linkOffering, shareableUrl, type SharedFetch, type SourceVersion } from "../intelligence/public-sources";
+import { ensureRun, materializeRun, toSourceDocuments } from "../intelligence/service";
 
 /**
  * When a snapshot suddenly drops many items (5+, or 2+ that are over a quarter of what it had), wait
@@ -342,6 +346,7 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
         lockedUntil: null,
         cursor: out.cursor ?? leased.cursor,
         secretEnc: out.secretEnc ?? leased.secretEnc,
+        ...(out.config ? { config: out.config } : {}),
         updatedAt: new Date(),
       })
       .where(ours)
@@ -387,6 +392,8 @@ interface KindOutput {
   batchId?: string | null;
   cursor?: Record<string, unknown>;
   secretEnc?: string;
+  /** Written only when set, so a sync never overwrites a change the student made while it ran. */
+  config?: Record<string, unknown>;
 }
 
 /**
@@ -418,12 +425,15 @@ async function applyResult(db: DB, user: User, integ: Integration, r: AdapterRes
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
     await assertLease(tx, integ.id, opts.lease);
+    // An item now known under a new id still holds its old one until the student's task moves to it.
+    const claimed = r.candidates.flatMap((c) => c.previousExternalIds ?? []);
+    if (r.snapshotIds && !opts.forceReview) await adoptRenamedSources(tx, user.id, { integrationId: integ.id, sourceType, candidates: r.candidates, seenExternalIds: [...r.snapshotIds, ...claimed] });
     const routed = await routeCandidates(tx, user.id, r.candidates, { integrationId: integ.id, sourceType, label, bulk: opts.bulk, forceReview: opts.forceReview });
     let removed = 0;
     const warnings = [...r.warnings];
     let cursor: Record<string, unknown> | undefined;
     if (r.snapshotIds && !opts.forceReview) {
-      const args = { integrationId: integ.id, sourceType, seenExternalIds: r.snapshotIds, window: r.snapshotWindow };
+      const args = { integrationId: integ.id, sourceType, seenExternalIds: [...r.snapshotIds, ...claimed], window: r.snapshotWindow };
       const { missing, tracked } = await findMissing(tx, user.id, args);
       // A sudden large drop (an empty, truncated or partial feed during Canvas maintenance) is not
       // trusted on one sync. Only items missing from *every* sync over several hours are removed, so a
@@ -497,12 +507,37 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
   if (integ.kind === "web") {
     const url = integ.config.url as string;
     const course = (integ.config.course as { code?: string; name?: string } | null) ?? null;
-    const src = await fetchSource(url, { table: !!integ.config.sheet });
+    const sheet = !!integ.config.sheet;
+    const fetcher = () => fetchSource(url, { table: sheet });
+    // A public page is fetched once for everyone who follows it; a private link is fetched for this student only.
+    const canonical = shareableUrl(url, { sheet });
+    const publicSourceId = canonical ? await attachPublicSource(db, integ.id, canonical, parseGithubUrl(url) ? "github" : "web") : null;
+    const src: SharedFetch = publicSourceId
+      ? await fetchShared(db, publicSourceId, fetcher, { maxAgeMs: trigger === "auto" ? FRESH_MS.auto : FRESH_MS.manual })
+      : { ...(await fetcher()), version: null, reused: false };
     const hashes = Object.fromEntries(src.docs.map((d) => [d.viewUrl, d.contentHash]));
     const prev = (integ.cursor.hashes as Record<string, string> | undefined) ?? {};
     const changedDocs = src.docs.filter((d) => prev[d.viewUrl] !== d.contentHash).length;
-    const r = extractFromDocuments(src.docs, { timezone: ctx.tz, term: ctx.term, course, sourceType: src.kind === "github" ? "github" : "web" }, { repoName: src.repoName });
+    const sourceType = src.kind === "github" ? "github" : "web";
+    const r = extractFromDocuments(src.docs, { timezone: ctx.tz, term: ctx.term, course, sourceType }, { repoName: src.repoName });
     r.warnings.push(...src.warnings);
+    if (publicSourceId && src.version) await linkOffering(db, publicSourceId, r.detected, ctx.settings.school ?? null);
+    // The page now describes another term (a course site reused next quarter): its items are not this
+    // term's, so nothing is applied or removed until the student reviews the page again.
+    const termBefore = (integ.cursor.detected as { termName?: string | null } | undefined)?.termName ?? null;
+    const rollover = !!(termBefore && r.detected.termName && termBefore !== r.detected.termName);
+    if (rollover) r.warnings.unshift(`This page now shows ${r.detected.termName}.`);
+    const semantic = await semanticForSubscriber(db, user, ctx, {
+      publicSourceId,
+      version: src.version,
+      docs: src.docs,
+      prefix: url,
+      sourceType,
+      course: r.detected.courseCode || course?.name ? { code: r.detected.courseCode ?? undefined, name: course?.name ?? undefined } : undefined,
+      courseCode: r.detected.courseCode,
+      label: integ.label,
+    });
+    if (semantic.candidates.length) r.candidates = mergeSemantic(r.candidates, semantic.candidates);
     // An empty extraction may be a temporary maintenance or sign-in page, not a deleted schedule.
     if (!r.candidates.length) {
       r.warnings.unshift(firstSync
@@ -510,10 +545,49 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
         : "No deadlines found during this sync. Previously imported tasks were kept. Check whether the course schedule is still visible without signing in.");
     }
     if (!r.candidates.length || src.warnings.length) delete r.snapshotIds;
-    const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed, lease });
-    return { ...out, stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs }, cursor: { ...(out.cursor ?? integ.cursor), hashes, detected: r.detected } };
+    else {
+      r.snapshotIds = r.candidates.map((c) => c.externalId);
+      // Items an earlier semantic reading found stay until a reading of the current content says otherwise.
+      if (!semantic.current) r.snapshotIds.push(...(await trackedSemanticIds(db, user.id, integ.id)));
+    }
+    const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed || rollover, lease });
+    return {
+      ...out,
+      stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs, ...(src.reused ? { reused: 1 } : {}) },
+      cursor: { ...(out.cursor ?? integ.cursor), hashes, detected: r.detected },
+      ...(rollover && integ.config.reviewed ? { config: { ...integ.config, reviewed: false } } : {}),
+    };
   }
   throw new ConfigError(`Unknown integration kind ${integ.kind}`);
+}
+
+/**
+ * What a semantic reading of a public source adds for this student: only when the server has
+ * semantic extraction, the student turned AI help on, and a reading of this exact content under
+ * this student's term and time zone has finished. A reading not yet done is queued, and the sync
+ * goes ahead with the rule-based results.
+ */
+async function semanticForSubscriber(
+  db: DB,
+  user: User,
+  ctx: Awaited<ReturnType<typeof userContext>>,
+  p: { publicSourceId: string | null; version: SourceVersion | null; docs: WebDocument[]; prefix: string; sourceType: "web" | "github"; course?: Candidate["course"]; courseCode: string | null; label: string },
+): Promise<{ candidates: Candidate[]; current: boolean }> {
+  const none = { candidates: [], current: false };
+  if (!p.publicSourceId || !p.version || user.isDemo || !ctx.settings.allowAiProcessing) return none;
+  const config = semanticConfig();
+  if (!semanticStatus(config).available) return none;
+  const run = await ensureRun(db, { scope: "public", sourceId: p.publicSourceId, sourceVersionId: p.version.id, contentHash: p.version.contentHash, context: { timezone: ctx.tz, term: ctx.term, courseCode: p.courseCode } }, config);
+  if (run.status !== "succeeded") return none;
+  return { candidates: materializeRun(run, toSourceDocuments(p.docs), { sourceType: p.sourceType, externalIdPrefix: p.prefix, course: p.course, sourceLabel: p.label }), current: true };
+}
+
+async function trackedSemanticIds(db: DB, userId: string, integrationId: string): Promise<string[]> {
+  const rows = await db
+    .select({ externalId: taskSources.externalId })
+    .from(taskSources)
+    .where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, integrationId), isNull(taskSources.removedAt), sql`${taskSources.externalId} like ${"%:sem:%"}`));
+  return rows.map((r) => r.externalId);
 }
 
 async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<ReturnType<typeof userContext>>, firstSync: boolean, lease: Date): Promise<KindOutput> {

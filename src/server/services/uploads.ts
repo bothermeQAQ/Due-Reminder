@@ -17,7 +17,10 @@ import { extractFromEmail, parsePastedEmail, parseRawEmail } from "../adapters/e
 import { parseGradescopeHtml, parseGradescopeText } from "../adapters/gradescope";
 import { htmlToBlocks } from "../adapters/html";
 import { extractSyllabus, readPdf } from "../adapters/syllabus";
-import { aiProviderStatus, extractWithAi } from "../ai/extract-ai";
+import { materialize } from "../intelligence/materialize";
+import { mergeSemantic } from "../intelligence/merge";
+import { semanticStatus } from "../intelligence";
+import { runPrivateSemantic } from "../intelligence/service";
 import { createBatch, findPreviousImport } from "./imports";
 import { userContext } from "./context";
 
@@ -47,17 +50,27 @@ function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
   return "syllabus";
 }
 
-async function maybeAi(user: User, ctx: Awaited<ReturnType<typeof userContext>>, text: string, rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
-  const ai = aiProviderStatus();
-  // Email text (imported, pasted or from Gmail) needs its own consent on top of the general AI opt-in.
-  if (!ai.enabled || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
+/**
+ * Semantic reading of a student's own file or text, when the server has it and the student turned it
+ * on. Email text needs its own consent on top. The sample workspace never uses it. Its results only
+ * add to the rule-based ones, and every one of them goes through Review.
+ */
+async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof userContext>>, content: string | TextBlock[], rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
+  if (!semanticStatus().available || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
+  const blocks = typeof content === "string" ? blocksFromPlainText(content, undefined, { mergeWrapped: true }) : content;
+  const documents = [{ id: "D1", url: null, title: args.label, blocks }];
+  const hash = documentHash(Buffer.from(JSON.stringify(blocks)));
   try {
-    const r = await extractWithAi({ text, reference: DateTime.now().setZone(ctx.tz), timezone: ctx.tz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label });
-    warnings.push(...r.warnings);
-    const have = new Set(rules.map((c) => normalizeTitle(c.title)));
-    return [...rules, ...r.candidates.filter((c) => !have.has(normalizeTitle(c.title)))];
+    const extraction = await runPrivateSemantic(db, user.id, documents, { timezone: ctx.tz, term: ctx.term, courseCode: args.course?.code ?? undefined, reference: DateTime.now().setZone(ctx.tz).toISODate()! }, hash);
+    if (!extraction) {
+      warnings.push("AI help wasn't available for this import.");
+      return rules;
+    }
+    const semantic = materialize(extraction.obligations, { timezone: ctx.tz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label, documents });
+    return mergeSemantic(rules, semantic);
   } catch (e) {
-    warnings.push(`AI extraction failed (${(e as Error).message.slice(0, 120)}); rule-based results shown.`);
+    console.error("semantic extraction failed", e instanceof Error ? e.message : e);
+    warnings.push("AI help wasn't available for this import.");
     return rules;
   }
 }
@@ -104,7 +117,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     const r = extractSyllabus(blocks, { reference, timezone: ctx.tz, term: ctx.term, sourceType: sourceType as "syllabus_pdf" | "syllabus_text", fileLabel: input.fileName, courseOverride: override });
     warnings.push(...r.warnings);
     meta.detected = r.meta;
-    candidates = await maybeAi(user, ctx, blocks.map((b) => b.text).join("\n"), r.candidates, { sourceType, prefix: `syllabus:${(r.meta.courseCode ?? input.fileName).toLowerCase()}`, course: r.candidates[0]?.course, label: `Syllabus: ${input.fileName}` }, warnings);
+    candidates = await maybeSemantic(db, user, ctx, blocks, r.candidates, { sourceType, prefix: `syllabus:${(r.meta.courseCode ?? input.fileName).toLowerCase()}`, course: r.candidates[0]?.course, label: `Syllabus: ${input.fileName}` }, warnings);
     label = `Syllabus: ${input.fileName}`;
   } else if (kind === "ics") {
     const r = parseIcs(input.bytes.toString("utf8"), { timezone: ctx.tz, courseTimezone: ctx.term?.timezone, sourceType: "canvas_ics", windowDays: { back: 400, ahead: 400 } });
@@ -118,7 +131,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     const key = `eml:${e.messageId ?? hash.slice(0, 16)}`;
     const r = extractFromEmail(e, { sourceType: "email_file", messageKey: key, timezone: ctx.tz, term: ctx.term });
     warnings.push(...r.warnings);
-    candidates = await maybeAi(user, ctx, `${e.subject}\n${e.text}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}`, isEmail: true }, warnings);
+    candidates = await maybeSemantic(db, user, ctx, `${e.subject}\n${e.text}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}`, isEmail: true }, warnings);
     sourceType = "email_file";
     label = `Email: ${e.subject || input.fileName}`;
     Object.assign(meta, { classification: r.classification, intent: r.intent, emailDate: e.date?.toISOString(), quotedRemoved: r.quotedRemoved, from: e.from.address });
@@ -188,7 +201,7 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     const e = parsePastedEmail(input.text, input.referenceDate ? new Date(input.referenceDate) : new Date());
     const r = extractFromEmail(e, { sourceType: "email_text", messageKey: `text:${hash.slice(0, 16)}`, timezone: ctx.tz, term: ctx.term });
     warnings.push(...r.warnings);
-    candidates = await maybeAi(user, ctx, input.text, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email", isEmail: true }, warnings);
+    candidates = await maybeSemantic(db, user, ctx, input.text, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email", isEmail: true }, warnings);
     if (override) candidates = candidates.map((c) => ({ ...c, course: { ...c.course, ...override } }));
     sourceType = "email_text";
     label = `Pasted email${e.subject ? `: ${e.subject}` : ""}`;
@@ -205,7 +218,7 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     const blocks = blocksFromPlainText(input.text, undefined, { mergeWrapped: true });
     const r = extractSyllabus(blocks, { reference, timezone: ctx.tz, term: ctx.term, sourceType: "syllabus_text", fileLabel: "pasted text", courseOverride: override });
     warnings.push(...r.warnings);
-    candidates = await maybeAi(user, ctx, input.text, r.candidates, { sourceType: "syllabus_text", prefix: `syllabus:${(r.meta.courseCode ?? "pasted").toLowerCase()}`, course: r.candidates[0]?.course, label: "Pasted syllabus" }, warnings);
+    candidates = await maybeSemantic(db, user, ctx, input.text, r.candidates, { sourceType: "syllabus_text", prefix: `syllabus:${(r.meta.courseCode ?? "pasted").toLowerCase()}`, course: r.candidates[0]?.course, label: "Pasted syllabus" }, warnings);
     sourceType = "syllabus_text";
     label = `Syllabus text${r.meta.courseCode ? `: ${r.meta.courseCode}` : ""}`;
     meta.detected = r.meta;

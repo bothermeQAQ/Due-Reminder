@@ -232,7 +232,7 @@ export default function BatchPage() {
                     <span className={showAction ? act.tone : "text-ink-3"}>{showAction ? act.label : "Not included"}</span>
                     <span className="text-ink-3">
                       {" "}
-                      · {Math.round(c.confidence * 100)}% sure{c.extractor === "ai" ? " · suggested by AI" : ""}
+                      · {Math.round(c.confidence * 100)}% sure
                       {c.edited ? " · edited by you" : ""}
                     </span>
                   </p>

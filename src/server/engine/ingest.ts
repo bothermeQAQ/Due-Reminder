@@ -251,7 +251,7 @@ async function ingestOne(
   forced: string | "new" | undefined,
 ): Promise<IngestItemResult> {
   const cleanTitle = stripCourseSuffix(c.title).title || c.title;
-  const existingSource = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId));
+  const existingSource = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId)) ?? (await adoptPreviousSource(tx, c, state, opts));
   let task: Task | undefined;
   let source: TaskSource | undefined = existingSource;
   let matchNote: string | undefined;
@@ -325,6 +325,24 @@ async function ingestOne(
   if (changes.cancelled) return { action: "cancelled", taskId: task.id, title: task.title, changes: changes.applied };
   if (changes.applied.length) return { action: "updated", canSeparate, matchedTitle, taskId: task.id, title: task.title, changes: changes.applied, note: matchNote };
   return { action: existingSource ? "unchanged" : "linked", canSeparate, matchedTitle, taskId: task.id, title: task.title, note: matchNote };
+}
+
+/**
+ * The item was stored under an id an earlier extractor gave it: move that source row to the current
+ * id (once), so the existing task is updated rather than removed and created again.
+ */
+async function adoptPreviousSource(tx: DB, c: Candidate, state: State, opts: IngestOptions): Promise<TaskSource | undefined> {
+  for (const prev of c.previousExternalIds ?? []) {
+    const old = state.sourceByIdentity.get(idKey(c.sourceType, prev));
+    // Only this source's own row (an import has no integration; a sync adopts only its own items).
+    if (!old || (opts.integrationId ?? null) !== (old.integrationId ?? null)) continue;
+    await tx.update(taskSources).set({ externalId: c.externalId }).where(eq(taskSources.id, old.id));
+    state.sourceByIdentity.delete(idKey(c.sourceType, prev));
+    old.externalId = c.externalId;
+    state.sourceByIdentity.set(idKey(c.sourceType, c.externalId), old);
+    return old;
+  }
+  return undefined;
 }
 
 /**
@@ -696,6 +714,62 @@ export async function findMissing(
     return !(at.getTime() < args.window.start.getTime() + 86_400_000 || at.getTime() > args.window.end.getTime() - 86_400_000);
   });
   return { missing: inWindow.filter((r) => !seen.has(r.externalId)), tracked: inWindow.length };
+}
+
+/**
+ * A page read by a better extractor can give an item a new id: a fuller title ("Project Report" →
+ * "Project Report Checkpoint"), or a new position among items of the same name. An item that
+ * disappears while one with the same (or a fuller) title and the exact same due time appears in the
+ * same sync is that item: its source moves to the new id instead of the task being removed and
+ * suggested again. Only unambiguous one-to-one pairs, only for sources read from pages.
+ */
+export async function adoptRenamedSources(
+  db: DB,
+  userId: string,
+  args: { integrationId: string; sourceType: SourceType; candidates: Candidate[]; seenExternalIds: string[] },
+): Promise<number> {
+  if (args.sourceType !== "web" && args.sourceType !== "github") return 0;
+  const rows = await db
+    .select()
+    .from(taskSources)
+    .where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, args.integrationId), eq(taskSources.sourceType, args.sourceType), isNull(taskSources.removedAt)));
+  const seen = new Set(args.seenExternalIds);
+  const missing = rows.filter((r) => !seen.has(r.externalId) && r.observedDueAt && r.observedTitle);
+  if (!missing.length) return 0;
+  const ids = [...new Set(args.candidates.map((c) => c.externalId))];
+  const taken = new Set(
+    ids.length
+      ? (await db.select({ externalId: taskSources.externalId }).from(taskSources).where(and(eq(taskSources.userId, userId), eq(taskSources.sourceType, args.sourceType), inArray(taskSources.externalId, ids)))).map((r) => r.externalId)
+      : [],
+  );
+  const known = new Set(rows.map((r) => r.externalId));
+  const fresh = args.candidates.filter((c) => c.dueAt && !taken.has(c.externalId) && !(c.previousExternalIds ?? []).some((p) => known.has(p)));
+  const tokens = (t: string) => normalizeTitle(t).split(" ").filter(Boolean);
+  const options: Array<{ c: Candidate; m: TaskSource; rank: number }> = [];
+  for (const c of fresh) {
+    const ct = tokens(c.title);
+    const cn = extractNumber(c.title);
+    for (const m of missing) {
+      if (Math.abs(m.observedDueAt!.getTime() - Date.parse(c.dueAt!)) >= 60_000) continue;
+      if ((extractNumber(m.observedTitle!) ?? null) !== (cn ?? null)) continue;
+      const mt = tokens(m.observedTitle!);
+      if (!mt.length || !mt.every((t) => ct.includes(t))) continue;
+      // The same title beats a contained one; a longer contained title beats a shorter one.
+      options.push({ c, m, rank: (mt.length === ct.length ? 100 : 0) + mt.length });
+    }
+  }
+  const best = (xs: typeof options) => {
+    const sorted = [...xs].sort((a, b) => b.rank - a.rank);
+    return sorted.length && (sorted.length === 1 || sorted[1].rank < sorted[0].rank) ? sorted[0] : null;
+  };
+  let adopted = 0;
+  for (const c of fresh) {
+    const mine = best(options.filter((o) => o.c === c));
+    if (!mine || best(options.filter((o) => o.m === mine.m))?.c !== c) continue;
+    await db.update(taskSources).set({ externalId: c.externalId }).where(eq(taskSources.id, mine.m.id));
+    adopted++;
+  }
+  return adopted;
 }
 
 export async function markMissingAsRemoved(

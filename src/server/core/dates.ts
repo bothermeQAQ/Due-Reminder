@@ -121,7 +121,13 @@ function componentsToDateTime(
 
 /** Find all date expressions in `text`. */
 /** "Exam 02", "Lab 3", "HW #4": the number names the item. Masked (same length) before date parsing. */
-const ITEM_NUMBER = /\b(exam|midterm|quiz|hw|homework|lab|project|assignment|worksheet|checkpoint|lecture|chapter|ch|part|pa|ps|pset|problem\s+set|discussion|milestone|module|unit|section|lesson|reading|paper|essay|test|review)\s*#?\s*(\d{1,2})(?!\s*(?::\d|am\b|pm\b|a\.m|p\.m|\/|-\d|–\d|th\b|st\b|nd\b|rd\b))/gi;
+const ITEM_NUMBER = /\b(exam|midterm|quiz|hw|homework|lab|project|assignment|worksheet|checkpoint|lecture|chapter|ch|part|pa|ps|pset|problem\s+set|discussion|milestone|module|unit|section|lesson|reading|paper|essay|test|review)\s*#?\s*(\d{1,2})(?!\d)(?!\s*(?::\d|am\b|pm\b|a\.m|p\.m|\/|-\d|–\d|th\b|st\b|nd\b|rd\b))/gi;
+
+/**
+ * A time the text states: "11:59", "5pm", "noon", "midnight", "at 5". chrono also reads a bare number
+ * next to a date as an hour ("12 Monday, 11/9", where 12 is the week), which is not a stated time.
+ */
+const STATED_TIME = /\d:\d{2}|\d\s*(?:am|pm)\b|\b(?:noon|midnight)\b|(?:\bat|@)\s*\d/i;
 
 export function maskItemNumbers(text: string): string {
   return text.replace(ITEM_NUMBER, (m) => m.replace(/\d/g, "#"));
@@ -141,7 +147,7 @@ export function findDates(rawText: string, ctx: DateContext): FoundDate[] {
     // A bare time right after a date ("10/6 by 11:59pm") belongs to that date.
     if (!dayCertain && !hasWeekday && !isRelativeWord) {
       const prev = out[out.length - 1];
-      if (prev && !prev.hasTime && s.isCertain("hour") && r.index - (prev.index + prev.text.length) <= 16) {
+      if (prev && !prev.hasTime && s.isCertain("hour") && STATED_TIME.test(r.text) && r.index - (prev.index + prev.text.length) <= 16) {
         prev.at = prev.at.set({ hour: s.get("hour")!, minute: s.get("minute") ?? 0 });
         prev.hasTime = true;
         prev.text = text.slice(prev.index, r.index + r.text.length).trim();
@@ -172,7 +178,8 @@ export function findDates(rawText: string, ctx: DateContext): FoundDate[] {
       yearCertain = false;
     }
     if (!at.isValid) continue;
-    let hasTime = s.isCertain("hour");
+    let hasTime = s.isCertain("hour") && STATED_TIME.test(r.text);
+    if (s.isCertain("hour") && !hasTime) at = at.set({ hour: 23, minute: 59 });
     // "midnight": chrono keeps the named day at 00:00; students read "Friday at midnight" as
     // the end of Friday, so use 11:59 PM of the named day.
     if (/\bmidnight\b/i.test(r.text)) {
@@ -187,7 +194,7 @@ export function findDates(rawText: string, ctx: DateContext): FoundDate[] {
       const endYear = e.isCertain("year") ? e.get("year")! : at.year;
       const endMonth = e.get("month") ?? at.month;
       const endDay = e.get("day") ?? at.day;
-      hasEndTime = e.isCertain("hour");
+      hasEndTime = e.isCertain("hour") && STATED_TIME.test(r.text);
       const candidate = DateTime.fromObject(
         {
           year: endYear,

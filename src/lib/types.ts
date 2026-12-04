@@ -310,7 +310,8 @@ export interface SettingsDTO {
     pushConfigured: boolean;
     vapidPublicKey: string | null;
     aiConfigured: boolean;
-    aiModel: string | null;
+    /** The AI service syllabus text would be sent to, as the server owner names it; null when none is set up. */
+    aiService: string | null;
     ocrAvailable: boolean;
     gmailConfigured: boolean;
     canvasOAuthInstances: string[];

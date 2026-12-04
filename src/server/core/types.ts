@@ -73,6 +73,12 @@ export type Intent = (typeof INTENTS)[number];
 export const candidateSchema = z.object({
   sourceType: z.enum(SOURCE_TYPES),
   externalId: z.string().min(1).max(500),
+  /**
+   * Ids this item had under an earlier extractor ("Quiz" before it was recognised as "Quiz 1" of a
+   * series). A source still stored under one of them is moved to `externalId` instead of being
+   * treated as removed, so the student's task, edits and reminders carry over.
+   */
+  previousExternalIds: z.array(z.string().min(1).max(500)).max(5).optional(),
   crossKeys: z.array(z.string()).optional(),
   course: z
     .object({
@@ -110,8 +116,12 @@ export const candidateSchema = z.object({
   confidence: z.number().min(0).max(1),
   seriesKey: z.string().max(200).nullish(),
   warnings: z.array(z.string()).optional(),
-  /** Set when an extractor (LLM) produced it — kept for transparency in review. */
-  extractor: z.enum(["rules", "structured", "ai"]).optional(),
+  /** Which extractor produced it: deterministic rules, structured platform data, or validated semantic extraction. "ai" is the retired prototype. */
+  extractor: z.enum(["rules", "structured", "semantic", "ai"]).optional(),
+  /** Optional work ("redemption quiz") and work that applies only if a condition holds. Never auto-imported. */
+  requirement: z.enum(["required", "optional", "conditional"]).optional(),
+  /** The condition of a conditional obligation, in the source's words. */
+  condition: z.string().max(300).nullish(),
 });
 
 export type Candidate = z.infer<typeof candidateSchema>;
@@ -135,4 +145,6 @@ export interface TermInfo {
   finalsStart?: string | null;
   finalsEnd?: string | null;
   timezone: string;
+  /** Days with no classes ("Veterans Day"), as the school's calendar lists them. */
+  holidays?: Array<{ date: string; name: string }> | null;
 }
