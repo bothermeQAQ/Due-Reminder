@@ -8,7 +8,7 @@ Every number here is **measured** on the rule-based extractor unless marked **si
 provider is configured, so the accuracy of a real model is **pending**: there are no model numbers.
 
 - **Baseline**: commit 41c3c01, before V2.
-- **V2**: the V2 engine (rule-based; semantic extraction off, as in production).
+- **V2**: the V2 engine at commit da45dce (rule-based; semantic extraction off, as in production).
 - Same snapshots, same ground truth, same scorer for both. Run on 2026-12-04.
 
 ## Summary

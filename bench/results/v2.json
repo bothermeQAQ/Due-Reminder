@@ -1,8 +1,8 @@
 {
  "label": "v2",
  "root": ".",
- "commit": "41c3c01 + uncommitted changes",
- "ranAt": "2026-12-04T09:59:51.032Z",
+ "commit": "da45dce",
+ "ranAt": "2026-12-04T10:20:54.650Z",
  "kind": "measured",
  "cases": [
   {
