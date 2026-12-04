@@ -11,8 +11,13 @@ struct MoreView: View {
                 WorkspaceTitle(title: "More")
                 if let me = model.me {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(me.isDemo ? "Sample workspace" : (me.name ?? me.email)).font(.drBody.weight(.semibold))
-                        Text(me.isDemo ? "Made-up courses to explore, cleared after a day." : me.email).font(.drSmall).foregroundStyle(DR.ink2)
+                        let name = me.name?.trimmingCharacters(in: .whitespaces).nilIfEmpty
+                        Text(me.isDemo ? "Sample workspace" : (name ?? me.email)).font(.drBody.weight(.semibold))
+                        if me.isDemo {
+                            Text("Made-up courses to explore, cleared after a day.").font(.drSmall).foregroundStyle(DR.ink2)
+                        } else if name != nil {
+                            Text(me.email).font(.drSmall).foregroundStyle(DR.ink2)
+                        }
                     }
                     .padding(.vertical, 4)
                 }
@@ -43,6 +48,21 @@ struct MoreView: View {
                     }
                     if model.activeCourses.isEmpty {
                         Text("Courses appear when you connect a source or add a task.").font(.drSmall).foregroundStyle(DR.ink3)
+                    }
+                    let finished = model.courses.filter { $0.archived || $0.hidden }
+                    if !finished.isEmpty {
+                        DisclosureGroup("Finished courses (\(finished.count))") {
+                            ForEach(finished) { c in
+                                NavigationLink { CourseTasksView(course: c) } label: {
+                                    HStack(spacing: 10) {
+                                        CourseDot(color: c.color, size: 10)
+                                        Text(c.code).font(.drBody).foregroundStyle(DR.ink2)
+                                    }
+                                }
+                            }
+                        }
+                        .font(.drSmall)
+                        .foregroundStyle(DR.ink2)
                     }
                 }
                 Section {
@@ -321,4 +341,8 @@ struct NotificationsView: View {
         else if url.hasPrefix("/sources") { route = "sources" }
         else if url.hasPrefix("/settings") { route = "settings" }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

@@ -19,7 +19,14 @@ final class AppModel {
     var courses: [Course] = []
     var terms: [Term] = []
     var presets: [TermPreset] = []
+    /// The school picked from the U.S. list (Settings › School and term), its published terms, and
+    /// typical dates for its calendar system when it has none.
+    var school: School?
+    var schoolPresets: [TermPreset] = []
+    var typicalTerms: [TermTemplate] = []
     var currentTermId: String?
+    /// A new account (or one that never finished setup) sees the setup steps before the workspace.
+    var needsSetup = false
     var summary: Summary?
     var settings: Settings?
     /// Bumped after every change so visible pages reload.
@@ -66,8 +73,9 @@ final class AppModel {
         } catch {
             // Offline at launch: open with the saved pages; a 401 has already signed us out.
         }
+        needsSetup = settings.map { $0.onboardedAt == nil && !$0.user.isDemo } ?? false
         phase = api.isSignedIn ? .signedIn : .signedOut
-        guard phase == .signedIn else { return }
+        guard phase == .signedIn, !needsSetup else { return }
         await Reminders.shared.refresh(self)
         await warmCache()
     }
@@ -77,11 +85,33 @@ final class AppModel {
         try await didSignIn()
     }
 
+    /// Opens setup as soon as the account exists; the rest loads while the student reads step 1.
     func signUp(email: String, password: String, name: String?) async throws {
         var body: [String: Any?] = ["email": email, "password": password, "timezone": TimeZone.current.identifier]
         if let name, !name.isEmpty { body["name"] = name }
         let _: OK = try await api.post("/api/auth/signup", body)
-        try await didSignIn()
+        guard api.isSignedIn else { throw APIError(status: 0, message: "Couldn’t sign you in. Try again.") }
+        needsSetup = true
+        phase = .signedIn
+        Task { try? await loadShared() }
+    }
+
+    /// Setup finished or skipped: the workspace opens, and reminders start.
+    func finishSetup() async {
+        let _: Settings? = try? await api.patch("/api/settings", ["onboarded": true])
+        needsSetup = false
+        await changed()
+        await warmCache()
+    }
+
+    /// Saves settings and refreshes everything that depends on them (school, term, reminders).
+    @discardableResult
+    func saveSettings(_ patch: [String: Any?]) async throws -> Settings {
+        let s: Settings = try await api.patch("/api/settings", patch)
+        settings = s
+        currentTermId = s.currentTermId
+        await changed()
+        return s
     }
 
     /// The server signs out every session when the password changes, so this one signs straight back in.
@@ -117,7 +147,10 @@ final class AppModel {
     private func didSignIn() async throws {
         guard api.isSignedIn else { throw APIError(status: 0, message: "Couldn’t sign you in. Try again.") }
         try await loadShared()
+        needsSetup = settings.map { $0.onboardedAt == nil && !$0.user.isDemo } ?? false
         phase = .signedIn
+        // Setup asks for notifications on its Reminders step.
+        if needsSetup { return }
         // Ask once, right after signing in, so reminders can arrive with the app closed.
         if Reminders.shared.enabled, !DebugLaunch.demo, await Reminders.shared.authorizationStatus() == .notDetermined {
             await Reminders.shared.requestPermission()
@@ -149,6 +182,7 @@ final class AppModel {
         currentTermId = nil
         lastLoaded = .distantPast
         me = nil; courses = []; terms = []; presets = []; summary = nil; settings = nil
+        school = nil; schoolPresets = []; typicalTerms = []; needsSetup = false
         openTaskId = nil; toast = nil; doneOverrides = [:]; offline = false
         Reminders.shared.clear()
         phase = .signedOut
@@ -176,7 +210,13 @@ final class AppModel {
         guard version == api.sessionVersion else { throw CancellationError() }
         self.me = user
         if let courseList { self.courses = courseList }
-        if let termList { self.terms = termList.terms; self.presets = termList.presets ?? [] }
+        if let termList {
+            self.terms = termList.terms
+            self.presets = termList.presets ?? []
+            self.school = termList.school
+            self.schoolPresets = termList.schoolPresets ?? []
+            self.typicalTerms = termList.typical ?? []
+        }
         if let preferences { self.settings = preferences; currentTermId = preferences.currentTermId }
         if let counts { self.summary = counts }
         lastLoaded = Date()

@@ -190,6 +190,7 @@ struct CourseTasksView: View {
     let course: Course
     @State private var loader = TaskListLoader()
     @State private var adding = false
+    @State private var editing = false
 
     var body: some View {
         PageList {
@@ -208,8 +209,12 @@ struct CourseTasksView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a task to \(course.code)")
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button { editing = true } label: { Label("Course settings", systemImage: "slider.horizontal.3") }
+            }
         }
         .sheet(isPresented: $adding) { QuickAddSheet(defaultCourseId: course.id).environment(model) }
+        .sheet(isPresented: $editing) { CourseEditSheet(course: model.courses.first { $0.id == course.id } ?? course).environment(model) }
         .refreshable { await reload() }
         .task(id: model.revision) { await reload() }
     }

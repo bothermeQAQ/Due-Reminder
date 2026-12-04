@@ -60,11 +60,12 @@ struct RootView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
-                MainTabs()
+                if model.needsSetup { SetupView() } else { MainTabs() }
             }
         }
         .overlay(alignment: .bottom) { ToastView() }
         .animation(.default, value: model.phase)
+        .animation(.default, value: model.needsSetup)
     }
 }
 

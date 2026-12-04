@@ -234,7 +234,62 @@ struct TermPreset: Decodable, Hashable, Identifiable {
 struct TermList: Decodable {
     let terms: [Term]
     let presets: [TermPreset]?
+    /// The school saved in Settings, when it was picked from the U.S. list.
+    let school: School?
+    /// That school's published calendar (verified dates).
+    let schoolPresets: [TermPreset]?
+    /// Typical dates for its calendar system, when it has no published calendar.
+    let typical: [TermTemplate]?
 }
+
+/// A U.S. college from the federal IPEDS directory (the web's SchoolDTO).
+struct School: Decodable, Hashable, Identifiable {
+    let id: Int
+    let name: String
+    let city: String
+    let state: String
+    let web: String?
+    let calendar: String?
+    let level: Int
+
+    var place: String { "\(city), \(state)" }
+    /// "Quarters", "Semesters"… as the school reports it.
+    var calendarLabel: String? {
+        switch calendar {
+        case "semester": "Semesters"
+        case "quarter": "Quarters"
+        case "trimester": "Trimesters"
+        case "4-1-4": "4-1-4 (semesters and a January term)"
+        case "other": "Its own calendar"
+        case "varies": "Calendars vary by program"
+        case "continuous": "Continuous enrollment"
+        default: nil
+        }
+    }
+}
+
+struct SchoolList: Decodable { let schools: [School] }
+
+/// Typical term dates for a calendar system: a starting point the student can adjust.
+struct TermTemplate: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let startDate: String
+    let endDate: String
+    let week1Start: String?
+    let finalsStart: String?
+    let finalsEnd: String?
+    let calendar: String
+}
+
+/// A school's Canvas, from Instructure's public directory.
+struct CanvasSchool: Decodable, Hashable, Identifiable {
+    let name: String
+    let domain: String
+    var id: String { domain }
+}
+
+struct CanvasSchoolList: Decodable { let results: [CanvasSchool] }
 
 /// "UCSD", "UC San Diego" → the same key (src/lib/school.ts).
 func schoolKey(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber }.filter(\.isASCII) }
@@ -242,7 +297,7 @@ func schoolKey(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $
 struct Settings: Decodable {
     struct User: Decodable { let id: String; let email: String; let name: String?; let timezone: String; let isDemo: Bool; let demoExpiresAt: String? }
     struct Channels: Codable { var inApp: Bool; var email: Bool; var push: Bool }
-    struct Capabilities: Decodable { let emailConfigured: Bool; let pushConfigured: Bool; let gmailConfigured: Bool; let schedulerMode: String }
+    struct Capabilities: Decodable { let emailConfigured: Bool; let pushConfigured: Bool; let gmailConfigured: Bool; let schedulerMode: String; let aiConfigured: Bool? }
 
     let user: User
     var reminderOffsets: [Int]
@@ -256,6 +311,12 @@ struct Settings: Decodable {
     var autoImportThreshold: Double
     let currentTermId: String?
     let school: String?
+    let schoolId: Int?
+    let canvasDomain: String?
+    let onboardedAt: String?
+    let allowAiProcessing: Bool?
+    let allowAiForGmail: Bool?
+    let calendarFeedPath: String?
     let capabilities: Capabilities
 }
 

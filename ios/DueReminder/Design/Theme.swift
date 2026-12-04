@@ -51,6 +51,11 @@ enum DR {
         return pigments.firstIndex { String(format: "#%06x", $0) == hex }
     }
 
+    static let pigmentNames = ["Mist blue", "Sea glass", "Blossom pink", "Wisteria", "Tea rose", "Aqua"]
+    static func pigmentName(_ p: UInt32) -> String { pigments.firstIndex(of: p).map { pigmentNames[$0] } ?? "Colour" }
+    /// Whether a course colour (old palettes included) is this pigment.
+    static func isPigment(_ hex: String?, _ p: UInt32) -> Bool { pigmentIndex(hex).map { pigments[$0] == p } ?? false }
+
     static func course(_ hex: String?) -> Color {
         guard let hex else { return lineStrong }
         if let i = pigmentIndex(hex) { return Color(hex: pigments[i]) }

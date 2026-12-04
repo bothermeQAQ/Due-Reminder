@@ -103,18 +103,6 @@ struct SignInView: View {
                 .foregroundStyle(DR.accentText)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Divider().overlay(DR.line)
-                    Text("Want to look around first? Explore a workspace with made-up courses. It’s cleared after a day.").font(.drSmall).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true)
-                    Button {
-                        Task { await run("demo") { try await model.startDemo() } }
-                    } label: {
-                        HStack { if busy == "demo" { ProgressView() }; Text(busy == "demo" ? "Setting up sample courses…" : "Explore with sample courses") }
-                    }
-                    .buttonStyle(.dr(.secondary, full: true))
-                    .disabled(busy != nil)
-                }
-
                 if Self.canChooseServer {
                 DisclosureGroup(isExpanded: $showServer) {
                     VStack(alignment: .leading, spacing: 8) {

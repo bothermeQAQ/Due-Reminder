@@ -26,7 +26,8 @@ struct SourcesView: View {
     var body: some View {
         PageList {
             if let catalog {
-                ForEach(catalog) { entry in section(entry) }
+                // A source this server can't offer yet (no OAuth client set up) isn't shown at all.
+                ForEach(catalog.filter { !($0.status == "configuration_required" && $0.connections.isEmpty) }) { entry in section(entry) }
             } else {
                 LoadState(error: error, loading: true) { await load() }
             }
@@ -147,7 +148,7 @@ struct SourcesView: View {
         switch e.kind {
         case "canvas":
             if !e.connections.contains(where: { $0.kind == "canvas_ics" }) {
-                Button("Connect calendar feed") { sheet = .canvas }.buttonStyle(.drPrimary)
+                Button("Connect Canvas") { sheet = .canvas }.buttonStyle(.drPrimary)
             }
         case "web": Button("Add a website") { sheet = .link }.buttonStyle(.drPrimary)
         case "spreadsheet":
@@ -205,56 +206,6 @@ struct SourcesView: View {
     }
 }
 
-/// Paste the private Canvas Calendar Feed link. It goes straight to the server, which stores it encrypted.
-struct CanvasFeedSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var url = ""
-    @State private var busy = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("https://…/feeds/calendars/user_….ics", text: $url)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .textContentType(.URL)
-                        .submitLabel(.go)
-                        .onSubmit { Task { await connect() } }
-                } footer: {
-                    Text("In Canvas, open Calendar and choose Calendar Feed, then copy the link. It is private: Due Reminder stores it encrypted and only shows a shortened version. No password or school approval is needed.")
-                }
-                if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
-                if busy { HStack { ProgressView(); Text("Connecting and reading your calendar…").foregroundStyle(DR.ink2) } }
-            }
-            .navigationTitle("Canvas calendar feed")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Connect") { Task { await connect() } }.disabled(url.count < 10 || busy)
-                }
-            }
-            .interactiveDismissDisabled(busy)
-        }
-    }
-
-    private func connect() async {
-        guard url.count >= 10, !busy else { return }
-        busy = true
-        error = nil
-        defer { busy = false }
-        do {
-            let _: OK = try await model.api.post("/api/integrations/canvas-ics", ["url": url.trimmingCharacters(in: .whitespacesAndNewlines)], timeout: APIClient.slow)
-            url = ""
-            model.show("Canvas connected. The first sync is running.")
-            await model.changed()
-            dismiss()
-        } catch { self.error = model.handle(error) }
-    }
-}
-
 /// A public course page, GitHub repository, or shared Google Sheet, checked for edits.
 struct LinkSheet: View {
     @Environment(AppModel.self) private var model
@@ -270,7 +221,7 @@ struct LinkSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(sheet ? "https://docs.google.com/spreadsheets/d/…" : "https://… or https://github.com/…", text: $url)
+                    TextField(text: $url, prompt: Text(verbatim: sheet ? "https://docs.google.com/spreadsheets/d/…" : "https://… or https://github.com/…")) { Text(sheet ? "Sheet link" : "Website link") }
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .textContentType(.URL)
                     TextField("Course code (optional)", text: $course).textInputAutocapitalization(.characters).autocorrectionDisabled()
@@ -366,7 +317,7 @@ struct ImportSheet: View {
                                 .accessibilityLabel("Text to import")
                         }
                     } footer: {
-                        if textKind == "email" { Text("Email AI extraction requires both permissions in your web settings.") }
+                        if textKind == "email" { Text("Due Reminder finds the dates in the email. You review each one before it’s added.") }
                         if textKind == "spreadsheet" { Text("Include Title and Due date headers. Course and Time are optional.") }
                     }
                 } else {

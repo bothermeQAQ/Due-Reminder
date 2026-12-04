@@ -12,9 +12,10 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
     @State private var deleting = false
-    @State private var addingTerm = false
-    @State private var school = ""
+    @State private var name = ""
     @State private var changingPassword = false
+    @State private var confirmDeleteTasks = false
+    @State private var calendarBusy = false
     @State private var exporting = false
     @State private var exportFile: ExportFile?
     @State private var showExporter = false
@@ -27,7 +28,7 @@ struct SettingsView: View {
             account
             reminders
             if let s = model.settings {
-                term(s)
+                SchoolTermSections()
                 Section {
                     Toggle("Deadline changes", isOn: binding(s.changeAlerts, "changeAlerts"))
                     Toggle("Overdue tasks", isOn: binding(s.overdueAlerts, "overdueAlerts"))
@@ -37,11 +38,20 @@ struct SettingsView: View {
                 } footer: {
                     Text("Shown in More › Notifications. Due-date reminders are set above.")
                 }
-                Section("Sync") {
+                Section {
                     Picker("Check sources", selection: Binding(get: { s.syncIntervalMinutes }, set: { v in Task { await save(["syncIntervalMinutes": v]) } })) {
                         ForEach(intervals, id: \.0) { Text($0.1).tag($0.0) }
                     }
+                    Picker("Add without review", selection: Binding(get: { thresholdChoice(s.autoImportThreshold) }, set: { v in Task { await save(["autoImportThreshold": v]) } })) {
+                        ForEach(thresholds, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                } header: {
+                    Text("Sync")
+                } footer: {
+                    Text("Dates Due Reminder is sure about go straight to your list; the rest wait in Review.")
                 }
+                calendarExport(s)
+                privacy(s)
             }
             Section("Appearance") {
                 Picker("Theme", selection: $appearance) {
@@ -80,8 +90,7 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background(DR.sidebar)
         .navigationTitle("Settings")
-        .task { await refreshState(); school = model.settings?.school ?? "" }
-        .sheet(isPresented: $addingTerm) { TermSheet().environment(model) }
+        .task { await refreshState(); name = model.settings?.user.name ?? model.me?.name ?? "" }
         .sheet(isPresented: $changingPassword) { ChangePasswordSheet().environment(model) }
         .fileExporter(isPresented: $showExporter, document: exportFile, contentType: .json, defaultFilename: "due-reminder-export-\(Date().formatted(.iso8601.year().month().day()))") { result in
             if case .success = result { model.show("Your data was saved") }
@@ -91,6 +100,12 @@ struct SettingsView: View {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
         } message: {
             Text("Reminders scheduled on this iPhone are removed. Your tasks stay in your account.")
+        }
+        .alert("Delete all your tasks?", isPresented: $confirmDeleteTasks) {
+            Button("Delete all tasks", role: .destructive) { Task { await deleteAllTasks() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every task, import and its history is deleted. Your account, courses, terms and connections stay. This can’t be undone.")
         }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) { Task { await deleteAccount() } }
@@ -116,6 +131,15 @@ struct SettingsView: View {
     @ViewBuilder private var account: some View {
         if let me = model.me {
             Section {
+                if !me.isDemo {
+                    LabeledContent("Name") {
+                        TextField("Your name", text: $name)
+                            .multilineTextAlignment(.trailing)
+                            .textContentType(.name)
+                            .submitLabel(.done)
+                            .onSubmit { Task { await save(["name": name.trimmingCharacters(in: .whitespaces).isEmpty ? nil : name.trimmingCharacters(in: .whitespaces)]); model.show("Name saved") } }
+                    }
+                }
                 LabeledContent("Email", value: me.isDemo ? "Sample workspace" : me.email)
                 LabeledContent("Time zone", value: me.timezone.replacingOccurrences(of: "_", with: " "))
                 let device = TimeZone.current.identifier
@@ -169,34 +193,51 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private func term(_ s: Settings) -> some View {
+    private let thresholds: [(Double, String)] = [(1.0, "Never, review everything"), (0.9, "When very sure"), (0.8, "When sure"), (0.7, "When fairly sure")]
+    private func thresholdChoice(_ v: Double) -> Double { thresholds.map(\.0).min { abs($0 - v) < abs($1 - v) } ?? 0.8 }
+
+    @ViewBuilder private func calendarExport(_ s: Settings) -> some View {
         Section {
-            Picker("Current term", selection: Binding(get: { model.currentTermId ?? "" }, set: { id in Task { await save(["currentTermId": id.isEmpty ? nil : id]) } })) {
-                Text("None").tag("")
-                ForEach(model.terms) { t in Text(t.name).tag(t.id) }
-            }
-            TextField("School", text: $school)
-                .textContentType(.organizationName)
-                .submitLabel(.done)
-                .onSubmit { Task { await save(["school": school.isEmpty ? nil : school]) } }
-            ForEach(offeredPresets) { p in
-                Button("Add \(p.name) from \(p.school)") {
-                    Task { await addPreset(p) }
+            if let path = s.calendarFeedPath, let web = URL(string: path, relativeTo: model.serverURL)?.absoluteURL {
+                Button {
+                    var c = URLComponents(url: web, resolvingAgainstBaseURL: false)
+                    c?.scheme = "webcal"
+                    if let u = c?.url { openURL(u) }
+                } label: { Label("Subscribe in Calendar", systemImage: "calendar.badge.plus") }
+                ShareLink(item: web) { Label("Share the subscription link", systemImage: "square.and.arrow.up") }
+                Button("Make a new link", role: .destructive) { Task { await setCalendar(true) } }.disabled(calendarBusy)
+                Button("Turn off", role: .destructive) { Task { await setCalendar(false) } }.disabled(calendarBusy)
+            } else {
+                Button { Task { await setCalendar(true) } } label: {
+                    HStack { Label("Turn on calendar subscription", systemImage: "calendar.badge.plus"); if calendarBusy { Spacer(); ProgressView() } }
                 }
+                .disabled(calendarBusy || model.me?.isDemo == true)
             }
-            Button("Add a term…") { addingTerm = true }
         } header: {
-            Text("Term")
+            Text("Calendar subscription")
         } footer: {
-            Text("Turns “Week 5” and “finals week” in syllabi into real dates, and labels weeks in Upcoming and Calendar.")
+            Text(s.calendarFeedPath == nil
+                 ? "Shows your deadlines in Apple Calendar, Google Calendar or Outlook, and keeps them up to date."
+                 : "Anyone with the link can see your deadlines. Making a new link stops the old one from working.")
         }
     }
 
-    private var offeredPresets: [TermPreset] {
-        let key = schoolKey(school)
-        guard !key.isEmpty else { return [] }
-        return model.presets.filter { p in
-            p.schools.contains { schoolKey($0) == key } && !model.terms.contains { $0.name == p.name && $0.startDate == p.startDate }
+    @ViewBuilder private func privacy(_ s: Settings) -> some View {
+        Section {
+            if s.capabilities.aiConfigured == true {
+                Toggle("Let AI help read syllabi", isOn: binding(s.allowAiProcessing ?? false, "allowAiProcessing"))
+                Toggle("Also for emails I paste or import", isOn: binding(s.allowAiForGmail ?? false, "allowAiForGmail"))
+                    .disabled(s.allowAiProcessing != true)
+            }
+            if model.me?.isDemo == false {
+                Button("Delete all tasks…", role: .destructive) { confirmDeleteTasks = true }
+            }
+        } header: {
+            Text("Privacy and data")
+        } footer: {
+            Text(s.capabilities.aiConfigured == true
+                 ? "Off by default. When on, the text of a syllabus (or an email) is sent to the AI service only to find dates. Nothing else is shared."
+                 : "Due Reminder never sells or shares your data, and has no ads or tracking.")
         }
     }
 
@@ -208,17 +249,27 @@ struct SettingsView: View {
 
     private func save(_ patch: [String: Any?]) async {
         do {
-            let s: Settings = try await model.api.patch("/api/settings", patch)
-            model.settings = s
-            await model.changed()
+            try await model.saveSettings(patch)
             await refreshState()
         } catch { model.show(model.handle(error)) }
     }
 
-    private func addPreset(_ p: TermPreset) async {
+    private struct CalendarPath: Decodable { let path: String? }
+
+    private func setCalendar(_ on: Bool) async {
+        calendarBusy = true
+        defer { calendarBusy = false }
         do {
-            let _: OK = try await model.api.post("/api/terms", ["presetId": p.id, "makeCurrent": true])
-            model.show("\(p.name) added")
+            let _: CalendarPath = try await model.api.post("/api/calendar", ["enabled": on])
+            try await model.loadShared()
+            model.show(on ? "Calendar subscription is on" : "Calendar subscription is off")
+        } catch { model.show(model.handle(error)) }
+    }
+
+    private func deleteAllTasks() async {
+        do {
+            let _: OK = try await model.api.post("/api/privacy/delete-tasks")
+            model.show("All tasks deleted")
             await model.changed()
         } catch { model.show(model.handle(error)) }
     }
@@ -246,64 +297,6 @@ struct SettingsView: View {
         defer { deleting = false }
         do { try await model.deleteAccount() }
         catch { model.show(model.handle(error)) }
-    }
-}
-
-/// A term with its own dates (when the school's calendar isn't offered).
-struct TermSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var start = Date()
-    @State private var end = Date().addingTimeInterval(86_400 * 77)
-    @State private var hasWeek1 = false
-    @State private var week1 = Date()
-    @State private var busy = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Name, like Spring 2027", text: $name)
-                    DatePicker("Starts", selection: $start, displayedComponents: .date)
-                    DatePicker("Ends", selection: $end, in: start..., displayedComponents: .date)
-                    Toggle("Week 1 starts on a different day", isOn: $hasWeek1)
-                    if hasWeek1 { DatePicker("Week 1 starts", selection: $week1, displayedComponents: .date) }
-                }
-                .environment(\.timeZone, model.clock.tz)
-                if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
-            }
-            .navigationTitle("Add a term")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { Task { await add() } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || busy)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func add() async {
-        busy = true
-        defer { busy = false }
-        let clock = model.clock
-        do {
-            let _: OK = try await model.api.post("/api/terms", [
-                "name": name.trimmingCharacters(in: .whitespaces),
-                "startDate": clock.dayKey(start),
-                "endDate": clock.dayKey(end),
-                // Week numbers count from week 1 (the term's first day unless the school says otherwise).
-                "week1Start": clock.dayKey(hasWeek1 ? week1 : start),
-                "timezone": clock.tz.identifier,
-                "makeCurrent": true,
-            ])
-            model.show("\(name) added")
-            await model.changed()
-            dismiss()
-        } catch { self.error = model.handle(error) }
     }
 }
 

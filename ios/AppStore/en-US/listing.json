@@ -1,6 +1,6 @@
 {
-  "name": "Due Reminder",
-  "subtitle": "Every class deadline, one list",
+  "name": "Due Reminder: Class Deadlines",
+  "subtitle": "Homework & exams in one place",
   "primaryCategory": "Education",
   "secondaryCategory": "Productivity",
   "primaryLanguage": "English (U.S.)",
@@ -12,17 +12,23 @@
   "copyright": "2026 Yonghao Wang",
   "supportURL": "https://due-reminder.onrender.com/support",
   "privacyPolicyURL": "https://due-reminder.onrender.com/privacy",
-  "marketingURL": "https://due-reminder.onrender.com",
-  "keywords": "homework,assignment,deadline,planner,syllabus,exam,college,university,course,study,student,class",
+  "marketingURL": "",
+  "keywords": "assignment,planner,syllabus,college,university,course,study,student,schedule,quiz,school,tracker",
   "promotionalText": "Assignments, quizzes and exams from all your classes in one list and calendar. When a deadline moves, you see what changed and where it came from.",
-  "description": "Due Reminder puts every assignment, quiz and exam from all your classes into one list and calendar, so you always know what's due next.\n\nBRING YOUR COURSES IN\n• Connect your Canvas calendar feed to bring in assignments and due dates.\n• Import a syllabus PDF, a schedule spreadsheet or a calendar file, or paste a class announcement.\n• Link a course website or a shared Google Sheet, and Due Reminder checks it for changes.\n• Review the dates it finds before anything is added to your list.\n\nSEE WHAT CHANGED\nWhen a deadline moves, Due Reminder shows the old and new date and where the change came from. Open any task to see its sources, its history, and any place where two sources disagree.\n\nPLAN YOUR WEEK\n• Today shows what's overdue, what's due today, what's coming up and which exams are ahead.\n• Browse by Upcoming, Calendar (month, week or agenda) or Tasks, with search and course filters.\n• Add your own tasks in plain English, like \"Lab 3 for STAT 202 Friday 5pm\".\n\nREMINDERS ON YOUR PHONE\nYour iPhone schedules reminders itself, so they arrive even when the app is closed. Pick reminder times for a single task or for everything, and mark work done right from the notification.\n\nONE ACCOUNT, EVERY DEVICE\nYour tasks stay in sync across iPhone, iPad and the web app. The pages you opened last stay readable offline.\n\nPRIVATE BY DESIGN\nNo ads, no tracking and no analytics. Due Reminder never asks for your school password. Export your data from the web app, and delete your account at any time right in the app.\n\nTap Try the demo on the sign-in screen to explore a workspace with sample courses. No account needed.",
+  "description": "Due Reminder puts every assignment, quiz and exam from all your classes into one list and calendar, so you always know what's due next.\n\nSET UP IN A MINUTE\n• Pick your school from the list of U.S. colleges and universities. Semester and quarter schools get their term dates, so \"Week 5\" or \"finals week\" in a syllabus becomes a real date.\n• Open your Canvas calendar straight from the app, copy its private feed link and paste it back. No school password or approval needed.\n\nBRING YOUR COURSES IN\n• Canvas assignments, quizzes and exams keep syncing on their own.\n• Import a syllabus PDF, a schedule spreadsheet or a calendar file, or paste a class announcement or email.\n• Follow a course page or a shared Google Sheet, and Due Reminder checks it for changes.\n• Review the dates it finds before anything is added to your list.\n\nSEE WHAT CHANGED\nWhen a deadline moves, Due Reminder shows the old and new date and where the change came from. Open any task to see its sources, its history, and any place where two sources disagree.\n\nPLAN YOUR WEEK\n• Today shows what's overdue, what's due today, what's coming up and which exams are ahead.\n• Browse by Upcoming, Calendar (month, week or agenda) or Tasks, with search and course filters.\n• Add your own tasks in plain English, like \"Lab 3 for STAT 202 Friday 5pm\".\n\nREMINDERS ON YOUR PHONE\nYour iPhone schedules reminders itself, so they arrive even when the app is closed. Pick reminder times for a single task or for everything, and mark work done right from the notification.\n\nIPHONE AND IPAD\nOne account keeps your tasks in sync across your devices, and the pages you opened last stay readable offline.\n\nPRIVATE BY DESIGN\nNo ads, no tracking and no analytics. Due Reminder never asks for your school password. Export your data or delete your account at any time, right in the app.",
   "whatsNew": "First release.",
-  "reviewNotes": "No account or school credentials are needed. On the sign-in screen, tap \"Try the demo\" to open a fresh workspace with fictional course data (it is deleted automatically after 24 hours).\n\nThings to try: open Today and tap a task to see its sources and history; open Calendar to browse deadlines; tap + to add a task such as \"Lab 3 for STAT 202 Friday 5pm\"; swipe a task to mark it done. Reminders are local notifications scheduled on the device.\n\nTo test a personal account, tap \"Create an account\" with any email address. Account deletion is under More > Settings > Delete account.\n\nThe server runs on a hosting plan that sleeps when idle, so the very first request after a quiet period can take up to a minute while it wakes. After that the app responds normally.",
+  "reviewNotes": "Sign-in is required. Please use the review account in the Sign-In Information section. Its courses were imported through the app from real sources: a Canvas calendar feed, a syllabus and a course website.\n\nSuggested steps:\n1. Today: tap any task to see where it came from and its change history.\n2. Calendar: browse deadlines by month, week or agenda.\n3. Tap + and type a task such as \"Lab 3 for STAT 202 Friday 5pm\".\n4. Swipe right on a task to mark it done.\n5. More > Sources shows the connected sources. More > Settings has school and term dates, reminders, password change, data export and account deletion.\n\nA new account (\"Create an account\" on the sign-in screen) starts with a short setup: choose a school from the U.S. college list and its term dates, then connect Canvas by opening the student's Canvas Calendar in Safari and pasting its private Calendar Feed link. The app never asks for a school password.\n\nReminders are local notifications scheduled on the device.",
   "supportEmail": "bothermeqaq@gmail.com",
   "appPrivacy": {
     "tracking": false,
-    "dataLinkedToUser": ["Email Address", "Name", "User ID", "Emails or Text Messages", "Other User Content"],
+    "dataLinkedToUser": [
+      "Email Address",
+      "Name",
+      "User ID",
+      "Emails or Text Messages",
+      "Other User Content"
+    ],
     "purpose": "App Functionality"
   },
-  "availability": "All countries and regions except China mainland (needs separate AIGC and security filings)"
+  "availability": "All countries and regions except China mainland and the European Union"
 }
