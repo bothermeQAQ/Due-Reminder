@@ -1,9 +1,14 @@
-/** Password hashing with Node's built-in scrypt (N=2^15, r=8, p=1), constant-time verification. */
+/**
+ * Password hashing with Node's built-in scrypt (N=2^14, r=8, p=1: Node's and Django's default cost),
+ * constant-time verification. Each hash stores its own parameters, so hashes made with the earlier
+ * N=2^15 still verify. The lower cost keeps sign-up and sign-in under half a second on a small
+ * shared CPU.
+ */
 import { randomBytes, scrypt as _scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, keylen: number, opts: object) => Promise<Buffer>;
-const PARAMS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const PARAMS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);

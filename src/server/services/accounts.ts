@@ -20,12 +20,13 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
   const weak = validatePasswordStrength(input.password);
   if (weak) throw new ApiError(400, weak);
   if (input.email.endsWith("@demo.local")) throw new ApiError(400, "This email domain is reserved.");
-  const existing = await db.select({ id: s.users.id }).from(s.users).where(sql`lower(${s.users.email}) = ${input.email}`);
+  // Hash while the database checks the email: the hash is most of a sign-up's time.
+  const [existing, passwordHash] = await Promise.all([db.select({ id: s.users.id }).from(s.users).where(sql`lower(${s.users.email}) = ${input.email}`), hashPassword(input.password)]);
   if (existing.length) throw new ApiError(409, "An account with this email already exists.");
   const [u] = await db
     .insert(s.users)
     // The browser's own zone; UTC only if it sent none we recognise. Setup shows it so it can be changed.
-    .values({ email: input.email, name: input.name ?? null, passwordHash: await hashPassword(input.password), timezone: input.timezone && IANAZone.isValidZone(input.timezone) ? input.timezone : "UTC" })
+    .values({ email: input.email, name: input.name ?? null, passwordHash, timezone: input.timezone && IANAZone.isValidZone(input.timezone) ? input.timezone : "UTC" })
     .returning();
   // No school, term or calendar is assumed: the student names their school and term dates in setup.
   await db.insert(s.userSettings).values({ userId: u.id });
@@ -35,7 +36,7 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promi
 export async function login(db: DB, email: string, password: string): Promise<s.User> {
   const [u] = await db.select().from(s.users).where(sql`lower(${s.users.email}) = ${email.trim().toLowerCase()}`);
   // Always run a hash comparison to keep timing similar for unknown emails.
-  const ok = await verifyPassword(password, u?.passwordHash ?? "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAA");
+  const ok = await verifyPassword(password, u?.passwordHash ?? "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAA");
   if (!u || !ok) throw new ApiError(401, "Incorrect email or password.");
   if (u.isDemo && u.demoExpiresAt && u.demoExpiresAt < new Date()) throw new ApiError(401, "This demo session has expired.");
   return u;
