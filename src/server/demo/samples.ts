@@ -9,11 +9,20 @@ import type { TermInfo } from "../core/types";
 
 export const DEMO_TZ = "America/Los_Angeles";
 
+/** The name a school would give a term starting then, e.g. "Fall 2026" or "Winter 2027". */
+function seasonName(start: DateTime): string {
+  const m = start.month;
+  if (m >= 9 && m <= 11) return `Fall ${start.year}`;
+  if (m >= 3 && m <= 5) return `Spring ${start.year}`;
+  if (m >= 6 && m <= 8) return `Summer ${start.year}`;
+  return `Winter ${m === 12 ? start.year + 1 : start.year}`;
+}
+
 export function demoTerm(now: Date = new Date()): TermInfo {
   const n = DateTime.fromJSDate(now, { zone: DEMO_TZ });
   const week1 = n.startOf("week").minus({ weeks: 6 }); // Monday, 6 weeks ago → "now" is in week 7
   return {
-    name: `Term of ${week1.toFormat("LLLL yyyy")}`,
+    name: seasonName(week1),
     startDate: week1.minus({ days: 3 }).toISODate()!,
     endDate: week1.plus({ weeks: 11 }).minus({ days: 1 }).toISODate()!,
     week1Start: week1.toISODate()!,
