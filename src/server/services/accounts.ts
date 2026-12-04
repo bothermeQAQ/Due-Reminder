@@ -88,6 +88,7 @@ export async function deleteAllTaskData(db: DB, userId: string) {
     }
     await tx.delete(s.tasks).where(eq(s.tasks.userId, userId));
     await tx.delete(s.courses).where(eq(s.courses.userId, userId));
+    await tx.delete(s.courseMerges).where(eq(s.courseMerges.userId, userId));
     await tx.delete(s.importBatches).where(eq(s.importBatches.userId, userId));
     await tx.delete(s.notifications).where(eq(s.notifications.userId, userId));
     await tx.delete(s.processedMessages).where(eq(s.processedMessages.userId, userId));
@@ -104,6 +105,7 @@ export async function exportData(db: DB, userId: string) {
     settings: await db.select().from(s.userSettings).where(by(s.userSettings.userId)),
     terms: await db.select().from(s.terms).where(by(s.terms.userId)),
     courses: await db.select().from(s.courses).where(by(s.courses.userId)),
+    courseMerges: await db.select().from(s.courseMerges).where(by(s.courseMerges.userId)),
     tasks: await db.select().from(s.tasks).where(by(s.tasks.userId)),
     taskSources: await db.select().from(s.taskSources).where(by(s.taskSources.userId)),
     taskChanges: await db.select().from(s.taskChanges).where(by(s.taskChanges.userId)),

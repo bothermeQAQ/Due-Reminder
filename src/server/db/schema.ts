@@ -145,6 +145,29 @@ export const courses = pgTable(
   (t) => [index("courses_user_idx").on(t.userId), index("courses_user_code_idx").on(t.userId, t.code)],
 );
 
+/**
+ * One merge of duplicate courses into a surviving course, with the rows as they were before it, so
+ * a merge can be audited and undone by hand.
+ */
+export const courseMerges = pgTable(
+  "course_merges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Not a foreign key: the record outlives a later deletion of the course. */
+    survivorId: uuid("survivor_id").notNull(),
+    survivorBefore: jsonb("survivor_before").$type<Record<string, unknown>>().notNull(),
+    /** The merged course rows, as they were before they were removed. */
+    merged: jsonb("merged").$type<Record<string, unknown>[]>().notNull(),
+    movedTasks: jsonb("moved_tasks").$type<Array<{ taskId: string; fromCourseId: string }>>().notNull(),
+    reason: text("reason").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("course_merges_user_idx").on(t.userId)],
+);
+
 // ───────────────────────────────── Tasks ─────────────────────────────────
 
 /**
@@ -541,6 +564,7 @@ export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
 export type TaskSource = typeof taskSources.$inferSelect;
 export type Course = typeof courses.$inferSelect;
+export type CourseMerge = typeof courseMerges.$inferSelect;
 export type Term = typeof terms.$inferSelect;
 export type Integration = typeof integrations.$inferSelect;
 export type UserSettings = typeof userSettings.$inferSelect;

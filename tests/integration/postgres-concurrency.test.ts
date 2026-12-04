@@ -130,6 +130,26 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
     expect(await a.db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).toHaveLength(1);
   });
 
+  it("two imports of a new course racing from two pools create it once", async () => {
+    const item = (site: string, i: number) => ({
+      sourceType: "web" as const, externalId: `${site}:${i}`, title: `Methodology Assignment ${i}`, type: "homework" as const,
+      dateStatus: "confirmed" as const, dueAt: new Date(Date.UTC(2026, 9, 6 + 7 * i, 6, 59)).toISOString(), evidence: "due", confidence: 0.9,
+      course: { code: "DSC CAPSTONE" },
+    });
+    for (let round = 0; round < 6; round++) {
+      const [u] = await a.db.insert(s.users).values({ email: `course-race-${round}@example.edu` }).returning();
+      await a.db.insert(s.userSettings).values({ userId: u.id });
+      await Promise.all([
+        ingestCandidates(a.db, u.id, [1, 2, 3].map((i) => item("site-a", i))),
+        ingestCandidates(b.db, u.id, [4, 5, 6].map((i) => item("site-b", i))),
+        ingestCandidates(round % 2 ? a.db : b.db, u.id, [7, 8].map((i) => item("site-c", i))),
+      ]);
+      const cs = await a.db.select().from(s.courses).where(eq(s.courses.userId, u.id));
+      expect(cs).toHaveLength(1);
+      expect(new Set((await a.db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).map((t) => t.courseId))).toEqual(new Set([cs[0].id]));
+    }
+  });
+
   it("parallel reminder generation and delivery from two pools: one reminder, one email", async () => {
     const [u] = await a.db.insert(s.users).values({ email: "race@example.edu", timezone: "America/Los_Angeles" }).returning();
     await a.db.insert(s.userSettings).values({ userId: u.id, channels: { inApp: true, email: true, push: false } });

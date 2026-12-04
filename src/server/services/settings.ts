@@ -7,6 +7,7 @@ import type { DB } from "../db/client";
 import { courses, integrations, pushSubscriptions, tasks, terms, userSettings, users, type User } from "../db/schema";
 import { ApiError } from "../errors";
 import { normalizeCourseCode } from "../core/normalize";
+import { courseKey, lockCourseIdentity } from "../engine/courses";
 import { TERM_PRESETS } from "../core/terms";
 import { schoolById } from "../core/schools";
 import { canvasOAuthConfigs } from "../adapters/canvas-api";
@@ -235,8 +236,17 @@ export const courseInputSchema = z.object({
 export async function createCourse(db: DB, user: User, input: z.infer<typeof courseInputSchema>) {
   if (!input.code) throw new ApiError(400, "Course code is required.");
   const code = normalizeCourseCode(input.code) ?? input.code;
-  const [c] = await db.insert(courses).values({ userId: user.id, code, name: input.name ?? null, color: input.color ?? COURSE_COLORS[0], termId: input.termId ?? null, isDemo: user.isDemo }).returning();
-  return c.id;
+  const termId = input.termId ?? null;
+  return db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as DB;
+    // The same course in the same term already exists (a repeated request): return it.
+    await lockCourseIdentity(tx, user.id);
+    const mine = await tx.select().from(courses).where(eq(courses.userId, user.id));
+    const same = mine.find((c) => c.termId === termId && !c.hidden && courseKey(c.code) === courseKey(code));
+    if (same) return same.id;
+    const [c] = await tx.insert(courses).values({ userId: user.id, code, name: input.name ?? null, color: input.color ?? COURSE_COLORS[0], termId, isDemo: user.isDemo }).returning();
+    return c.id;
+  });
 }
 
 export async function updateCourse(db: DB, userId: string, id: string, input: z.infer<typeof courseInputSchema>) {

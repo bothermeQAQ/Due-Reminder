@@ -15,6 +15,7 @@
     "worker": "tsx scripts/worker.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
+    "db:reconcile-courses": "tsx scripts/reconcile-courses.ts",
     "db:studio": "drizzle-kit studio",
     "keys": "tsx scripts/generate-keys.ts",
     "samples": "tsx scripts/generate-samples.ts",

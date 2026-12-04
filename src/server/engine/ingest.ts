@@ -11,12 +11,12 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
-import { courses, taskChanges, taskConflicts, taskSources, tasks, users, type Course, type Task, type TaskSource } from "../db/schema";
+import { courses, taskChanges, taskConflicts, taskSources, tasks, userSettings, users, type Course, type Task, type TaskSource } from "../db/schema";
 import { bestMatch, distinctCanvasAssignments, decideDueChange, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
 import { extractNumber, normalizeTitle, stripCourseSuffix } from "../core/normalize";
 import { candidateSchema, SOURCE_LABELS, type Candidate, type SourceType } from "../core/types";
 import { queueNotification } from "../notifications/queue";
-import { resolveCourse } from "./courses";
+import { findCourse, hasCourseIdentity, lockCourseIdentity, resolveCourse } from "./courses";
 
 export type IngestAction =
   | "created"
@@ -78,6 +78,8 @@ export interface IngestStats {
 
 interface State {
   courses: Course[];
+  /** The student's current term: new courses join it, and it is preferred among same-named ones. */
+  termId: string | null;
   tasks: Task[];
   sourcesByTask: Map<string, TaskSource[]>;
   sourceByIdentity: Map<string, TaskSource>;
@@ -92,6 +94,7 @@ const idKey = (t: string, e: string) => `${t}|${e}`;
 async function loadState(db: DB, userId: string): Promise<State> {
   const [u] = await db.select({ isDemo: users.isDemo, timezone: users.timezone }).from(users).where(eq(users.id, userId));
   const courseRows = await db.select().from(courses).where(eq(courses.userId, userId));
+  const [settings] = await db.select({ termId: userSettings.currentTermId }).from(userSettings).where(eq(userSettings.userId, userId));
   const taskRows = await db.select().from(tasks).where(eq(tasks.userId, userId));
   const sourceRows = await db.select().from(taskSources).where(eq(taskSources.userId, userId));
   const sourcesByTask = new Map<string, TaskSource[]>();
@@ -103,7 +106,7 @@ async function loadState(db: DB, userId: string): Promise<State> {
   }
   const editedTitles = await db.selectDistinct({ id: taskChanges.taskId }).from(taskChanges)
     .where(and(eq(taskChanges.userId, userId), eq(taskChanges.field, "title"), eq(taskChanges.kind, "user")));
-  return { userNamedTasks: new Set(editedTitles.map(row => row.id)), courses: courseRows, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo, timezone: u?.timezone ?? "UTC" };
+  return { userNamedTasks: new Set(editedTitles.map(row => row.id)), courses: courseRows, termId: settings?.termId ?? null, tasks: taskRows, sourcesByTask, sourceByIdentity, isDemo: !!u?.isDemo, timezone: u?.timezone ?? "UTC" };
 }
 
 function toMatchable(t: Task, sources: TaskSource[]): MatchableTask {
@@ -169,12 +172,19 @@ export async function previewCandidates(db: DB, userId: string, input: Candidate
 async function ingestWithin(tx: DB, userId: string, input: Candidate[], opts: IngestOptions) {
   const now = opts.now ?? new Date();
   const state = await loadState(tx, userId);
+  const checked = input.map((c) => candidateSchema.safeParse(c));
+  // A new course is needed: take the course lock before any write, so a concurrent import of the
+  // same course waits here and then finds the course this one creates.
+  if (checked.some((p) => p.success && hasCourseIdentity(p.data.course) && !findCourse(state.courses, p.data.course, state.termId))) {
+    await lockCourseIdentity(tx, userId);
+    state.courses = await tx.select().from(courses).where(eq(courses.userId, userId));
+  }
   const results: IngestItemResult[] = [];
   const stats: IngestStats = { created: 0, updated: 0, unchanged: 0, linked: 0, conflicts: 0, cancelled: 0, skipped: 0 };
   const createdTitles: string[] = [];
 
   for (let i = 0; i < input.length; i++) {
-    const parsed = candidateSchema.safeParse(input[i]);
+    const parsed = checked[i];
     if (!parsed.success) {
       results.push({ action: "invalid", title: String((input[i] as Candidate)?.title ?? "?"), note: parsed.error.issues[0]?.message });
       stats.skipped++;
@@ -247,7 +257,7 @@ async function ingestOne(
   let matchNote: string | undefined;
   let canSeparate = false;
 
-  const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo });
+  const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo, termId: state.termId });
   const courseId = course?.id ?? null;
 
   if (existingSource) {
@@ -641,7 +651,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   if (c.url && (!task.url || myAuth > otherMax)) patch.url = c.url;
   if (c.description && !task.description) patch.description = c.description;
   if (!task.courseId && c.course) {
-    const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo });
+    const course = await resolveCourse(tx, userId, state.courses, c.course, { create: true, isDemo: state.isDemo, termId: state.termId });
     if (course) patch.courseId = course.id;
   }
   if (task.lifecycle === "removed_at_source" && source.removedAt) {

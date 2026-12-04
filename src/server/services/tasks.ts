@@ -5,7 +5,7 @@ import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, type Course, type Task } from "../db/schema";
 import { ApiError } from "../errors";
 import { extractNumber, normalizeCourseCode, normalizeTitle } from "../core/normalize";
-import { pickCourseColor } from "@/lib/course-colors";
+import { resolveCourse } from "../engine/courses";
 import { DATE_STATUSES, SUBMISSION_STATUSES, TASK_TYPES } from "../core/types";
 import type { ChangeDTO, ConflictDTO, CourseRef, SourceDTO, TaskDTO, TaskDetailDTO } from "@/lib/types";
 import { eventTime, isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
@@ -225,19 +225,14 @@ async function assertCourse(db: DB, userId: string, courseId: string | null | un
 
 export async function createManualTask(db: DB, userId: string, input: z.infer<typeof taskInputSchema>, tz: string, isDemo: boolean) {
   await assertCourse(db, userId, input.courseId);
-  if (!input.courseId && input.newCourseCode) {
-    const code = normalizeCourseCode(input.newCourseCode) ?? input.newCourseCode;
-    const [existing] = await db.select({ id: courses.id }).from(courses).where(and(eq(courses.userId, userId), eq(courses.code, code)));
-    if (existing) input = { ...input, courseId: existing.id };
-    else {
-      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(courses).where(eq(courses.userId, userId));
-      const [c] = await db.insert(courses).values({ userId, code, color: pickCourseColor(Number(n)), isDemo }).returning({ id: courses.id });
-      input = { ...input, courseId: c.id };
-    }
-  }
   const now = new Date();
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
+    if (!input.courseId && input.newCourseCode) {
+      const list = await tx.select().from(courses).where(eq(courses.userId, userId));
+      const course = await resolveCourse(tx, userId, list, { code: normalizeCourseCode(input.newCourseCode) ?? input.newCourseCode }, { create: true, isDemo });
+      input = { ...input, courseId: course?.id ?? null };
+    }
     const [t] = await tx
       .insert(tasks)
       .values({
