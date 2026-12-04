@@ -189,6 +189,7 @@ provider. Private runs execute during the upload, since the student is waiting.
 
 ## Limitations
 
-- Model accuracy is unmeasured: no provider is configured. The DSC 190 semantic numbers are simulated.
+- Semantic extraction is off in production. Gemini 4 Neon has one measured benchmark reading, with
+  its failures, in [bench/RESULTS.md](../bench/RESULTS.md). The DSC 190 fixture numbers are simulated.
 - Private web sources (shared sheets, links with keys) get rule-based extraction only.
 - Rule-based gaps found on held-out cases are listed in [bench/RESULTS.md](../bench/RESULTS.md).

@@ -1,9 +1,9 @@
 # AI provider integration
 
-No AI provider is integrated. Semantic extraction is off in every environment, and the rule-based
-extractor does all the work. Choosing a provider and a model is the owner's decision; this document
-describes what is ready for it and what connecting one involves. How the engine works:
-[DEADLINE_ENGINE.md](DEADLINE_ENGINE.md).
+The owner chose Google Gemini (`gemini-4-neon`). Its adapter is `providers/gemini.ts`. Semantic
+extraction is still off in every environment, and the rule-based extractor does all the work in
+production. This document describes the adapter interface, the Gemini adapter, and what turning it
+on involves. How the engine works: [DEADLINE_ENGINE.md](DEADLINE_ENGINE.md).
 
 ## What a provider does, and what it never does
 
@@ -58,6 +58,32 @@ available.
 Budgets count only usage the provider reports. If a provider reports none, tokens and cost are
 recorded as unknown (never estimated) and the token budgets cannot hold it back; the per-run
 worst-case check still applies.
+
+## Gemini
+
+`providers/gemini.ts` calls the Gemini API's `generateContent` with plain `fetch` (no SDK). The key
+is `GEMINI_API_KEY`, read only there and sent in the `x-goog-api-key` header.
+
+- Instructions go in `systemInstruction`, the chunk in one user message, and the contract's schema
+  in `responseJsonSchema`, with JSON output and no tools.
+- Gemini rejects the full contract schema as too complex ("too many states for serving"). It gets the
+  structure (types, properties, required fields, enums, unions) without lengths, item limits,
+  patterns and defaults. Validation still checks every response against the complete contract.
+- Thinking is billed as output. `outputTokens` is answer plus thinking (`thoughtsTokenCount`), so
+  budgets and cost count what is billed; `reasoningTokens` records the thinking part.
+- Safety, recitation and prompt blocks are refusals. A cut-off answer is reported as truncated.
+- Thinking makes answers slow and long. On the benchmark a one-chunk course took 26 to 136 seconds
+  and 3,100 to 16,000 output tokens, most of it thinking; two of eight readings were cut off at
+  16,000. The defaults (60-second timeout, 8,000 output tokens) are too low for this model.
+
+Local benchmark run (never in production):
+
+```bash
+SEMANTIC_EXTRACTION_ENABLED=true SEMANTIC_PROVIDER=gemini SEMANTIC_MODEL=gemini-4-neon \
+SEMANTIC_PRICE_INPUT_PER_MTOK=3 SEMANTIC_PRICE_OUTPUT_PER_MTOK=15 \
+SEMANTIC_MAX_OUTPUT_TOKENS=16000 SEMANTIC_TIMEOUT_MS=480000 \
+npx tsx --env-file=.env scripts/bench.ts --semantic --label <label> --max-cost <usd>
+```
 
 ## Writing an adapter
 
@@ -161,12 +187,12 @@ starts new runs (both are part of the cache key) and never rewrites old ones.
 
 | | |
 |---|---|
-| Provider | |
-| Model | |
-| Price per million tokens (input / output) | |
-| Data retention and training terms reviewed | |
-| Benchmark run (`bench/results/<label>.json`) | |
-| Enabled in production on | |
+| Provider | Google Gemini API (adapter `gemini`) |
+| Model | `gemini-4-neon` |
+| Price per million tokens (input / output) | $3 / $15, thinking billed as output (owner's figures, Paid Tier 1) |
+| Data retention and training terms reviewed | Not yet |
+| Benchmark run (`bench/results/<label>.json`) | `gemini-4-neon.json`, 2026-12-04 ([RESULTS.md](../bench/RESULTS.md)) |
+| Enabled in production on | Not enabled |
 
 Ready now: the provider interface and registry, configuration, the versioned contract and
 instructions, chunking without truncation, orchestration (timeouts, retries, rate limit, budgets,
@@ -174,5 +200,5 @@ usage and cost accounting), validation, materialization, the merge with the rule
 shared reading of public sources, the job queue with leases and retries, caching, consent and
 disclosure, retention, the test-only mock, and the measured benchmark mode.
 
-Left for the owner: choosing the provider and the model, the adapter, its credentials, prices and
-budgets, the provider's data terms, and the benchmark run that decides whether to turn it on.
+Left before turning it on: the provider's data terms, the service label and disclosure, prices and
+budgets on the server, and the acceptance decision on the measured run (step 4 above).

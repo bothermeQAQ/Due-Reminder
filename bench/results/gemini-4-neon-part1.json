@@ -1,0 +1,1743 @@
+{
+ "label": "gemini-4-neon-part1",
+ "root": ".",
+ "commit": "4012560 + uncommitted changes",
+ "ranAt": "2026-12-04T16:15:32.031Z",
+ "kind": "measured",
+ "cases": [
+  {
+   "id": "ucsd-dsc180a-fa26",
+   "split": "dev",
+   "sourceType": "web",
+   "difficulty": "hard",
+   "institution": "UC San Diego",
+   "course": "DSC 180A (Data Science Capstone)",
+   "counts": {
+    "truth": 19,
+    "required": 19,
+    "found": 19,
+    "requiredFound": 19,
+    "produced": 19,
+    "ignored": 0,
+    "falsePositives": 0,
+    "dated": 19,
+    "dateCorrect": 19,
+    "dateWrong": 0,
+    "dateMissing": 0,
+    "openDates": 0,
+    "openHandled": 0,
+    "inventedDates": 0,
+    "timed": 18,
+    "timeCorrect": 17,
+    "timeWrong": 0,
+    "timeMissing": 1,
+    "untimed": 1,
+    "inventedTimes": 0,
+    "nonRequired": 0,
+    "nonRequiredMarked": 0,
+    "confidentErrors": 0,
+    "confidentPhantoms": 0
+   },
+   "items": [
+    {
+     "title": "Methodology Assignment 1",
+     "date": "2026-10-05",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 1",
+      "due": "2026-10-05 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Methodology Assignment 2",
+     "date": "2026-10-26",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 2",
+      "due": "2026-10-26 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Methodology Assignment 3",
+     "date": "2026-11-02",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 3",
+      "due": "2026-11-02 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Methodology Assignment 4",
+     "date": "2026-11-09",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 4",
+      "due": "2026-11-09 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Methodology Assignment 5",
+     "date": "2026-11-16",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 5",
+      "due": "2026-11-16 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Methodology Assignment 6",
+     "date": "2026-11-23",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 6",
+      "due": "2026-11-23 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Methodology Assignment 7",
+     "date": "2026-11-30",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Methodology Assignment 7",
+      "due": "2026-11-30 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Participation Assignment 1",
+     "date": "2026-10-04",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment 1",
+      "due": "2026-10-04 23:59",
+      "status": "confirmed",
+      "confidence": 0.8,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-10-11",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Oct 11)",
+      "due": "2026-10-11 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-10-18",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Oct 18)",
+      "due": "2026-10-18 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-10-25",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Oct 25)",
+      "due": "2026-10-25 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-11-01",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Nov 1)",
+      "due": "2026-11-01 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-11-08",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Nov 8)",
+      "due": "2026-11-08 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-11-15",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Nov 15)",
+      "due": "2026-11-15 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-11-22",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Nov 22)",
+      "due": "2026-11-22 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Participation Assignment",
+     "date": "2026-11-29",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Participation Assignment (Nov 29)",
+      "due": "2026-11-29 23:59",
+      "status": "derived",
+      "confidence": 0.45,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule.",
+       "The source doesn't say when this series ends."
+      ]
+     }
+    },
+    {
+     "title": "Project Report Checkpoint",
+     "date": "2026-11-06",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Project Report Checkpoint",
+      "due": "2026-11-06",
+      "status": "time_assumed",
+      "confidence": 0.8,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day."
+      ]
+     }
+    },
+    {
+     "title": "Q1 Project",
+     "date": "2026-12-04",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Project",
+      "due": "2026-12-04 23:59",
+      "status": "confirmed",
+      "confidence": 0.8,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Q2 Project Proposal",
+     "date": "2026-12-04",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "missing",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Proposal",
+      "due": "2026-12-04",
+      "status": "time_assumed",
+      "confidence": 0.75,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day."
+      ]
+     }
+    }
+   ],
+   "unmatched": []
+  }
+ ],
+ "simulated": [],
+ "semantic": {
+  "provider": "gemini",
+  "model": "gemini-4-neon",
+  "cases": [
+   {
+    "id": "ucsd-dsc180a-fa26",
+    "split": "dev",
+    "sourceType": "web",
+    "difficulty": "hard",
+    "institution": "UC San Diego",
+    "course": "DSC 180A (Data Science Capstone)",
+    "counts": {
+     "truth": 19,
+     "required": 19,
+     "found": 19,
+     "requiredFound": 19,
+     "produced": 39,
+     "ignored": 1,
+     "falsePositives": 19,
+     "dated": 19,
+     "dateCorrect": 19,
+     "dateWrong": 0,
+     "dateMissing": 0,
+     "openDates": 0,
+     "openHandled": 0,
+     "inventedDates": 0,
+     "timed": 18,
+     "timeCorrect": 17,
+     "timeWrong": 0,
+     "timeMissing": 1,
+     "untimed": 1,
+     "inventedTimes": 0,
+     "nonRequired": 0,
+     "nonRequiredMarked": 0,
+     "confidentErrors": 0,
+     "confidentPhantoms": 0
+    },
+    "items": [
+     {
+      "title": "Methodology Assignment 1",
+      "date": "2026-10-05",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 1",
+       "due": "2026-10-05 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Methodology Assignment 2",
+      "date": "2026-10-26",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 2",
+       "due": "2026-10-26 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Methodology Assignment 3",
+      "date": "2026-11-02",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 3",
+       "due": "2026-11-02 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Methodology Assignment 4",
+      "date": "2026-11-09",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 4",
+       "due": "2026-11-09 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Methodology Assignment 5",
+      "date": "2026-11-16",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 5",
+       "due": "2026-11-16 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Methodology Assignment 6",
+      "date": "2026-11-23",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 6",
+       "due": "2026-11-23 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Methodology Assignment 7",
+      "date": "2026-11-30",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Methodology Assignment 7",
+       "due": "2026-11-30 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Participation Assignment 1",
+      "date": "2026-10-04",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment 1",
+       "due": "2026-10-04 23:59",
+       "status": "confirmed",
+       "confidence": 0.8,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-10-11",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Oct 11)",
+       "due": "2026-10-11 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-10-18",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Oct 18)",
+       "due": "2026-10-18 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-10-25",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Oct 25)",
+       "due": "2026-10-25 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-11-01",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Nov 1)",
+       "due": "2026-11-01 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-11-08",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Nov 8)",
+       "due": "2026-11-08 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-11-15",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Nov 15)",
+       "due": "2026-11-15 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-11-22",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Nov 22)",
+       "due": "2026-11-22 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Participation Assignment",
+      "date": "2026-11-29",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Participation Assignment (Nov 29)",
+       "due": "2026-11-29 23:59",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source doesn't say when this series ends."
+       ]
+      }
+     },
+     {
+      "title": "Project Report Checkpoint",
+      "date": "2026-11-06",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Project Report Checkpoint",
+       "due": "2026-11-06",
+       "status": "time_assumed",
+       "confidence": 0.8,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day."
+       ]
+      }
+     },
+     {
+      "title": "Q1 Project",
+      "date": "2026-12-04",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Project",
+       "due": "2026-12-04 23:59",
+       "status": "confirmed",
+       "confidence": 0.8,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Q2 Project Proposal",
+      "date": "2026-12-04",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "missing",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Proposal",
+       "due": "2026-12-04",
+       "status": "time_assumed",
+       "confidence": 0.75,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day."
+       ]
+      }
+     }
+    ],
+    "unmatched": [
+     {
+      "title": "PA for Week 1",
+      "due": "2026-10-04 23:59",
+      "status": "confirmed",
+      "confidence": 0.5,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 2",
+      "due": "2026-10-11 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 3",
+      "due": "2026-10-18 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 4",
+      "due": "2026-10-25 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 5",
+      "due": "2026-11-01 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 6",
+      "due": "2026-11-08 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 7",
+      "due": "2026-11-15 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 8",
+      "due": "2026-11-22 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "PA for Week 9",
+      "due": "2026-11-29 23:59",
+      "status": "derived",
+      "confidence": 0.4,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change.",
+       "The source doesn't say when this series ends."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "MA 1",
+      "due": "2026-10-05",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "MA 2",
+      "due": "2026-10-26",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "MA 3",
+      "due": "2026-11-02",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "Q1 Project report checkpoint (Report and Code)",
+      "due": "2026-11-06",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "MA 4",
+      "due": "2026-11-09",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "MA 5",
+      "due": "2026-11-16",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "MA 6",
+      "due": "2026-11-23",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "TA Checkin for Weeks 8/9",
+      "due": "2026-11-16 → 2026-11-22",
+      "status": "week_only",
+      "confidence": 0.25,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change."
+      ],
+      "ignored": true,
+      "trusted": false
+     },
+     {
+      "title": "MA 7",
+      "due": "2026-11-30",
+      "status": "time_assumed",
+      "confidence": 0.45,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "No time given.",
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "Q1 Project Final Submission",
+      "due": "2026-12-04 23:59",
+      "status": "confirmed",
+      "confidence": 0.5,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     },
+     {
+      "title": "Q2 Project Proposal",
+      "due": "2026-12-04 23:59",
+      "status": "confirmed",
+      "confidence": 0.5,
+      "extractor": "semantic",
+      "requirement": "required",
+      "warnings": [
+       "Date may change."
+      ],
+      "ignored": false,
+      "trusted": false
+     }
+    ],
+    "run": {
+     "status": "succeeded",
+     "error": null,
+     "model": "gemini-4-neon",
+     "chunks": 1,
+     "usage": {
+      "requests": 1,
+      "retries": 0,
+      "inputTokens": 7916,
+      "outputTokens": 9059,
+      "reasoningTokens": 5927,
+      "cachedInputTokens": 0,
+      "costUsd": 0.159633
+     },
+     "ms": 96920,
+     "validation": {
+      "received": 12,
+      "kept": 12,
+      "dropped": 0,
+      "issues": [
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       },
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       },
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       },
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       },
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       },
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       },
+       {
+        "code": "time_unsupported",
+        "message": "23:59 for the due date is not in the evidence."
+       }
+      ]
+     }
+    },
+    "alone": {
+     "id": "ucsd-dsc180a-fa26",
+     "split": "dev",
+     "sourceType": "web",
+     "difficulty": "hard",
+     "institution": "UC San Diego",
+     "course": "DSC 180A (Data Science Capstone)",
+     "counts": {
+      "truth": 19,
+      "required": 19,
+      "found": 11,
+      "requiredFound": 11,
+      "produced": 20,
+      "ignored": 1,
+      "falsePositives": 8,
+      "dated": 19,
+      "dateCorrect": 11,
+      "dateWrong": 0,
+      "dateMissing": 0,
+      "openDates": 0,
+      "openHandled": 0,
+      "inventedDates": 0,
+      "timed": 18,
+      "timeCorrect": 3,
+      "timeWrong": 0,
+      "timeMissing": 7,
+      "untimed": 1,
+      "inventedTimes": 0,
+      "nonRequired": 0,
+      "nonRequiredMarked": 0,
+      "confidentErrors": 0,
+      "confidentPhantoms": 0
+     },
+     "items": [
+      {
+       "title": "Methodology Assignment 1",
+       "date": "2026-10-05",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 1",
+        "due": "2026-10-05",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Methodology Assignment 2",
+       "date": "2026-10-26",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 2",
+        "due": "2026-10-26",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Methodology Assignment 3",
+       "date": "2026-11-02",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 3",
+        "due": "2026-11-02",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Methodology Assignment 4",
+       "date": "2026-11-09",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 4",
+        "due": "2026-11-09",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Methodology Assignment 5",
+       "date": "2026-11-16",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 5",
+        "due": "2026-11-16",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Methodology Assignment 6",
+       "date": "2026-11-23",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 6",
+        "due": "2026-11-23",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Methodology Assignment 7",
+       "date": "2026-11-30",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "missing",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "MA 7",
+        "due": "2026-11-30",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "No time given.",
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Participation Assignment 1",
+       "date": "2026-10-04",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "PA for Week 1",
+        "due": "2026-10-04 23:59",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "Date may change.",
+         "The source doesn't say when this series ends."
+        ]
+       }
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-10-11",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-10-18",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-10-25",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-11-01",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-11-08",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-11-15",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-11-22",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Participation Assignment",
+       "date": "2026-11-29",
+       "time": "23:59",
+       "requirement": "required",
+       "found": false,
+       "dateOutcome": null,
+       "timeOutcome": null,
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": null
+      },
+      {
+       "title": "Project Report Checkpoint",
+       "date": "2026-11-06",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Q1 Project report checkpoint (Report and Code)",
+        "due": "2026-11-06",
+        "status": "time_assumed",
+        "confidence": 0.45,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Q1 Project",
+       "date": "2026-12-04",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Q1 Project Final Submission",
+        "due": "2026-12-04 23:59",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "Date may change."
+        ]
+       }
+      },
+      {
+       "title": "Q2 Project Proposal",
+       "date": "2026-12-04",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Q2 Project Proposal",
+        "due": "2026-12-04 23:59",
+        "status": "confirmed",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "Date may change."
+        ]
+       }
+      }
+     ],
+     "unmatched": [
+      {
+       "title": "PA for Week 2",
+       "due": "2026-10-11 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 3",
+       "due": "2026-10-18 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 4",
+       "due": "2026-10-25 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 5",
+       "due": "2026-11-01 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 6",
+       "due": "2026-11-08 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 7",
+       "due": "2026-11-15 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 8",
+       "due": "2026-11-22 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "PA for Week 9",
+       "due": "2026-11-29 23:59",
+       "status": "derived",
+       "confidence": 0.4,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change.",
+        "The source doesn't say when this series ends."
+       ],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "TA Checkin for Weeks 8/9",
+       "due": "2026-11-16 → 2026-11-22",
+       "status": "week_only",
+       "confidence": 0.25,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [
+        "Date may change."
+       ],
+       "ignored": true,
+       "trusted": false
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

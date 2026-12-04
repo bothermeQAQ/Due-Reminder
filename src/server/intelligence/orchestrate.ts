@@ -22,6 +22,8 @@ export interface RunUsage {
   inputTokens: number | null;
   outputTokens: number | null;
   cachedInputTokens: number | null;
+  /** Of outputTokens, those spent reasoning, when the provider reports them. */
+  reasoningTokens: number | null;
   /** From configured prices and reported tokens; null when either is unknown. */
   costUsd: number | null;
 }
@@ -90,7 +92,7 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
   const started = Date.now();
   const { config, provider } = input;
   const sleep = input.sleep ?? defaultSleep;
-  const usage: RunUsage = { requests: 0, retries: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, costUsd: null };
+  const usage: RunUsage = { requests: 0, retries: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, reasoningTokens: 0, costUsd: null };
   let reported = true;
   const chunkMs: number[] = [];
   let model: string | null = provider.model;
@@ -99,6 +101,7 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
       usage.inputTokens = null;
       usage.outputTokens = null;
       usage.cachedInputTokens = null;
+      usage.reasoningTokens = null;
     }
     usage.costUsd = costOf(usage, config);
     return { status, errorKind, error, retryable, extraction, usage, chunks, model, timings: { totalMs: Date.now() - started, chunkMs } };
@@ -154,6 +157,7 @@ export async function runSemanticExtraction(input: RunInput): Promise<RunOutcome
           usage.inputTokens! += res.usage.inputTokens;
           usage.outputTokens! += res.usage.outputTokens;
           usage.cachedInputTokens! += res.usage.cachedInputTokens ?? 0;
+          usage.reasoningTokens! += res.usage.reasoningTokens ?? 0;
         } else reported = false;
         if (res.model) model = res.model;
         if (res.finishReason === "refused") throw new ProviderError("refused", "The provider declined this source.", false);

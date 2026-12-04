@@ -1,0 +1,1787 @@
+{
+ "label": "gemini-4-neon-part2",
+ "root": ".",
+ "commit": "4012560 + uncommitted changes",
+ "ranAt": "2026-12-04T16:19:30.551Z",
+ "kind": "measured",
+ "cases": [
+  {
+   "id": "ucsd-dsc190-fa26",
+   "split": "dev",
+   "sourceType": "github",
+   "difficulty": "hard",
+   "institution": "UC San Diego",
+   "course": "DSC 190 (Tools for Data Science)",
+   "counts": {
+    "truth": 27,
+    "required": 17,
+    "found": 17,
+    "requiredFound": 17,
+    "produced": 17,
+    "ignored": 0,
+    "falsePositives": 0,
+    "dated": 24,
+    "dateCorrect": 17,
+    "dateWrong": 0,
+    "dateMissing": 0,
+    "openDates": 3,
+    "openHandled": 0,
+    "inventedDates": 0,
+    "timed": 16,
+    "timeCorrect": 16,
+    "timeWrong": 0,
+    "timeMissing": 0,
+    "untimed": 8,
+    "inventedTimes": 0,
+    "nonRequired": 10,
+    "nonRequiredMarked": 0,
+    "confidentErrors": 0,
+    "confidentPhantoms": 0
+   },
+   "items": [
+    {
+     "title": "Quiz 1",
+     "date": "2026-10-02",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 1",
+      "due": "2026-10-02 16:00",
+      "status": "confirmed",
+      "confidence": 0.75,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Quiz 2",
+     "date": "2026-10-09",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 2",
+      "due": "2026-10-09 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 3",
+     "date": "2026-10-16",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 3",
+      "due": "2026-10-16 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 4",
+     "date": "2026-10-23",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 4",
+      "due": "2026-10-23 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 5",
+     "date": "2026-10-30",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 5",
+      "due": "2026-10-30 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 6",
+     "date": "2026-11-06",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 6",
+      "due": "2026-11-06 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 7",
+     "date": "2026-11-13",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 7",
+      "due": "2026-11-13 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Quiz 8",
+     "date": "2026-11-20",
+     "time": "16:00",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Quiz 8",
+      "due": "2026-11-20 16:00",
+      "status": "derived",
+      "confidence": 0.7,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "Date follows the course's recurring schedule."
+      ]
+     }
+    },
+    {
+     "title": "Assignment 01",
+     "date": "2026-10-06",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 01",
+      "due": "2026-10-06 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 02",
+     "date": "2026-10-13",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 02: Shell Scripting",
+      "due": "2026-10-13 23:59",
+      "status": "confirmed",
+      "confidence": 0.85,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 03",
+     "date": "2026-10-20",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 03: Your Shell Environment",
+      "due": "2026-10-20 23:59",
+      "status": "confirmed",
+      "confidence": 0.85,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 04",
+     "date": "2026-10-27",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 04: Collaborating With Git",
+      "due": "2026-10-27 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 05",
+     "date": "2026-11-03",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 05: GitHub Actions and Pre-commit Hooks",
+      "due": "2026-11-03 23:59",
+      "status": "confirmed",
+      "confidence": 0.85,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 06",
+     "date": "2026-11-10",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 06: Natural-Language Date Parser",
+      "due": "2026-11-10 23:59",
+      "status": "confirmed",
+      "confidence": 0.85,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 07",
+     "date": "2026-11-17",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 07: Reproducible Data Pipelines",
+      "due": "2026-11-17 23:59",
+      "status": "confirmed",
+      "confidence": 0.85,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Assignment 08",
+     "date": "2026-11-24",
+     "time": "23:59",
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "correct",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Assignment 08: Logging Into a Remote Server With SSH",
+      "due": "2026-11-24 23:59",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": []
+     }
+    },
+    {
+     "title": "Final Project",
+     "date": "2026-12-09",
+     "time": null,
+     "requirement": "required",
+     "found": true,
+     "dateOutcome": "correct",
+     "timeOutcome": "none",
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": {
+      "title": "Final Project",
+      "due": "2026-12-09",
+      "status": "time_assumed",
+      "confidence": 0.75,
+      "extractor": "rules",
+      "requirement": null,
+      "warnings": [
+       "No time given — shown as due end of day."
+      ]
+     }
+    },
+    {
+     "title": "Redemption Quiz 1",
+     "date": "2026-10-09",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 2",
+     "date": "2026-10-16",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 3",
+     "date": "2026-10-23",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 4",
+     "date": "2026-10-30",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 5",
+     "date": "2026-11-06",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 6",
+     "date": "2026-11-13",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 7",
+     "date": "2026-11-20",
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Redemption Quiz 8",
+     "date": null,
+     "time": null,
+     "requirement": "optional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Oral exam",
+     "date": null,
+     "time": null,
+     "requirement": "conditional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    },
+    {
+     "title": "Oral exam opt-in email",
+     "date": null,
+     "time": null,
+     "requirement": "conditional",
+     "found": false,
+     "dateOutcome": null,
+     "timeOutcome": null,
+     "requirementMarked": null,
+     "confidentError": false,
+     "candidate": null
+    }
+   ],
+   "unmatched": []
+  }
+ ],
+ "simulated": [],
+ "semantic": {
+  "provider": "gemini",
+  "model": "gemini-4-neon",
+  "cases": [
+   {
+    "id": "ucsd-dsc190-fa26",
+    "split": "dev",
+    "sourceType": "github",
+    "difficulty": "hard",
+    "institution": "UC San Diego",
+    "course": "DSC 190 (Tools for Data Science)",
+    "counts": {
+     "truth": 27,
+     "required": 17,
+     "found": 19,
+     "requiredFound": 17,
+     "produced": 19,
+     "ignored": 0,
+     "falsePositives": 0,
+     "dated": 24,
+     "dateCorrect": 17,
+     "dateWrong": 0,
+     "dateMissing": 0,
+     "openDates": 3,
+     "openHandled": 2,
+     "inventedDates": 0,
+     "timed": 16,
+     "timeCorrect": 16,
+     "timeWrong": 0,
+     "timeMissing": 0,
+     "untimed": 8,
+     "inventedTimes": 0,
+     "nonRequired": 10,
+     "nonRequiredMarked": 2,
+     "confidentErrors": 0,
+     "confidentPhantoms": 0
+    },
+    "items": [
+     {
+      "title": "Quiz 1",
+      "date": "2026-10-02",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 1",
+       "due": "2026-10-02 16:00",
+       "status": "confirmed",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "The source also gives Oct 9."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 2",
+      "date": "2026-10-09",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 2",
+       "due": "2026-10-09 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Oct 16."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 3",
+      "date": "2026-10-16",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 3",
+       "due": "2026-10-16 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Oct 23."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 4",
+      "date": "2026-10-23",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 4",
+       "due": "2026-10-23 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Oct 30."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 5",
+      "date": "2026-10-30",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 5",
+       "due": "2026-10-30 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Nov 6."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 6",
+      "date": "2026-11-06",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 6",
+       "due": "2026-11-06 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Nov 13."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 7",
+      "date": "2026-11-13",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 7",
+       "due": "2026-11-13 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Nov 20."
+       ]
+      }
+     },
+     {
+      "title": "Quiz 8",
+      "date": "2026-11-20",
+      "time": "16:00",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Quiz 8",
+       "due": "2026-11-20 16:00",
+       "status": "derived",
+       "confidence": 0.45,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "Date follows the course's recurring schedule.",
+        "The source also gives Nov 27."
+       ]
+      }
+     },
+     {
+      "title": "Assignment 01",
+      "date": "2026-10-06",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 01",
+       "due": "2026-10-06 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 02",
+      "date": "2026-10-13",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 02: Shell Scripting",
+       "due": "2026-10-13 23:59",
+       "status": "confirmed",
+       "confidence": 0.85,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 03",
+      "date": "2026-10-20",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 03: Your Shell Environment",
+       "due": "2026-10-20 23:59",
+       "status": "confirmed",
+       "confidence": 0.85,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 04",
+      "date": "2026-10-27",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 04: Collaborating With Git",
+       "due": "2026-10-27 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 05",
+      "date": "2026-11-03",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 05: GitHub Actions and Pre-commit Hooks",
+       "due": "2026-11-03 23:59",
+       "status": "confirmed",
+       "confidence": 0.85,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 06",
+      "date": "2026-11-10",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 06: Natural-Language Date Parser",
+       "due": "2026-11-10 23:59",
+       "status": "confirmed",
+       "confidence": 0.85,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 07",
+      "date": "2026-11-17",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 07: Reproducible Data Pipelines",
+       "due": "2026-11-17 23:59",
+       "status": "confirmed",
+       "confidence": 0.85,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Assignment 08",
+      "date": "2026-11-24",
+      "time": "23:59",
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "correct",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Assignment 08: Logging Into a Remote Server With SSH",
+       "due": "2026-11-24 23:59",
+       "status": "confirmed",
+       "confidence": 0.9,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": []
+      }
+     },
+     {
+      "title": "Final Project",
+      "date": "2026-12-09",
+      "time": null,
+      "requirement": "required",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": "none",
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": {
+       "title": "Final Project",
+       "due": "2026-12-09",
+       "status": "time_assumed",
+       "confidence": 0.75,
+       "extractor": "rules",
+       "requirement": null,
+       "warnings": [
+        "No time given — shown as due end of day."
+       ]
+      }
+     },
+     {
+      "title": "Redemption Quiz 1",
+      "date": "2026-10-09",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 2",
+      "date": "2026-10-16",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 3",
+      "date": "2026-10-23",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 4",
+      "date": "2026-10-30",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 5",
+      "date": "2026-11-06",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 6",
+      "date": "2026-11-13",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 7",
+      "date": "2026-11-20",
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Redemption Quiz 8",
+      "date": null,
+      "time": null,
+      "requirement": "optional",
+      "found": false,
+      "dateOutcome": null,
+      "timeOutcome": null,
+      "requirementMarked": null,
+      "confidentError": false,
+      "candidate": null
+     },
+     {
+      "title": "Oral exam",
+      "date": null,
+      "time": null,
+      "requirement": "conditional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": null,
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Comprehensive Oral Exam (\"Too Cool for School\" Option)",
+       "due": "2026-11-30 → 2026-12-06",
+       "status": "week_only",
+       "confidence": 0.25,
+       "extractor": "semantic",
+       "requirement": "conditional",
+       "warnings": [
+        "Only if: If opting for the \"Too Cool for School\" option instead of weekly quizzes"
+       ]
+      }
+     },
+     {
+      "title": "Oral exam opt-in email",
+      "date": null,
+      "time": null,
+      "requirement": "conditional",
+      "found": true,
+      "dateOutcome": "correct",
+      "timeOutcome": null,
+      "requirementMarked": true,
+      "confidentError": false,
+      "candidate": {
+       "title": "Opt-In Email for \"Too Cool for School\" Oral Exam",
+       "due": "2026-10-05 → 2026-10-11",
+       "status": "week_only",
+       "confidence": 0.25,
+       "extractor": "semantic",
+       "requirement": "conditional",
+       "warnings": [
+        "Only if: If opting for the \"Too Cool for School\" comprehensive oral exam instead of weekly quizzes"
+       ]
+      }
+     }
+    ],
+    "unmatched": [],
+    "run": {
+     "status": "succeeded",
+     "error": null,
+     "model": "gemini-4-neon",
+     "chunks": 5,
+     "usage": {
+      "requests": 5,
+      "retries": 0,
+      "inputTokens": 63946,
+      "outputTokens": 21418,
+      "reasoningTokens": 17434,
+      "cachedInputTokens": 0,
+      "costUsd": 0.513108
+     },
+     "ms": 180498,
+     "validation": {
+      "received": 16,
+      "kept": 14,
+      "dropped": 0,
+      "issues": [
+       {
+        "code": "conflict_resolved",
+        "message": "Kept one date for \"Final Project\" (more specific or more authoritative source)."
+       }
+      ]
+     }
+    },
+    "alone": {
+     "id": "ucsd-dsc190-fa26",
+     "split": "dev",
+     "sourceType": "github",
+     "difficulty": "hard",
+     "institution": "UC San Diego",
+     "course": "DSC 190 (Tools for Data Science)",
+     "counts": {
+      "truth": 27,
+      "required": 17,
+      "found": 27,
+      "requiredFound": 17,
+      "produced": 35,
+      "ignored": 0,
+      "falsePositives": 8,
+      "dated": 24,
+      "dateCorrect": 24,
+      "dateWrong": 0,
+      "dateMissing": 0,
+      "openDates": 3,
+      "openHandled": 2,
+      "inventedDates": 1,
+      "timed": 16,
+      "timeCorrect": 16,
+      "timeWrong": 0,
+      "timeMissing": 0,
+      "untimed": 8,
+      "inventedTimes": 7,
+      "nonRequired": 10,
+      "nonRequiredMarked": 10,
+      "confidentErrors": 0,
+      "confidentPhantoms": 0
+     },
+     "items": [
+      {
+       "title": "Quiz 1",
+       "date": "2026-10-02",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 1",
+        "due": "2026-10-02 16:00",
+        "status": "confirmed",
+        "confidence": 0.6,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 2",
+       "date": "2026-10-09",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 2",
+        "due": "2026-10-09 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 3",
+       "date": "2026-10-16",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 3",
+        "due": "2026-10-16 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 4",
+       "date": "2026-10-23",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 4",
+        "due": "2026-10-23 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 5",
+       "date": "2026-10-30",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 5",
+        "due": "2026-10-30 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 6",
+       "date": "2026-11-06",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 6",
+        "due": "2026-11-06 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 7",
+       "date": "2026-11-13",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 7",
+        "due": "2026-11-13 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Quiz 8",
+       "date": "2026-11-20",
+       "time": "16:00",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Quiz 8",
+        "due": "2026-11-20 16:00",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 01",
+       "date": "2026-10-06",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 1",
+        "due": "2026-10-06 23:59",
+        "status": "confirmed",
+        "confidence": 0.6,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 02",
+       "date": "2026-10-13",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 2",
+        "due": "2026-10-13 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 03",
+       "date": "2026-10-20",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 3",
+        "due": "2026-10-20 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 04",
+       "date": "2026-10-27",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 4",
+        "due": "2026-10-27 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 05",
+       "date": "2026-11-03",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 5",
+        "due": "2026-11-03 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 06",
+       "date": "2026-11-10",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 6",
+        "due": "2026-11-10 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 07",
+       "date": "2026-11-17",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 7",
+        "due": "2026-11-17 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Assignment 08",
+       "date": "2026-11-24",
+       "time": "23:59",
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "correct",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Assignment 8",
+        "due": "2026-11-24 23:59",
+        "status": "derived",
+        "confidence": 0.5,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": []
+       }
+      },
+      {
+       "title": "Final Project",
+       "date": "2026-12-09",
+       "time": null,
+       "requirement": "required",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "none",
+       "requirementMarked": null,
+       "confidentError": false,
+       "candidate": {
+        "title": "Final Project",
+        "due": "2026-12-09",
+        "status": "time_assumed",
+        "confidence": 0.55,
+        "extractor": "semantic",
+        "requirement": "required",
+        "warnings": [
+         "The source also gives another date for this item."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 1",
+       "date": "2026-10-09",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 1",
+        "due": "2026-10-09 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 2",
+       "date": "2026-10-16",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 2",
+        "due": "2026-10-16 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 3",
+       "date": "2026-10-23",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 3",
+        "due": "2026-10-23 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 4",
+       "date": "2026-10-30",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 4",
+        "due": "2026-10-30 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 5",
+       "date": "2026-11-06",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 5",
+        "due": "2026-11-06 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 6",
+       "date": "2026-11-13",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 6",
+        "due": "2026-11-13 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 7",
+       "date": "2026-11-20",
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": "invented",
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 7",
+        "due": "2026-11-20 16:00",
+        "status": "derived",
+        "confidence": 0.4,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional."
+        ]
+       }
+      },
+      {
+       "title": "Redemption Quiz 8",
+       "date": null,
+       "time": null,
+       "requirement": "optional",
+       "found": true,
+       "dateOutcome": "invented",
+       "timeOutcome": null,
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Weekly Quiz Redemption 8",
+        "due": "2026-11-27 16:00",
+        "status": "derived",
+        "confidence": 0.35,
+        "extractor": "semantic",
+        "requirement": "optional",
+        "warnings": [
+         "Optional.",
+         "Falls on Thanksgiving."
+        ]
+       }
+      },
+      {
+       "title": "Oral exam",
+       "date": null,
+       "time": null,
+       "requirement": "conditional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": null,
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Comprehensive Oral Exam (\"Too Cool for School\" Option)",
+        "due": "2026-11-30 → 2026-12-06",
+        "status": "week_only",
+        "confidence": 0.25,
+        "extractor": "semantic",
+        "requirement": "conditional",
+        "warnings": [
+         "Only if: If opting for the \"Too Cool for School\" option instead of weekly quizzes"
+        ]
+       }
+      },
+      {
+       "title": "Oral exam opt-in email",
+       "date": null,
+       "time": null,
+       "requirement": "conditional",
+       "found": true,
+       "dateOutcome": "correct",
+       "timeOutcome": null,
+       "requirementMarked": true,
+       "confidentError": false,
+       "candidate": {
+        "title": "Opt-In Email for \"Too Cool for School\" Oral Exam",
+        "due": "2026-10-05 → 2026-10-11",
+        "status": "week_only",
+        "confidence": 0.25,
+        "extractor": "semantic",
+        "requirement": "conditional",
+        "warnings": [
+         "Only if: If opting for the \"Too Cool for School\" comprehensive oral exam instead of weekly quizzes"
+        ]
+       }
+      }
+     ],
+     "unmatched": [
+      {
+       "title": "Assignment 01: The Haunted Server",
+       "due": "2026-10-06 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 02: Shell Scripting",
+       "due": "2026-10-13 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 03: Your Shell Environment",
+       "due": "2026-10-20 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 04: Collaborating with Git",
+       "due": "2026-10-27 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 05: GitHub Actions and Pre-commit Hooks",
+       "due": "2026-11-03 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 06: Natural-Language Date Parser",
+       "due": "2026-11-10 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 07: Reproducible Data Pipelines",
+       "due": "2026-11-17 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      },
+      {
+       "title": "Assignment 08: Logging Into a Remote Server with SSH",
+       "due": "2026-11-24 23:59",
+       "status": "confirmed",
+       "confidence": 0.6,
+       "extractor": "semantic",
+       "requirement": "required",
+       "warnings": [],
+       "ignored": false,
+       "trusted": false
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

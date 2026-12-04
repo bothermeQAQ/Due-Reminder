@@ -3,8 +3,8 @@
  *
  * Due Reminder does not depend on any AI vendor. A provider adapter implements SemanticProvider
  * (send instructions + source text + the contract's JSON Schema, return JSON and token usage) and
- * registers itself in providers/index.ts. No adapter is registered today, so semantic extraction is
- * unavailable and the deterministic extractor does all the work.
+ * registers itself in providers/index.ts. Semantic extraction stays unavailable until the owner
+ * turns it on and names a registered provider and a model.
  *
  * Configuration lives in server-side environment variables only (see semanticConfig and
  * docs/AI_PROVIDER_INTEGRATION.md). Credentials are read by the adapter from the environment and
@@ -32,6 +32,8 @@ export interface TokenUsage {
   outputTokens: number;
   /** Input tokens the provider served from its own prompt cache, when it reports them. */
   cachedInputTokens?: number;
+  /** Of outputTokens, those the model spent reasoning, when it reports them. */
+  reasoningTokens?: number;
 }
 
 export interface SemanticResponse {

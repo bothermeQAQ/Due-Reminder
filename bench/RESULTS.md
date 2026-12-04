@@ -4,8 +4,9 @@ Eight real course sources from six universities: two development cases (UCSD DSC
 the V2 regression cases), one PDF moved to development (see below), and five held-out cases.
 How the benchmark works: [README.md](README.md). Raw results: `results/*.json`.
 
-Every number here is **measured** on the rule-based extractor unless marked **simulated**. No AI
-provider is configured, so the accuracy of a real model is **pending**: there are no model numbers.
+Every number here is **measured** unless marked **simulated**. The sections up to "Known gaps" are
+the rule-based extractor. The first real model reading (Gemini 4 Neon) is in
+[Gemini 4 Neon, first reading](#gemini-4-neon-first-reading).
 
 - **Baseline**: commit 41c3c01, before V2.
 - **V2**: the V2 engine at commit da45dce (rule-based; semantic extraction off, as in production).
@@ -102,3 +103,77 @@ run above (it moved Stony Brook's midterm, found one day early, from a miss to a
   are missed; "PS 1 Quiz Makeup" rows also produce a stray "Problem Set N" item.
 - Labs due "10 minutes before the next lab" (section-specific) get the lab session's date at low
   confidence instead of no date (NC State: 9 invented dates, none confident).
+
+## Gemini 4 Neon, first reading
+
+**Measured** on 2026-12-04: Google Gemini API, model `gemini-4-neon`, through the production path
+(chunking, orchestration, validation, materialization, merge), on the rules at commit 4012560 plus
+the uncommitted Gemini adapter. Raw results: `results/gemini-4-neon.json`. Not enabled in production.
+
+**Integrity.**
+- Every reading is the model's first. The instructions, contract and validation were not changed
+  for it. The only change after a response was the adapter's schema (Gemini rejected the full
+  schema with HTTP 400 before reading anything; no tokens were billed).
+- Dev: DSC 190, DSC 180A, UT Austin. Untouched held-out: NC State, Stony Brook, Rochester.
+- UIUC and Berkeley are labeled held-out, but both were inspected and used to tune unfinished
+  rule changes (branch `wip/parser-recurrence-exceptions`, not part of this run). They are reported
+  apart and are not clean held-out data.
+- Two readings failed: Berkeley and UT Austin used the full 16,000 output tokens (12,000 and 13,100
+  of them thinking) and the JSON was cut off. As in production, a failed reading adds nothing.
+
+**Gemini alone** (its reading scored on its own; 6 of 8 cases):
+
+| | Found | Precision | F1 | Right date | Right time | Invented time | Invented date | Optional/conditional marked |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Untouched held-out (3) | 47/47 | 100% | 100% | 37/37 | 31/33 | 0 | 0 | – |
+| UIUC (inspected) | 12/12 | 100% | 100% | 12/12 | 11/11 | 1 | 0 | 1/1 |
+| Dev (DSC 190, DSC 180A) | 38/46 | 70% | 76% | 35/43 | 19/34 | 7 | 1 | 10/10 |
+| **All six** | 97/105 | 86% | 89% | 84/92 | 61/78 | 8 | 1 | 11/11 |
+
+Rules alone on the same six cases: 83/105 found, 93% precision (F1 86%), 73/92 right date, 64/78
+right time, 0/11 optional or conditional work marked. Open dates (labs due before each student's own
+section, an undated quiz) were left open by Gemini 12 of 13 times, by the rules 0 of 13.
+
+**Rules + Gemini, as a sync merges them** (all eight; the two failed readings leave the rules alone):
+155/167 found (rules alone 141/167), 78% precision (rules alone 89%), right date 135/154 (123/154),
+right time 75/84 (64/84), optional or conditional marked 2/20 (0/20), confident errors 4 (0).
+
+**What went wrong, by inspection:**
+- *Merge duplicates.* The merge matches titles only, so the same deadline named two ways is kept
+  twice: DSC 180A "MA 1" and "Methodology Assignment 1", "PA for Week 2" and the rules' weekly item,
+  "Q2 Project Proposal" and "Proposal" (19 extra items); NC State "Guided Project 1" and "Project 1",
+  "Syllabus Quiz" and "Quiz". The 4 merged confident errors are the rules' copies of NC State
+  items that Gemini also produced: duplicates, not wrong dates.
+- *Merge drops correct work.* "Weekly Quiz Redemption 1" counts as the same item as "Quiz 1" on
+  another day, so the 8 redemption quizzes Gemini found are dropped and the 8 correct quizzes get a
+  false "the source also gives another date" warning (confidence 0.45, so Review).
+- *Duplicates inside the reading.* DSC 190: Gemini reported the weekly assignment series and each
+  assignment by name; validation didn't merge "Assignment 1" with "Assignment 01: The Haunted Server"
+  (8 duplicates).
+- *Times validation removed.* DSC 180A: Methodology Assignments 1–7 came with 23:59 but quoted only
+  the dates, so validation dropped the time. NC State: Exams 1–2 at 15:00 were correct, but
+  validation reads "3:00:00PM" as 03:00 (`clocksIn` ignores AM/PM after seconds) and dropped them.
+- *Invented times and dates.* DSC 190 redemption quizzes at 16:00 (the source says "held during
+  discussion section", which starts at 4:00; the label has no time); Redemption Quiz 8 dated Nov 27,
+  Thanksgiving, flagged with a holiday warning (the label leaves it open). UIUC Homework 4 given the
+  "every Tuesday at 9pm" time on a Thursday.
+- *Titles.* Gemini keeps the source's abbreviations ("MA 1", "PA for Week 2"); 8 DSC 180A items
+  were correct in date and time but unmatched by title, so the strict score shows them as 8 misses
+  plus 8 false positives.
+
+**Usage**, as Gemini reported it. Cost at $3 / $15 per million input / output tokens, thinking
+included in output; not checked against the Google billing console.
+
+| Case | Chunks | Input | Output | of which thinking | Cost | Seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| UCSD DSC 190 | 5 | 63,946 | 21,418 | 17,434 | $0.513 | 180.5 |
+| UCSD DSC 180A | 1 | 7,916 | 9,059 | 5,927 | $0.160 | 96.9 |
+| UT Austin CS 303E (failed, cut off) | 1 | 7,703 | 16,000 | 13,100 | $0.263 | 117.7 |
+| UIUC CS 498 | 1 | 6,489 | 12,044 | 9,775 | $0.200 | 97.4 |
+| UC Berkeley Stat 243 (failed, cut off) | 1 | 7,638 | 16,000 | 11,998 | $0.263 | 135.9 |
+| NC State CSC 216 | 1 | 8,981 | 14,672 | 7,527 | $0.247 | 105.9 |
+| Stony Brook MAT 125 | 1 | 7,434 | 12,808 | 9,905 | $0.214 | 87.2 |
+| Rochester CSC 290 | 1 | 7,311 | 3,148 | 2,511 | $0.069 | 26.2 |
+| **Total** | 12 | 117,418 | 105,149 | 78,177 | **$1.93** | 847.7 |
+
+Thinking was 74% of output tokens and about 61% of the cost.

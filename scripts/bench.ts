@@ -78,7 +78,8 @@ function args() {
     const i = a.indexOf(k);
     return i >= 0 ? a[i + 1] : undefined;
   };
-  return { root: path.resolve(get("--root") ?? HERE), label: get("--label") ?? "current", only: get("--case"), verbose: a.includes("--verbose"), report: get("--report"), save: !a.includes("--no-save"), semantic: a.includes("--semantic") };
+  const maxCost = get("--max-cost");
+  return { root: path.resolve(get("--root") ?? HERE), label: get("--label") ?? "current", only: get("--case")?.split(","), verbose: a.includes("--verbose"), report: get("--report"), save: !a.includes("--no-save"), semantic: a.includes("--semantic"), maxCostUsd: maxCost ? Number(maxCost) : null, dump: get("--dump") };
 }
 
 // ── scoring ──────────────────────────────────────────────────────────────────────────────────────
@@ -379,8 +380,10 @@ interface LiveRun {
   model: string | null;
   chunks: number;
   /** As the provider reported it; null when it didn't. Cost only when prices are configured. */
-  usage: { requests: number; retries: number; inputTokens: number | null; outputTokens: number | null; costUsd: number | null };
+  usage: { requests: number; retries: number; inputTokens: number | null; outputTokens: number | null; reasoningTokens?: number | null; cachedInputTokens?: number | null; costUsd: number | null };
   ms: number;
+  /** What validation received, dropped and why. */
+  validation?: { received: number; kept: number; dropped: number; issues: Array<{ code: string; message: string }> };
 }
 
 interface Intelligence {
@@ -400,19 +403,26 @@ async function liveProvider(): Promise<{ provider: unknown; config: ReturnType<I
 }
 
 /** Rules plus a reading by the configured provider, through the production path. MEASURED. */
-async function runLive(live: { provider: unknown; config: unknown }, rules: Candidate[], courseCode: string | null, truth: Truth, snap: Snapshot): Promise<{ candidates: Candidate[]; run: LiveRun }> {
-  const { runSemanticExtraction } = await load<{ runSemanticExtraction: (input: unknown) => Promise<{ status: LiveRun["status"]; error: string | null; model: string | null; chunks: number; usage: LiveRun["usage"]; extraction: { obligations: unknown[] } | null; timings: { totalMs: number } }> }>(HERE, "src/server/intelligence/orchestrate.ts");
+async function runLive(live: { provider: unknown; config: unknown }, rules: Candidate[], courseCode: string | null, truth: Truth, snap: Snapshot, dump?: string): Promise<{ candidates: Candidate[]; alone: Candidate[]; run: LiveRun }> {
+  const { runSemanticExtraction } = await load<{ runSemanticExtraction: (input: unknown) => Promise<{ status: LiveRun["status"]; error: string | null; model: string | null; chunks: number; usage: LiveRun["usage"]; extraction: { obligations: unknown[]; meetings: unknown[]; policies: unknown[]; issues: Array<{ code: string; message: string }>; dropped: number; received: number } | null; timings: { totalMs: number } }> }>(HERE, "src/server/intelligence/orchestrate.ts");
   const { materialize } = await load<{ materialize: (items: unknown[], ctx: unknown) => Candidate[] }>(HERE, "src/server/intelligence/materialize.ts");
   const { mergeSemantic } = await load<{ mergeSemantic: (rules: Candidate[], semantic: Candidate[]) => Candidate[] }>(HERE, "src/server/intelligence/merge.ts");
   const { toSourceDocuments } = await load<{ toSourceDocuments: (docs: unknown[]) => unknown[] }>(HERE, "src/server/intelligence/service.ts");
   const tz = truth.term.timezone;
   const documents = toSourceDocuments(snap.docs);
   const out = await runSemanticExtraction({ runId: `bench-${truth.id}`, documents, context: { timezone: tz, term: truth.term, courseCode, reference: truth.reference }, provider: live.provider, config: live.config });
-  const run: LiveRun = { status: out.status, error: out.error, model: out.model, chunks: out.chunks, usage: { requests: out.usage.requests, retries: out.usage.retries, inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens, costUsd: out.usage.costUsd }, ms: out.timings.totalMs };
+  const u = out.usage;
+  const run: LiveRun = { status: out.status, error: out.error, model: out.model, chunks: out.chunks, usage: { requests: u.requests, retries: u.retries, inputTokens: u.inputTokens, outputTokens: u.outputTokens, reasoningTokens: u.reasoningTokens ?? null, cachedInputTokens: u.cachedInputTokens ?? null, costUsd: u.costUsd }, ms: out.timings.totalMs };
+  const x = out.extraction;
+  if (x) run.validation = { received: x.received, kept: x.obligations.length, dropped: x.dropped, issues: x.issues.map((i) => ({ code: i.code, message: i.message })) };
   // As in production, a reading that failed adds nothing: the rule-based result stands alone.
-  if (out.status !== "succeeded" || !out.extraction) return { candidates: rules, run };
-  const semantic = materialize(out.extraction.obligations, { timezone: tz, term: truth.term, sourceType: snap.kind === "pdf" ? "syllabus_pdf" : snap.kind, externalIdPrefix: "bench", documents });
-  return { candidates: mergeSemantic(rules, semantic), run };
+  if (out.status !== "succeeded" || !x) return { candidates: rules, alone: [], run };
+  const semantic = materialize(x.obligations, { timezone: tz, term: truth.term, sourceType: snap.kind === "pdf" ? "syllabus_pdf" : snap.kind, externalIdPrefix: "bench", documents });
+  if (dump) {
+    mkdirSync(dump, { recursive: true });
+    writeFileSync(path.join(dump, `${truth.id}.json`), JSON.stringify({ run, extraction: x, materialized: semantic }, null, 1));
+  }
+  return { candidates: mergeSemantic(rules, semantic), alone: semantic, run };
 }
 
 // ── reporting ────────────────────────────────────────────────────────────────────────────────────
@@ -464,7 +474,7 @@ interface SavedRun {
   cases: CaseResult[];
   simulated: Array<CaseResult & { kind: "simulated"; note: string }>;
   /** Rules plus the configured provider (--semantic), measured. */
-  semantic?: { provider: string; model: string | null; cases: Array<CaseResult & { run: LiveRun }> };
+  semantic?: { provider: string; model: string | null; cases: Array<CaseResult & { run: LiveRun; alone?: CaseResult }> };
 }
 
 const sumOrNull = (xs: Array<number | null>) => (xs.some((x) => x == null) ? null : xs.reduce<number>((a, b) => a + (b ?? 0), 0));
@@ -489,7 +499,16 @@ function report(labels: string[]): string {
       const cost = sumOrNull(runs.map((x) => x.usage.costUsd));
       out.push(`### ${r.label}: rules + semantic (${r.semantic.provider}, ${r.semantic.model ?? "model not reported"}) — measured\n`);
       out.push(table([...cs.map((c) => [`${c.id} (${c.split})${c.run.status === "succeeded" ? "" : ` — reading ${c.run.status}`}`, c.counts] as [string, Counts]), ...groups(cs)]));
-      out.push(`\nReadings: ${runs.length - failed} of ${runs.length} succeeded. Requests ${runs.reduce((n, x) => n + x.usage.requests, 0)}, retries ${runs.reduce((n, x) => n + x.usage.retries, 0)}. Tokens as reported: ${tokens("inputTokens") ?? "not reported"} in, ${tokens("outputTokens") ?? "not reported"} out. Cost: ${cost == null ? "unknown (prices not configured or usage not reported)" : `$${cost.toFixed(4)}`}.\n`);
+      out.push(`\nReadings: ${runs.length - failed} of ${runs.length} succeeded. Requests ${runs.reduce((n, x) => n + x.usage.requests, 0)}, retries ${runs.reduce((n, x) => n + x.usage.retries, 0)}. Tokens as reported: ${tokens("inputTokens") ?? "not reported"} in, ${tokens("outputTokens") ?? "not reported"} out. Cost: ${cost == null ? "unknown (prices not configured or usage not reported)" : `$${cost.toFixed(4)}`}. Thinking tokens (part of output): ${sumOrNull(runs.map((x) => x.usage.reasoningTokens ?? null)) ?? "not reported"}.\n`);
+      const alone = cs.filter((c) => c.alone).map((c) => ({ ...c.alone!, split: c.split, sourceType: c.sourceType, difficulty: c.difficulty }));
+      if (alone.length) {
+        out.push(`### ${r.label}: semantic alone (${r.semantic.provider}) — measured\n`);
+        out.push(table([...alone.map((c) => [`${c.id} (${c.split})`, c.counts] as [string, Counts]), ...groups(alone)]));
+        out.push("");
+      }
+      out.push(`| Case | Chunks | Requests | Input tokens | Output tokens | of which thinking | Cost (USD) | Seconds |\n|---|---:|---:|---:|---:|---:|---:|---:|`);
+      for (const c of cs) out.push(`| ${c.id} | ${c.run.chunks} | ${c.run.usage.requests} | ${c.run.usage.inputTokens ?? "–"} | ${c.run.usage.outputTokens ?? "–"} | ${c.run.usage.reasoningTokens ?? "–"} | ${c.run.usage.costUsd == null ? "–" : c.run.usage.costUsd.toFixed(4)} | ${(c.run.ms / 1000).toFixed(1)} |`);
+      out.push("");
     }
   }
   if (runs.length === 2) {
@@ -527,7 +546,8 @@ async function main() {
     return;
   }
   const x = await extractors(a.root);
-  const ids = readdirSync(CASES).filter((d) => existsSync(path.join(CASES, d, "truth.json")) && (!a.only || d === a.only)).sort();
+  const ids = readdirSync(CASES).filter((d) => existsSync(path.join(CASES, d, "truth.json")) && (!a.only || a.only.includes(d))).sort();
+  let spentUsd = 0;
   const cases: CaseResult[] = [];
   const simulated: SavedRun["simulated"] = [];
   const hasSemantic = existsSync(path.join(a.root, "src/server/intelligence/merge.ts"));
@@ -558,11 +578,20 @@ async function main() {
       console.log("  ↳ with the SIMULATED semantic fixture:");
       printCase(s, a.verbose);
     }
-    if (live) {
-      const { candidates, run } = await runLive(live, rules, courseCode, truth, snap);
+    if (live && a.maxCostUsd != null && spentUsd >= a.maxCostUsd) console.log(`  ↳ semantic reading not started: $${spentUsd.toFixed(4)} spent, cap $${a.maxCostUsd}.`);
+    else if (live) {
+      const { candidates, alone, run } = await runLive(live, rules, courseCode, truth, snap, a.dump);
+      spentUsd += run.usage.costUsd ?? 0;
       const m = score(truth, candidates);
-      measured.push({ ...m, run });
-      console.log(`  ↳ rules + semantic, MEASURED (reading ${run.status}${run.error ? `: ${run.error}` : ""}; ${run.chunks} chunks, ${run.usage.requests} requests, ${Math.round(run.ms / 1000)} s):`);
+      const s = run.status === "succeeded" ? score(truth, alone) : undefined;
+      measured.push({ ...m, run, ...(s ? { alone: s } : {}) });
+      const t = run.usage;
+      console.log(`  ↳ reading ${run.status}${run.error ? `: ${run.error}` : ""}; ${run.chunks} chunks, ${t.requests} requests, ${(run.ms / 1000).toFixed(1)} s; tokens in ${t.inputTokens ?? "?"}, out ${t.outputTokens ?? "?"} (thinking ${t.reasoningTokens ?? "?"}); cost ${t.costUsd == null ? "unknown" : `$${t.costUsd.toFixed(4)}`}; total $${spentUsd.toFixed(4)}${run.validation ? `; validation kept ${run.validation.kept} of ${run.validation.received}` : ""}`);
+      if (s) {
+        console.log("  ↳ semantic alone, MEASURED:");
+        printCase(s, a.verbose);
+      }
+      console.log("  ↳ rules + semantic, MEASURED:");
       printCase(m, a.verbose);
     }
   }

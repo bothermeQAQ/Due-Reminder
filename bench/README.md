@@ -9,6 +9,7 @@ npm run bench -- --label v2 --verbose                 # item by item
 npm run bench -- --root <other checkout> --label old  # e.g. a git worktree of an older commit
 npm run bench -- --report baseline,v2                 # markdown tables from saved results
 npm run bench -- --semantic --label <provider-model>  # also read each case with the configured AI provider
+npm run bench -- --semantic --case a,b --max-cost 1   # some cases; start no reading after $1 is spent
 ```
 
 By default: no network, no AI provider, no database. Scoring always uses this checkout's scorer, so
@@ -20,7 +21,10 @@ chunking, orchestration, validation, materialization, and the merge with the rul
 costs money and shares course material with that provider, so it runs only when asked. Without a
 configured provider it reports the semantic results as pending and scores the rules alone; the test
 mock is never measured. A reading that fails adds nothing, as in production, and is listed as failed.
-Token counts are recorded only as the provider reports them, cost only when prices are configured.
+Token counts are recorded only as the provider reports them, cost only when prices are configured. A
+measured run scores the provider's reading alone as well as merged with the rules, and records
+tokens (thinking included), cost, time and what validation dropped. `--dump <dir>` writes each
+validated reading to a folder outside the repository for inspection.
 
 ## Cases
 
