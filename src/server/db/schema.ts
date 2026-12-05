@@ -78,6 +78,7 @@ export const userSettings = pgTable("user_settings", {
   /** Items extracted with confidence >= this go straight in; lower ones wait in Import Review. */
   autoImportThreshold: real("auto_import_threshold").notNull().default(0.8),
   /** Opt-in: allow configured AI provider to process syllabus / web text. */
+  aiDecisionAt: ts("ai_decision_at"),
   allowAiProcessing: boolean("allow_ai_processing").notNull().default(false),
   /** Separate opt-in required by Google's Limited Use policy for Gmail-derived content. */
   allowAiForGmail: boolean("allow_ai_for_gmail").notNull().default(false),

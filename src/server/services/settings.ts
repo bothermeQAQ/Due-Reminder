@@ -43,6 +43,7 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
     newTaskAlerts: s.newTaskAlerts,
     syncIntervalMinutes: s.syncIntervalMinutes,
     autoImportThreshold: s.autoImportThreshold,
+    aiDecisionAt: s.aiDecisionAt?.toISOString() ?? null,
     allowAiProcessing: s.allowAiProcessing,
     allowAiForGmail: s.allowAiForGmail,
     currentTermId: s.currentTermId,
@@ -114,6 +115,7 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   void _n;
   void _t;
   const set: Partial<typeof userSettings.$inferInsert> = { ...rest };
+  if (patch.allowAiProcessing !== undefined) set.aiDecisionAt = new Date();
   if (patch.allowAiProcessing === false) set.allowAiForGmail = false;
   if (schoolId !== undefined) {
     const picked = schoolById(schoolId);

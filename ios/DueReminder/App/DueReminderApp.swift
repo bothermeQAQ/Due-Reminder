@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         Group {
             switch model.phase {
@@ -60,13 +62,29 @@ struct RootView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
-                if model.needsSetup { SetupView() } else { MainTabs() }
+                Group {
+                    if let settings = model.settings {
+                        GeminiConsent(settings: settings) { workspace }.id(settings.user.id)
+                    } else { workspace }
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active, !DebugLaunch.demo, Reminders.shared.enabled,
+                          await Reminders.shared.authorizationStatus() == .notDetermined else { return }
+                    if await Reminders.shared.requestPermission() {
+                        await Reminders.shared.refresh(model)
+                    }
+                }
             }
         }
         .overlay(alignment: .bottom) { ToastView() }
         .animation(.default, value: model.phase)
         .animation(.default, value: model.needsSetup)
     }
+
+    @ViewBuilder private var workspace: some View {
+        if model.needsSetup { SetupView() } else { MainTabs() }
+    }
+
 }
 
 struct MainTabs: View {

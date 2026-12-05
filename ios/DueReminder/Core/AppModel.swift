@@ -146,15 +146,8 @@ final class AppModel {
 
     private func didSignIn() async throws {
         guard api.isSignedIn else { throw APIError(status: 0, message: "Couldn’t sign you in. Try again.") }
-        try await loadShared()
-        needsSetup = settings.map { $0.onboardedAt == nil && !$0.user.isDemo } ?? false
-        phase = .signedIn
-        // Setup asks for notifications on its Reminders step.
-        if needsSetup { return }
-        // Ask once, right after signing in, so reminders can arrive with the app closed.
-        if Reminders.shared.enabled, !DebugLaunch.demo, await Reminders.shared.authorizationStatus() == .notDetermined {
-            await Reminders.shared.requestPermission()
-        }
+        try await loadShared(openAfterAuthentication: true)
+        guard phase == .signedIn, !needsSetup else { return }
         await Reminders.shared.refresh(self)
         await warmCache()
         #if DEBUG
@@ -198,7 +191,7 @@ final class AppModel {
 
     // MARK: Shared data
 
-    func loadShared() async throws {
+    func loadShared(openAfterAuthentication: Bool = false) async throws {
         let version = api.sessionVersion
         async let me: AppUser = api.get("/api/auth/me")
         async let courses: [Course] = api.get("/api/courses")
@@ -206,9 +199,16 @@ final class AppModel {
         async let settings: Settings = api.get("/api/settings")
         async let summary: Summary = api.get("/api/summary")
         let user = try await me
-        let (courseList, termList, preferences, counts) = await (try? courses, try? terms, try? settings, try? summary)
+        let preferences = try? await settings
         guard version == api.sessionVersion else { throw CancellationError() }
         self.me = user
+        if let preferences { self.settings = preferences; currentTermId = preferences.currentTermId }
+        if openAfterAuthentication {
+            needsSetup = preferences.map { $0.onboardedAt == nil && !$0.user.isDemo } ?? false
+            phase = .signedIn
+        }
+        let (courseList, termList, counts) = await (try? courses, try? terms, try? summary)
+        guard version == api.sessionVersion else { throw CancellationError() }
         if let courseList { self.courses = courseList }
         if let termList {
             self.terms = termList.terms
@@ -217,7 +217,6 @@ final class AppModel {
             self.schoolPresets = termList.schoolPresets ?? []
             self.typicalTerms = termList.typical ?? []
         }
-        if let preferences { self.settings = preferences; currentTermId = preferences.currentTermId }
         if let counts { self.summary = counts }
         lastLoaded = Date()
     }

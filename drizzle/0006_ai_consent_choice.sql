@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "ai_decision_at" timestamp with time zone;

@@ -23,7 +23,8 @@ try {
         });
       };
       await page.goto("/");
-      await page.getByRole("button", { name: "Try the demo" }).click();
+      expect((await page.request.post("/api/demo", { headers: { Origin: new URL(page.url()).origin } })).ok()).toBe(true);
+      await page.goto("/today");
       await expect(page.locator("li[data-task-id]").first()).toBeVisible();
       await capture(mobile ? "mobile-today" : "today");
       if (mobile) {
