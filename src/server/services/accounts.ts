@@ -8,6 +8,9 @@ import { hashPassword, validatePasswordStrength, verifyPassword } from "../auth/
 import { decryptJson } from "../security/crypto";
 import { IANAZone } from "luxon";
 import { revokeGoogleToken, type GmailTokens } from "../adapters/gmail";
+import { notifySecurityEvent } from "./account-email";
+import { revokeAllIdentities } from "./sign-in";
+import { revokeCanvasGrants } from "./integrations";
 
 export const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -48,15 +51,18 @@ export async function changePassword(db: DB, user: s.User, current: string, next
   if (weak) throw new ApiError(400, weak);
   await db.update(s.users).set({ passwordHash: await hashPassword(next) }).where(eq(s.users.id, user.id));
   await db.delete(s.sessions).where(eq(s.sessions.userId, user.id));
+  await notifySecurityEvent(user, { kind: "password_changed" });
 }
 
-/** Delete the account and everything it owns (cascades), revoking Google grants first. */
+/** Delete the account and everything it owns (cascades), revoking Google, Canvas and Apple grants first. */
 export async function deleteAccount(db: DB, userId: string) {
   const gm = await db.select().from(s.integrations).where(and(eq(s.integrations.userId, userId), eq(s.integrations.kind, "gmail")));
   for (const g of gm) {
     const t = decryptJson<GmailTokens>(g.secretEnc);
     if (t) await revokeGoogleToken(t.refreshToken ?? t.accessToken);
   }
+  await revokeCanvasGrants(db, userId);
+  await revokeAllIdentities(db, userId);
   await db.delete(s.users).where(eq(s.users.id, userId));
 }
 
@@ -103,7 +109,11 @@ export async function exportData(db: DB, userId: string) {
   void calendarToken;
   return {
     exportedAt: new Date().toISOString(),
-    user: { id: u.id, email: u.email, name: u.name, timezone: u.timezone, createdAt: u.createdAt },
+    user: { id: u.id, email: u.email, emailVerifiedAt: u.emailVerifiedAt, name: u.name, timezone: u.timezone, createdAt: u.createdAt },
+    signInMethods: await db
+      .select({ provider: s.userIdentities.provider, email: s.userIdentities.email, isPrivateEmail: s.userIdentities.isPrivateEmail, createdAt: s.userIdentities.createdAt, lastUsedAt: s.userIdentities.lastUsedAt })
+      .from(s.userIdentities)
+      .where(by(s.userIdentities.userId)),
     settings: await db.select(settingsColumns).from(s.userSettings).where(by(s.userSettings.userId)),
     terms: await db.select().from(s.terms).where(by(s.terms.userId)),
     courses: await db.select().from(s.courses).where(by(s.courses.userId)),

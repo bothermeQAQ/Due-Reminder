@@ -10,6 +10,7 @@ struct SignInView: View {
     @State private var busy: String?
     @State private var error: String?
     @State private var notice: String?
+    @State private var providers: AuthProviders?
     /// Open when this build has no server address, so the first screen says where to connect.
     @State private var showServer = APIClient.serverUnconfigured && UserDefaults.standard.string(forKey: "server") == nil
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -37,6 +38,21 @@ struct SignInView: View {
                 .padding(.bottom, 14)
 
                 Text(creating ? "Create your account" : "Sign in").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink)
+
+                if let providers, providers.showsAny {
+                    VStack(spacing: 14) {
+                        ProviderButtons(providers: providers, busy: $busy) { message in
+                            notice = nil
+                            error = message
+                        }
+                        HStack(spacing: 12) {
+                            Rectangle().fill(DR.line).frame(height: 1)
+                            Text("or").font(.drSmall).foregroundStyle(DR.ink3)
+                            Rectangle().fill(DR.line).frame(height: 1)
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
 
                 VStack(spacing: 12) {
                     if creating {
@@ -133,7 +149,10 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .task { model.api.wake() }
+        .task(id: model.api.serverLabel) {
+            model.api.wake()
+            providers = await model.authProviders()
+        }
         .background(DR.bg)
         .onAppear { if server.isEmpty { server = model.serverURL.absoluteString } }
     }

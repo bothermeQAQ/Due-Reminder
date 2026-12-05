@@ -50,14 +50,13 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
       methods: [
         { id: "canvas_ics", name: "Calendar Feed URL (recommended)", description: "Canvas → Calendar → Calendar Feed. Private link; stored encrypted. Syncs automatically.", available: !demo, unavailableReason: demo ? "The sample workspace can't connect real accounts. Try importing the sample calendar file instead." : undefined, verification: "Implemented · Integration tested · live feed needs your URL" },
         { id: "canvas_ics_upload", name: "Upload .ics file", description: "One-time import of a downloaded calendar file (any calendar app).", available: true, verification: "Implemented · Unit tested" },
-        { id: "canvas_token", name: "REST API with access token", description: "Adds submission status, late (\"until\") dates, announcements and syllabus. Only if your school lets students create tokens (Account → Settings → New Access Token).", available: !demo, unavailableReason: demo ? "Not available in the sample workspace." : undefined, verification: "Implemented · Integration tested (mock Canvas) · Awaiting credentials" },
         {
           id: "canvas_oauth",
-          name: "Sign in with Canvas (OAuth2)",
-          description: "Requires a developer key issued by your school's Canvas admins.",
+          name: "Sign in with Canvas",
+          description: "Read-only. Adds submission status. Available where the school's Canvas administrators approved Due Reminder.",
           available: oauthCanvas.length > 0 && !demo,
-          unavailableReason: oauthCanvas.length ? undefined : "Awaiting approval: no institution developer key configured (CANVAS_OAUTH_CONFIG).",
-          verification: oauthCanvas.length ? "Implemented" : "Awaiting approval",
+          unavailableReason: oauthCanvas.length ? undefined : "Not available for any school yet.",
+          verification: oauthCanvas.length ? "Implemented · Integration tested (mock Canvas)" : "Awaiting institutional approval",
         },
       ],
       connections: canvas,

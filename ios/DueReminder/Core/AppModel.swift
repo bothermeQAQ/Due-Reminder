@@ -144,7 +144,7 @@ final class AppModel {
         let _: [TaskItem]? = try? await api.get("/api/tasks?status=open&sort=due_asc")
     }
 
-    private func didSignIn() async throws {
+    func didSignIn() async throws {
         guard api.isSignedIn else { throw APIError(status: 0, message: "Couldn’t sign you in. Try again.") }
         try await loadShared()
         needsSetup = settings.map { $0.onboardedAt == nil && !$0.user.isDemo } ?? false

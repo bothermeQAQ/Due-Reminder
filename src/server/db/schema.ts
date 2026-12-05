@@ -33,6 +33,8 @@ export const users = pgTable(
     email: text("email").notNull(),
     name: text("name"),
     passwordHash: text("password_hash"),
+    /** When the student proved they receive mail at `email` (a verification link, a reset link, or a provider that vouches for it). */
+    emailVerifiedAt: ts("email_verified_at"),
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
     isDemo: boolean("is_demo").notNull().default(false),
     demoExpiresAt: ts("demo_expires_at"),
@@ -681,14 +683,56 @@ export const pushSubscriptions = pgTable(
 /** Short-lived OAuth state (CSRF + PKCE verifier) for Gmail / Canvas OAuth flows. */
 export const oauthStates = pgTable("oauth_states", {
   state: text("state").primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
+  /** The signed-in student the flow belongs to; empty for sign-in flows that start signed out. */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   provider: text("provider").notNull(),
   codeVerifier: text("code_verifier"),
   integrationId: uuid("integration_id"),
+  /** Flow details: nonce, client, mode, and for app hand-offs the verified identity. Never tokens. */
+  data: jsonb("data").$type<Record<string, unknown>>(),
   expiresAt: ts("expires_at").notNull(),
 });
+
+/**
+ * Google and Apple sign-in identities. `subject` is the provider's stable account id; the email is
+ * only what the provider reported and never decides which account an identity belongs to.
+ */
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    email: text("email"),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    isPrivateEmail: boolean("is_private_email").notNull().default(false),
+    /** Encrypted provider token kept only to revoke the grant on unlink or deletion (Apple). */
+    secretEnc: text("secret_enc"),
+    createdAt: createdAt(),
+    lastUsedAt: ts("last_used_at"),
+  },
+  (t) => [uniqueIndex("user_identities_provider_subject").on(t.provider, t.subject), uniqueIndex("user_identities_user_provider").on(t.userId, t.provider)],
+);
+
+/** Email verification links (only the SHA-256 is stored; single use; expire after a day). */
+export const emailVerifications = pgTable(
+  "email_verifications",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The address the link was sent to; the link only verifies that address. */
+    email: text("email").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("email_verifications_user_idx").on(t.userId)],
+);
 
 /** Password reset tokens (only the SHA-256 is stored; single use; short-lived). */
 export const passwordResets = pgTable(
@@ -713,6 +757,7 @@ export const rateLimits = pgTable("rate_limits", {
 });
 
 export type User = typeof users.$inferSelect;
+export type UserIdentity = typeof userIdentities.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
 export type TaskSource = typeof taskSources.$inferSelect;

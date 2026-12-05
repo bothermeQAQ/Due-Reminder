@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { Button, ErrorText, Field, Input, Logo, buttonClass, cn } from "@/components/ui";
+import { ProviderButtons, signInErrorMessage, type Providers } from "./ProviderButtons";
 
 export function AuthLayout({ title, sub, children, footer }: { title: string; sub?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -51,11 +52,11 @@ export function DemoButton({ className, variant = "secondary" }: { className?: s
   );
 }
 
-export function SignInForm() {
+export function SignInForm({ providers, error }: { providers: Providers; error?: string | null }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
+  const [err, setErr] = useState<unknown>(signInErrorMessage(error));
   return (
     <AuthLayout
       title="Sign in"
@@ -69,6 +70,7 @@ export function SignInForm() {
         </>
       }
     >
+      <ProviderButtons providers={providers} className="mb-4" />
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -122,7 +124,7 @@ function DemoInline() {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ providers }: { providers: Providers }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -140,6 +142,7 @@ export function SignUpForm() {
         </>
       }
     >
+      <ProviderButtons providers={providers} className="mb-4" />
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -270,6 +273,29 @@ export function ResetForm({ token }: { token: string | null }) {
           </Button>
         </form>
       )}
+    </AuthLayout>
+  );
+}
+
+export function VerifyEmail({ token }: { token: string | null }) {
+  const [state, setState] = useState<"working" | "done" | "failed">(token ? "working" : "failed");
+  const [err, setErr] = useState<unknown>(token ? null : "This link is incomplete. Open it from the email again.");
+  const sent = useRef(false);
+  useEffect(() => {
+    // Once: the link is single-use.
+    if (!token || sent.current) return;
+    sent.current = true;
+    api("/api/auth/verify", { method: "POST", json: { token } })
+      .then(() => setState("done"))
+      .catch((e) => {
+        setErr(e);
+        setState("failed");
+      });
+  }, [token]);
+  return (
+    <AuthLayout title={state === "done" ? "Email verified" : "Verify your email"} footer={<Link href="/today" className="font-medium text-accent-text hover:underline">Open Due Reminder</Link>}>
+      {state === "working" && <p className="text-body text-ink-2">Checking the link…</p>}
+      {state === "failed" && <ErrorText error={err} />}
     </AuthLayout>
   );
 }

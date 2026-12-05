@@ -1,7 +1,8 @@
 /**
  * Canvas REST API adapter (any Canvas instance).
- * Auth: a user-generated access token (if the school allows it) or OAuth2 via an
- * institution-issued developer key. Docs: developerdocs.instructure.com/services/canvas
+ * Auth: OAuth2 via a developer key the institution issues (read-only scopes, minimal mode). Access
+ * tokens students generated themselves are no longer accepted for new connections; older ones keep
+ * syncing until disconnected. Docs: developerdocs.instructure.com/services/canvas
  */
 import { DateTime } from "luxon";
 import { blocksFromPlainText, detectIntent, extractDeadlines } from "../core/extract";
@@ -216,6 +217,29 @@ export interface CanvasSyncOptions {
   term?: TermInfo | null;
   includeAnnouncements?: boolean;
   includeSyllabus?: boolean;
+  /**
+   * Institutional OAuth: read only what CANVAS_OAUTH_SCOPES allows. No submission objects (they carry
+   * scores and grades): submission status comes from the planner's yes/no flags instead. No
+   * announcements or syllabus bodies.
+   */
+  minimal?: boolean;
+}
+
+interface CanvasPlannerItem {
+  plannable_type?: string;
+  plannable_id?: string | number;
+  plannable?: { assignment_id?: string | number | null } | null;
+  submissions?: false | { submitted?: boolean; excused?: boolean; graded?: boolean; late?: boolean; missing?: boolean };
+}
+
+/** Submission status from the planner's flags; never reads a score or grade. */
+export function plannerStatusOf(s: CanvasPlannerItem["submissions"]): SubmissionStatus {
+  if (!s) return "unknown";
+  if (s.excused) return "excused";
+  if (s.submitted && s.graded) return "graded";
+  if (s.submitted) return s.late ? "late" : "submitted";
+  if (s.missing) return "missing";
+  return "not_submitted";
 }
 
 export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts: CanvasSyncOptions): Promise<AdapterResult & { profile: { name?: string } }> {
@@ -224,15 +248,38 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
   const warnings: string[] = [];
   const candidates: Candidate[] = [];
   const profile = await client.get<{ id: string; name?: string }>("/api/v1/users/self");
-  const coursesList = (await client.getAll<CanvasCourse>("/api/v1/courses", { enrollment_state: "active", "include[]": ["term", "syllabus_body"] })).filter(
+  const minimal = opts.minimal === true;
+  const coursesList = (await client.getAll<CanvasCourse>("/api/v1/courses", { enrollment_state: "active", "include[]": minimal ? ["term"] : ["term", "syllabus_body"] })).filter(
     (c) => c && c.id && !c.access_restricted_by_date,
   );
   let partial = false;
+  // Minimal mode: the student's own submission flags, keyed by assignment id.
+  const plannerStatus = new Map<string, SubmissionStatus>();
+  if (minimal && coursesList.length) {
+    const contexts = coursesList.map((c) => `course_${c.id}`);
+    for (let i = 0; i < contexts.length; i += 10) {
+      try {
+        const items = await client.getAll<CanvasPlannerItem>("/api/v1/planner/items", {
+          "context_codes[]": contexts.slice(i, i + 10),
+          start_date: now.minus({ days: 120 }).toISODate()!,
+          end_date: now.plus({ days: 240 }).toISODate()!,
+        });
+        for (const it of items) {
+          const assignmentId = it.plannable_type === "assignment" ? it.plannable_id : it.plannable?.assignment_id;
+          if (assignmentId != null) plannerStatus.set(String(assignmentId), plannerStatusOf(it.submissions));
+        }
+      } catch (e) {
+        if (e instanceof CanvasAuthError) throw e;
+        // Statuses stay "unknown"; deadlines still sync.
+        warnings.push(`Submission status: ${(e as Error).message}`);
+      }
+    }
+  }
 
   for (const course of coursesList) {
     const courseHint = { code: course.course_code, name: course.name, canvasCourseId: String(course.id), aliases: [course.course_code, course.name].filter(Boolean) };
     try {
-      const assignments = await client.getAll<CanvasAssignment>(`/api/v1/courses/${course.id}/assignments`, { "include[]": ["submission"], order_by: "due_at" });
+      const assignments = await client.getAll<CanvasAssignment>(`/api/v1/courses/${course.id}/assignments`, minimal ? { order_by: "due_at" } : { "include[]": ["submission"], order_by: "due_at" });
       const quizAssignmentIds = new Set<string>();
       for (const a of assignments) {
         if (a.published === false) continue;
@@ -265,7 +312,7 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
           dateStatus: a.due_at ? "confirmed" : "tbd",
           dateText: a.due_at ? null : "No due date in Canvas",
           url: a.html_url,
-          submissionStatus: submissionStatusOf(a),
+          submissionStatus: minimal ? (plannerStatus.get(String(a.id)) ?? "unknown") : submissionStatusOf(a),
           evidence: `Canvas assignment “${a.name}” — due_at ${a.due_at ?? "none"}${lockAfterDue ? `, available until ${lockAfterDue}` : ""}${gradescope ? " (submitted via Gradescope)" : ""}`,
           evidenceLocation: { canvasCourseId: course.id, assignmentId: a.id },
           evidenceAt: a.updated_at ?? null,
@@ -359,7 +406,7 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
   const structuredIds = candidates.map((c) => c.externalId);
 
   // Announcements → deadline/change mentions (unstructured, lower confidence → review queue).
-  if (opts.includeAnnouncements !== false && codes.length) {
+  if (!minimal && opts.includeAnnouncements !== false && codes.length) {
     for (let i = 0; i < codes.length; i += 10) {
       try {
         const anns = await client.getAll<CanvasAnnouncement>("/api/v1/announcements", {
@@ -395,7 +442,7 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
   }
 
   // Syllabus page → always goes to Import Review (confidence capped below auto-import).
-  if (opts.includeSyllabus !== false) {
+  if (!minimal && opts.includeSyllabus !== false) {
     for (const course of coursesList) {
       if (!course.syllabus_body) continue;
       const { blocks } = htmlToBlocks(course.syllabus_body);
@@ -423,14 +470,35 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
   };
 }
 
-// ── OAuth2 (requires an institution-issued developer key) ──
+// ── OAuth2 (requires a developer key issued by the institution's Canvas administrators) ──
 export interface CanvasOAuthConfig {
   baseUrl: string;
   clientId: string;
   clientSecret: string;
+  /** The school's name, as students know it. */
+  name?: string;
+  /** Send the scope list (for keys with "Enforce Scopes" on). Default true. */
+  scopes?: boolean;
 }
 
-/** CANVAS_OAUTH_CONFIG='[{"baseUrl":"https://canvas.ucsd.edu","clientId":"…","clientSecret":"…"}]' */
+/**
+ * Every Canvas endpoint the OAuth connection reads, all GET. No grades, submissions content,
+ * conversations, rosters, enrollments of others, or write access. Keys with enforced scopes need
+ * exactly these, plus "Allow Include Parameters" (for include[]=term).
+ */
+export const CANVAS_OAUTH_SCOPES = [
+  "url:GET|/api/v1/users/:id",
+  "url:GET|/api/v1/courses",
+  "url:GET|/api/v1/courses/:course_id/assignments",
+  "url:GET|/api/v1/courses/:course_id/quizzes",
+  "url:GET|/api/v1/calendar_events",
+  "url:GET|/api/v1/planner/items",
+];
+
+/**
+ * CANVAS_OAUTH_CONFIG='[{"baseUrl":"https://canvas.ucsd.edu","name":"UC San Diego","clientId":"…","clientSecret":"…"}]'.
+ * Empty until an institution issues a key: Canvas sign-in stays hidden until then.
+ */
 export function canvasOAuthConfigs(): CanvasOAuthConfig[] {
   const raw = process.env.CANVAS_OAUTH_CONFIG;
   if (!raw) return [];
@@ -448,7 +516,23 @@ export function canvasAuthorizeUrl(cfg: CanvasOAuthConfig, redirectUri: string, 
   u.searchParams.set("response_type", "code");
   u.searchParams.set("redirect_uri", redirectUri);
   u.searchParams.set("state", state);
+  if (cfg.scopes !== false) u.searchParams.set("scope", CANVAS_OAUTH_SCOPES.join(" "));
   return u.toString();
+}
+
+/** Ends the grant on Canvas (DELETE /login/oauth2/token). Best effort; returns whether Canvas accepted it. */
+export async function canvasRevoke(cfg: CanvasOAuthConfig, accessToken: string): Promise<boolean> {
+  try {
+    const res = await safeFetch(new URL("/login/oauth2/token", cfg.baseUrl).toString(), {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
+      acceptAnyStatus: true,
+      timeoutMs: 10_000,
+    });
+    return res.status < 400;
+  } catch {
+    return false;
+  }
 }
 
 export interface CanvasOAuthTokens {

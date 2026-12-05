@@ -10,6 +10,7 @@ import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, PageTitle, S
 import { useAppData } from "@/components/app/AppData";
 import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
 import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
+import { SignInMethods } from "@/components/app/SignInMethods";
 
 const OFFSETS = [
   { m: 20160, label: "2 weeks" },
@@ -32,6 +33,7 @@ function b64ToBytes(base64: string) {
 
 const SECTIONS = [
   ["account", "Account"],
+  ["sign-in", "Sign-in"],
   ["appearance", "Appearance"],
   ["term", "School and term"],
   ["notifications", "Notifications"],
@@ -56,10 +58,7 @@ function useSave(mutate: () => unknown) {
 }
 
 function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> }) {
-  const toast = useToast();
   const [name, setName] = useState(s.user.name ?? "");
-  const [pw, setPw] = useState({ current: "", next: "" });
-  const [pwErr, setPwErr] = useState<unknown>(null);
   const zones = timeZoneOptions(s.user.timezone);
   const deviceTz = useClientValue<string | null>(() => Intl.DateTimeFormat().resolvedOptions().timeZone, null);
   return (
@@ -87,33 +86,6 @@ function Account({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
             </div>
           )}
         </Field>
-        {!s.user.isDemo && (
-          <form
-            className="space-y-2 border-t border-line pt-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setPwErr(null);
-              try {
-                await api("/api/auth/password", { method: "POST", json: pw });
-                setPw({ current: "", next: "" });
-                toast("Password changed. Other devices were signed out.");
-                window.location.assign("/login");
-              } catch (e2) {
-                setPwErr(e2);
-              }
-            }}
-          >
-            <p className="text-small font-medium text-ink-2">Change password</p>
-            <div className="grid max-w-md gap-2 sm:grid-cols-2">
-              <Input type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-              <Input type="password" autoComplete="new-password" placeholder="New password (10+ characters)" aria-label="New password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-            </div>
-            <ErrorText error={pwErr} />
-            <Button type="submit" disabled={!pw.current || pw.next.length < 10}>
-              Change password
-            </Button>
-          </form>
-        )}
       </div>
     </Group>
   );
@@ -534,6 +506,7 @@ export default function SettingsPage() {
       {s && (
         <>
           <Account s={s} save={save} />
+          {!s.user.isDemo && <SignInMethods />}
           <Appearance />
           <Term s={s} save={save} />
           <Notifications s={s} save={save} />

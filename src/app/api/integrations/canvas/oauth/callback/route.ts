@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.redirect(new URL("/login", base));
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
+  if (req.nextUrl.searchParams.get("error") === "access_denied") return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent("Canvas access was not granted.")}`, base));
   if (!code || !state) return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent("Canvas authorization could not be completed.")}`, base));
   try {
     const id = await finishCanvasOAuth(db, user, code, state);

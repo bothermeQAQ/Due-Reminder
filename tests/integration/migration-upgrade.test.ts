@@ -67,4 +67,47 @@ describe("migration from the previous release", () => {
     expect(await snapshot()).toEqual(before);
     await client.close();
   });
+
+  it("upgrades the released 1.0 database (0005) to V1.1 accounts without changing anyone's data", async () => {
+    const released = "0005_release_consent";
+    cpSync("drizzle", join(dir, "v10"), { recursive: true });
+    const journalPath = join(dir, "v10", "meta", "_journal.json");
+    const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
+    journal.entries = journal.entries.slice(0, journal.entries.findIndex((e) => e.tag === released) + 1);
+    writeFileSync(journalPath, JSON.stringify(journal));
+
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db as never, { migrationsFolder: join(dir, "v10") });
+    await client.exec(`
+      insert into users (id, email, name, password_hash, timezone) values ('00000000-0000-4000-8000-000000000101', 'Student@Example.edu', 'Student', 'scrypt$16384$8$1$c2FsdA$aGFzaA', 'America/Los_Angeles');
+      insert into user_settings (user_id) values ('00000000-0000-4000-8000-000000000101');
+      insert into sessions (id, user_id, expires_at, user_agent) values ('session-hash', '00000000-0000-4000-8000-000000000101', now() + interval '20 days', 'DueReminder/1.0');
+      insert into password_resets (id, user_id, expires_at) values ('reset-hash', '00000000-0000-4000-8000-000000000101', now() + interval '1 hour');
+      insert into oauth_states (state, user_id, provider, code_verifier, expires_at) values ('gmail-state', '00000000-0000-4000-8000-000000000101', 'gmail', 'verifier', now() + interval '10 minutes');
+      insert into integrations (id, user_id, kind, label, status, config, secret_enc) values ('00000000-0000-4000-8000-0000000001e1', '00000000-0000-4000-8000-000000000101', 'canvas_api', 'Canvas API (canvas.example.edu)', 'connected', '{"baseUrl":"https://canvas.example.edu","mode":"token"}', 'v1:encrypted');
+    `);
+    const snapshot = async () => ({
+      users: (await client.query("select id, email, name, password_hash, timezone, is_demo, created_at from users order by id")).rows,
+      sessions: (await client.query("select * from sessions order by id")).rows,
+      resets: (await client.query("select * from password_resets order by id")).rows,
+      states: (await client.query("select state, user_id, provider, code_verifier, integration_id, expires_at from oauth_states order by state")).rows,
+      integrations: (await client.query("select id, user_id, kind, label, status, config, secret_enc from integrations order by id")).rows,
+    });
+    const before = await snapshot();
+
+    await migrate(db as never, { migrationsFolder: join(dir, "all") });
+
+    expect(await snapshot()).toEqual(before);
+    // Existing accounts start unverified and with no linked providers; nothing is inferred from the email.
+    expect((await client.query("select email_verified_at from users")).rows).toEqual([{ email_verified_at: null }]);
+    expect((await client.query("select count(*)::int as n from user_identities")).rows).toEqual([{ n: 0 }]);
+    // Sign-in flows that start signed out can be stored now.
+    await client.exec(`insert into oauth_states (state, provider, data, expires_at) values ('signin-state', 'signin-google', '{"mode":"login"}', now() + interval '10 minutes')`);
+    // Deleting the account still removes everything it owns.
+    await client.exec(`insert into user_identities (user_id, provider, subject) values ('00000000-0000-4000-8000-000000000101', 'google', 'g-1')`);
+    await client.exec(`delete from users where id = '00000000-0000-4000-8000-000000000101'`);
+    expect((await client.query("select (select count(*) from user_identities)::int + (select count(*) from sessions)::int + (select count(*) from integrations)::int as n")).rows).toEqual([{ n: 0 }]);
+    await client.close();
+  });
 });

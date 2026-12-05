@@ -25,6 +25,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             account
+            if model.me?.isDemo == false { SignInMethodsSection(changingPassword: $changingPassword) }
             reminders
             if let s = model.settings {
                 SchoolTermSections()
@@ -59,7 +60,6 @@ struct SettingsView: View {
             Section {
                 Link("Privacy policy", destination: model.serverURL.appending(path: "privacy"))
                 if model.me?.isDemo == false {
-                    Button("Change password") { changingPassword = true }
                     Button {
                         Task { await export() }
                     } label: {

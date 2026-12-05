@@ -1,16 +1,56 @@
-/** External delivery channels: SMTP email (any provider) and standard VAPID Web Push. */
+/**
+ * External delivery channels: email (Resend's HTTPS API, or any SMTP server) and standard VAPID Web
+ * Push. Resend is used when RESEND_API_KEY and EMAIL_FROM are set; it works on hosts that block SMTP.
+ */
 import nodemailer, { type Transporter } from "nodemailer";
 import * as webpush from "web-push";
 
 let transport: Transporter | null | undefined;
 
-export function emailConfigured(): boolean {
+function smtpConfigured(): boolean {
   return !!(process.env.SMTP_URL || process.env.SMTP_HOST) && !!process.env.SMTP_FROM;
+}
+
+function resendConfigured(): boolean {
+  return !!process.env.RESEND_API_KEY && !!(process.env.EMAIL_FROM || process.env.SMTP_FROM);
+}
+
+export function emailConfigured(): boolean {
+  return resendConfigured() || smtpConfigured();
+}
+
+/** A delivery failure. The message never carries the recipient, the provider's reply or credentials. */
+export class EmailDeliveryError extends Error {
+  constructor(public readonly status: number | null) {
+    super(status ? `Email delivery failed (provider status ${status}).` : "Email delivery failed.");
+    this.name = "EmailDeliveryError";
+  }
+}
+
+async function sendWithResend(msg: { to: string; subject: string; text: string; html: string }): Promise<{ messageId: string }> {
+  const base = (process.env.RESEND_API_URL ?? "https://api.resend.com").replace(/\/$/, "");
+  let res: Response;
+  try {
+    res = await fetch(`${base}/emails`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({ from: process.env.EMAIL_FROM || process.env.SMTP_FROM, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new EmailDeliveryError(null);
+  }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new EmailDeliveryError(res.status);
+  }
+  const data = (await res.json().catch(() => ({}))) as { id?: string };
+  return { messageId: data.id ?? "resend" };
 }
 
 function getTransport(): Transporter | null {
   if (transport !== undefined) return transport;
-  if (!emailConfigured()) return (transport = null);
+  if (!smtpConfigured()) return (transport = null);
   transport = process.env.SMTP_URL
     ? nodemailer.createTransport(process.env.SMTP_URL)
     : nodemailer.createTransport({
@@ -41,8 +81,7 @@ export async function sendEmail(
   link?: string | null,
   opts: { button?: string; footer?: string } = {},
 ): Promise<{ messageId: string }> {
-  const t = getTransport();
-  if (!t) throw new Error("Email is not configured on this server (SMTP_* variables).");
+  if (!emailConfigured()) throw new Error("Email is not configured on this server.");
   const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const href = link ? (link.startsWith("http") ? link : `${appUrl}${link}`) : appUrl;
   const footer = opts.footer ?? "You receive this because email reminders are on in Due Reminder → Settings → Notifications.";
@@ -53,7 +92,9 @@ export async function sendEmail(
   <p style="white-space:pre-line;line-height:1.55;margin:0 0 20px;font-size:15px">${escapeHtml(text)}</p>
   <a href="${escapeHtml(href)}" style="display:inline-block;background:#1A6B52;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none;font-size:14px;font-weight:500">${escapeHtml(opts.button ?? "Open Due Reminder")}</a>
   <p style="color:#78716C;font-size:12px;margin-top:28px;border-top:1px solid #E7E4DF;padding-top:12px">${escapeHtml(footer)}</p></div>`;
-  const info = await t.sendMail({ from: process.env.SMTP_FROM, to, subject, text: `${text}\n\n${href}`, html });
+  const plain = `${text}\n\n${href}`;
+  if (resendConfigured()) return sendWithResend({ to, subject, text: plain, html });
+  const info = await getTransport()!.sendMail({ from: process.env.SMTP_FROM, to, subject, text: plain, html });
   return { messageId: info.messageId };
 }
 

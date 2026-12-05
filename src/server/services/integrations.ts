@@ -11,7 +11,7 @@ import { ApiError } from "../errors";
 import { decryptJson, encryptJson, randomToken } from "../security/crypto";
 import { UnsafeUrlError } from "../security/safe-fetch";
 import { fetchIcsFeed, FeedAuthError, normalizeFeedUrl, parseIcs } from "../adapters/canvas-ics";
-import { CanvasAuthError, CanvasClient, canvasAuthorizeUrl, canvasExchangeCode, canvasOAuthConfigs, canvasRefresh, normalizeCanvasBaseUrl, syncCanvasApi, type CanvasOAuthTokens } from "../adapters/canvas-api";
+import { CanvasAuthError, CanvasClient, canvasAuthorizeUrl, canvasExchangeCode, canvasOAuthConfigs, canvasRefresh, canvasRevoke, normalizeCanvasBaseUrl, syncCanvasApi, type CanvasOAuthTokens } from "../adapters/canvas-api";
 import {
   buildGmailQuery,
   DEFAULT_GMAIL_FILTERS,
@@ -134,23 +134,12 @@ export async function connectCanvasIcs(db: DB, user: User, rawUrl: string, label
   return (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!;
 }
 
-export async function connectCanvasToken(db: DB, user: User, baseUrlRaw: string, token: string): Promise<IntegrationDTO> {
-  const baseUrl = normalizeCanvasBaseUrl(baseUrlRaw);
-  const client = new CanvasClient({ baseUrl, getAccessToken: async () => token });
-  let profile: { name?: string };
-  try {
-    profile = await client.get<{ name?: string }>("/api/v1/users/self");
-  } catch (e) {
-    if (e instanceof CanvasAuthError) throw new ApiError(400, "Canvas rejected this token. Check it was copied fully and hasn't expired.");
-    if (e instanceof UnsafeUrlError) throw new ApiError(400, e.message);
-    throw new ApiError(400, `Couldn't reach Canvas at ${baseUrl}: ${(e as Error).message}`);
-  }
-  const [row] = await db
-    .insert(integrations)
-    .values({ userId: user.id, kind: "canvas_api", label: `Canvas API (${new URL(baseUrl).host})`, status: "connected", config: { baseUrl, mode: "token", accountName: profile.name ?? null }, secretEnc: encryptJson({ mode: "token", accessToken: token }), nextSyncAt: new Date() })
-    .returning();
-  await runSync(db, row.id, user.id, "connect").catch(() => {});
-  return (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!;
+/**
+ * Personal Canvas access tokens are no longer accepted: Canvas's terms reserve API access for keys the
+ * institution issues. Connections made earlier keep syncing until the student disconnects them.
+ */
+export async function connectCanvasToken(): Promise<never> {
+  throw new ApiError(410, "Canvas access tokens are no longer accepted. Use the Calendar Feed.", "token_retired");
 }
 
 async function createState(db: DB, userId: string, provider: string, verifier: string | null) {
@@ -208,25 +197,58 @@ export async function finishGmailOAuth(db: DB, user: User, code: string, state: 
   return (await db.insert(integrations).values({ userId: user.id, kind: "gmail", cursor: {}, ...values }).returning())[0].id;
 }
 
+/** Schools whose Canvas administrators issued a developer key; empty until one does. No secrets. */
+export function canvasInstitutions(): Array<{ baseUrl: string; name: string }> {
+  return canvasOAuthConfigs().map((c) => ({ baseUrl: c.baseUrl, name: c.name?.trim() || new URL(c.baseUrl).host }));
+}
+
+const canvasRedirectUri = () => `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/api/integrations/canvas/oauth/callback`;
+
 export async function startCanvasOAuth(db: DB, user: User, baseUrlRaw: string): Promise<string> {
   const baseUrl = normalizeCanvasBaseUrl(baseUrlRaw);
   const cfg = canvasOAuthConfigs().find((c) => c.baseUrl === baseUrl);
-  if (!cfg) throw new ApiError(400, `No Canvas developer key is configured for ${baseUrl}. OAuth requires a key issued by your school's Canvas admins; use the Calendar Feed instead.`, "awaiting_approval");
+  if (!cfg) throw new ApiError(400, "Canvas sign-in isn't available for this school yet. Use the Calendar Feed.", "awaiting_approval");
   const state = await createState(db, user.id, `canvas:${baseUrl}`, null);
-  return canvasAuthorizeUrl(cfg, `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/api/integrations/canvas/oauth/callback`, state);
+  return canvasAuthorizeUrl(cfg, canvasRedirectUri(), state);
 }
 
+/** Store the grant (encrypted). Reconnecting the same Canvas updates the existing connection, so its tasks stay linked. */
 export async function finishCanvasOAuth(db: DB, user: User, code: string, state: string): Promise<string> {
   const st = await consumeState(db, user.id, state, "canvas:");
   const baseUrl = st.provider.slice("canvas:".length);
   const cfg = canvasOAuthConfigs().find((c) => c.baseUrl === baseUrl);
-  if (!cfg) throw new ApiError(400, "Canvas OAuth is no longer configured for this instance.");
-  const tokens = await canvasExchangeCode(cfg, code, `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/api/integrations/canvas/oauth/callback`);
-  const [row] = await db
-    .insert(integrations)
-    .values({ userId: user.id, kind: "canvas_api", label: `Canvas (${new URL(baseUrl).host})`, status: "connected", config: { baseUrl, mode: "oauth" }, secretEnc: encryptJson(tokens), nextSyncAt: new Date() })
-    .returning();
+  if (!cfg) throw new ApiError(400, "Canvas sign-in isn't available for this school anymore.");
+  const tokens = await canvasExchangeCode(cfg, code, canvasRedirectUri());
+  const label = `Canvas (${cfg.name?.trim() || new URL(baseUrl).host})`;
+  const values = { label, status: "connected", config: { baseUrl, mode: "oauth" }, secretEnc: encryptJson(tokens), lastError: null, consecutiveFailures: 0, nextSyncAt: new Date(), updatedAt: new Date() };
+  const existing = (await db.select().from(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, "canvas_api")))).find((i) => i.config.baseUrl === baseUrl);
+  if (existing) {
+    const old = decryptJson<{ mode: string; accessToken: string }>(existing.secretEnc);
+    await db.update(integrations).set(values).where(eq(integrations.id, existing.id));
+    if (old?.mode === "oauth" && old.accessToken !== tokens.accessToken) await canvasRevoke(cfg, old.accessToken);
+    return existing.id;
+  }
+  const [row] = await db.insert(integrations).values({ userId: user.id, kind: "canvas_api", ...values }).returning();
   return row.id;
+}
+
+/** Revoke a Canvas OAuth grant on Canvas itself; personal tokens can only be deleted by the student in Canvas. */
+async function revokeCanvasIntegration(i: Integration): Promise<boolean> {
+  const secret = decryptJson<{ mode: string } & Partial<CanvasOAuthTokens>>(i.secretEnc);
+  if (i.kind !== "canvas_api" || secret?.mode !== "oauth" || !secret.accessToken) return false;
+  const cfg = canvasOAuthConfigs().find((c) => c.baseUrl === i.config.baseUrl);
+  if (!cfg) return false;
+  let token = secret.accessToken;
+  if (secret.expiresAt && secret.expiresAt < Date.now() + 60_000 && secret.refreshToken) {
+    token = (await canvasRefresh(cfg, secret.refreshToken).catch(() => null))?.accessToken ?? token;
+  }
+  return canvasRevoke(cfg, token);
+}
+
+/** Before an account is deleted. */
+export async function revokeCanvasGrants(db: DB, userId: string): Promise<void> {
+  const rows = await db.select().from(integrations).where(and(eq(integrations.userId, userId), eq(integrations.kind, "canvas_api")));
+  for (const r of rows) await revokeCanvasIntegration(r);
 }
 
 export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null }> {
@@ -272,6 +294,7 @@ export async function disconnectIntegration(db: DB, userId: string, id: string, 
     const t = decryptJson<GmailTokens>(i.secretEnc);
     if (t) revoked = await revokeGoogleToken(t.refreshToken ?? t.accessToken);
   }
+  if (i.kind === "canvas_api") revoked = await revokeCanvasIntegration(i);
   let deletedTasks = 0;
   await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
@@ -501,7 +524,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
       },
       onUnauthorized: refresh,
     });
-    const r = await syncCanvasApi(client, baseUrl, { timezone: ctx.tz, term: ctx.term });
+    const r = await syncCanvasApi(client, baseUrl, { timezone: ctx.tz, term: ctx.term, minimal: secret.mode === "oauth" });
     const out = await applyResult(db, user, integ, r, integ.label, { bulk: firstSync, lease });
     return { ...out, secretEnc: newSecret };
   }

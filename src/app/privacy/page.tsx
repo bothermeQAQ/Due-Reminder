@@ -19,19 +19,20 @@ export default function PrivacyPage() {
 
         <h2>What is stored</h2>
         <ul>
-          <li><strong className="text-ink">Your account:</strong> email address, an optional name, your password as a salted scrypt hash (never the password itself), time zone, school and term dates.</li>
+          <li><strong className="text-ink">Your account:</strong> email address, an optional name, your password as a salted scrypt hash (never the password itself), whether your email is verified, time zone, school and term dates.</li>
+          <li><strong className="text-ink">Apple or Google sign-in:</strong> the provider’s ID for your account and the email it shares (with Apple, possibly a private relay address), plus your name from Apple the first time. For Apple we also keep an encrypted token used only to revoke access.</li>
           <li><strong className="text-ink">Your tasks:</strong> titles, notes, dates, courses, completion and change history, review decisions, and for each source a short quote of the sentence a date came from, with its link.</li>
-          <li><strong className="text-ink">Connections you add:</strong> a Canvas calendar feed link or token, Google sign-in tokens for Gmail, and links to course websites or shared sheets. Feed links and tokens are encrypted (AES-256-GCM) and never shown back in full.</li>
+          <li><strong className="text-ink">Connections you add:</strong> a Canvas calendar feed link or Canvas access tokens, Google tokens for Gmail, and links to course websites or shared sheets. Feed links and tokens are encrypted (AES-256-GCM) and never shown back in full.</li>
           <li><strong className="text-ink">Imports:</strong> the file name, a fingerprint of the content and the items found. Uploaded files are read in memory and not kept.</li>
           <li><strong className="text-ink">Notifications:</strong> your preferences, alerts and delivery results. If you enable browser push, we store the subscription endpoint and keys. Native reminders are local and use no push token.</li>
         </ul>
 
         <h2>Where your information goes</h2>
         <p>The app sends account and course data to the Due Reminder service hosted on Render. Its PostgreSQL database stores your workspace. The service contacts the course sites you connect, including Canvas, GitHub and Google, to retrieve the sources you select. Website and shared sheet addresses are stored with your connections. Public course pages, document versions and extracted deadlines can be reused by other subscribers. Uploaded files, private imports, email and personal task decisions stay outside that shared store.</p>
-        <p>Password reset and reminder emails go through the configured email provider. Browser notifications use your browser’s push service. To operate the service and limit abuse, we keep session and browser details, extraction timings, sync and delivery errors, and short-lived request counters keyed by network address, account or email.</p>
+        <p>If you continue with Apple or Google, that provider confirms who you are; it is not told what you do in Due Reminder. Verification, password reset, security and reminder emails go through our email provider, Resend. Browser notifications use your browser’s push service. To operate the service and limit abuse, we keep session and browser details, extraction timings, sync and delivery errors, and short-lived request counters keyed by network address, account or email.</p>
 
         <h2>What is never asked for</h2>
-        <p>Your school password, Duo or other two-factor codes, and your Gradescope password. Canvas is read through your private calendar feed or a read-only token.</p>
+        <p>Your school password, Duo or other two-factor codes, and your Gradescope password. Canvas is read through your private calendar feed or, where your school allows it, Sign in with Canvas, which is read-only and excludes grades, submissions and messages.</p>
 
         <h2>Email</h2>
         <p>If you connect Gmail, access is read-only. The server searches only for course platforms and the course codes you choose. For matched messages, the server keeps identifying details such as the subject and sender, plus short evidence excerpts. Automatic Gmail sync uses built-in rules and does not send email text to an AI provider.</p>
@@ -50,9 +51,10 @@ export default function PrivacyPage() {
 
         <h2>Your control</h2>
         <ul>
-          <li>Export your data as JSON in Settings on the web or in More → Settings on iPhone and iPad. The export omits sign-in tokens and saved Canvas and Google credentials. It includes course and shared document addresses you added.</li>
-          <li>When you disconnect a source, you choose whether its tasks stay.</li>
-          <li>Delete your account in Settings on the web or the iPhone app. This deletes your live account, sessions, tasks, notes, private imports and extraction records, subscriptions and saved credentials. We request revocation of connected Gmail access. You can also revoke it in your Google Account.</li>
+          <li>Export your data as JSON in Settings on the web or in More → Settings on iPhone and iPad. The export lists your sign-in methods and omits sign-in tokens and saved Canvas, Google and Apple credentials. It includes course and shared document addresses you added.</li>
+          <li>Remove Apple or Google sign-in in Settings, as long as another way to sign in remains.</li>
+          <li>When you disconnect a source, you choose whether its tasks stay. Disconnecting Canvas sign-in revokes its access.</li>
+          <li>Delete your account in Settings on the web or the iPhone app. This deletes your live account, sessions, tasks, notes, private imports and extraction records, subscriptions and saved credentials. We request revocation of connected Gmail, Canvas and Apple access. You can also revoke it in your Google or Apple account.</li>
           <li>Demo sessions use fictional courses and are deleted automatically.</li>
         </ul>
 

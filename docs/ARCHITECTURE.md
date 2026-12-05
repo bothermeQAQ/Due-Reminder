@@ -53,6 +53,7 @@ Every adapter produces the same shape: course hint, title, type, number, `dueAt`
 | Table | Purpose |
 |---|---|
 | `users`, `sessions`, `user_settings` | Accounts (scrypt), hashed session tokens, preferences (reminder offsets, channels, digest, sync interval, auto-import threshold, AI consent, current term) |
+| `user_identities`, `email_verifications` | Apple and Google sign-ins keyed by provider subject (Apple refresh token encrypted for revocation); hashed single-use email verification links ([ACCOUNTS.md](ACCOUNTS.md)) |
 | `terms`, `courses` | Academic terms (week-1 Monday, finals window), courses with aliases and Canvas/Gradescope ids, colour, mute |
 | `tasks` | The unified task (all required fields: course, term, title, type, description, release/start/due/end/late dates, timezone, completion, submission status, lifecycle, URL, confidence, `due_source_id`, `due_locked_by_user`, soft-delete tombstone, timestamps, `last_synced_at`) |
 | `task_sources` | One row per (source type, external id): evidence, location, `evidence_at`, last observed values, cross keys, first/last seen, `removed_at` |
