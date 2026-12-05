@@ -46,7 +46,7 @@ struct SettingsView: View {
                     Text("Sync")
                 }
                 calendarExport(s)
-                privacy(s)
+                if !s.user.isDemo { privacy(s) }
             }
             Section("Appearance") {
                 Picker("Theme", selection: $appearance) {
@@ -98,13 +98,13 @@ struct SettingsView: View {
             Button("Delete all tasks", role: .destructive) { Task { await deleteAllTasks() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Courses, terms and connections stay. This can’t be undone.")
+            Text("Your account, terms and connections stay. This can’t be undone.")
         }
         .alert("Delete your account?", isPresented: $confirmDelete) {
             Button("Delete account", role: .destructive) { Task { await deleteAccount() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Everything is deleted, including connected Google access. This can’t be undone.")
+            Text("Your account, tasks and connections will be deleted. This can’t be undone.")
         }
     }
 
@@ -207,9 +207,9 @@ struct SettingsView: View {
 
     @ViewBuilder private func privacy(_ s: Settings) -> some View {
         Section {
-            if s.capabilities.aiConfigured == true {
-                Toggle("Let AI help read syllabi", isOn: binding(s.allowAiProcessing ?? false, "allowAiProcessing"))
-                Toggle("Also for emails I paste or import", isOn: binding(s.allowAiForGmail ?? false, "allowAiForGmail"))
+            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true {
+                Toggle("Allow Google Gemini extraction", isOn: binding(s.allowAiProcessing ?? false, "allowAiProcessing"))
+                Toggle("Include email I paste or upload", isOn: binding(s.allowAiForGmail ?? false, "allowAiForGmail"))
                     .disabled(s.allowAiProcessing != true)
             }
             if model.me?.isDemo == false {
@@ -218,14 +218,18 @@ struct SettingsView: View {
         } header: {
             Text("Privacy and data")
         } footer: {
-            if s.capabilities.aiConfigured == true { Text("When on, syllabus, course page and email text is sent to an AI service to find dates. Nothing else is shared.") }
+            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true { Text("To find deadlines, Google Gemini receives syllabus and public course page text, course and term details, and your time zone. Email subject and text require the separate email permission.") }
         }
     }
 
     // MARK: Actions
 
     private func binding(_ value: Bool, _ key: String) -> Binding<Bool> {
-        Binding(get: { value }, set: { v in Task { await save([key: v]) } })
+        Binding(get: { value }, set: { v in
+            var patch: [String: Any?] = [key: v]
+            if v && (key == "allowAiProcessing" || key == "allowAiForGmail") { patch["aiConsentNotice"] = "gemini-v1" }
+            Task { await save(patch) }
+        })
     }
 
     private func save(_ patch: [String: Any?]) async {

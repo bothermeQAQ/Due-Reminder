@@ -1,13 +1,17 @@
 import { FILE_KINDS } from "@/lib/import-kinds";
-import { authed, ApiError } from "@/server/http";
+import { authed, ApiError, readBoundedBody } from "@/server/http";
 import { importUpload, UPLOAD_LIMITS, type UploadKind } from "@/server/services/uploads";
 import { rateLimit } from "@/server/security/rate-limit";
 
 export const POST = authed(async ({ db, user, req }) => {
   await rateLimit(db, `upload:${user.id}`, 60, 3600);
-  const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > UPLOAD_LIMITS.pdf * 5 + 100_000) throw new ApiError(413, "Upload too large.");
-  const form = await req.formData();
+  const bytes = await readBoundedBody(req, UPLOAD_LIMITS.pdf * 5 + 100_000);
+  let form: FormData;
+  try {
+    form = await new Response(bytes, { headers: req.headers }).formData();
+  } catch {
+    throw new ApiError(400, "Invalid file upload.");
+  }
   const files = form.getAll("files").filter((f): f is File => typeof f !== "string");
   if (files.length === 0) throw new ApiError(400, "Choose at least one file.");
   if (files.length > 5) throw new ApiError(400, "Upload up to 5 files at a time.");

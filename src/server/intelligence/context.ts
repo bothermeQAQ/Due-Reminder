@@ -238,7 +238,13 @@ export function buildChunks(docs: SourceDocument[], ctx: CourseContext, opts: Ch
       body.push(...p.lines);
     }
     const input = [`<<${boundary}:CONTEXT>>`, ...header, `<<${boundary}:END-CONTEXT>>`, `<<${boundary}:SOURCE>>`, ...body, `<<${boundary}:END-SOURCE>>`].join("\n");
-    chunks.push({ index: chunks.length, input, documents, chars: size });
+    // Links, addresses and bearer credentials have no role in date extraction. Keep evidence
+    // validation and links on the server using the original source documents.
+    const minimized = input
+      .replace(/(?:https?|webcal):\/\/[^\s<>"|]+/gi, "[link]")
+      .replace(/[\w.+%-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
+      .replace(/\b(?:Bearer\s+[^\s]+|AIza[\w-]{25,}|gh[pousr]_[\w]+|github_pat_[\w]+)/gi, "[credential]");
+    chunks.push({ index: chunks.length, input: minimized, documents, chars: size });
     group = [];
     size = 0;
   };

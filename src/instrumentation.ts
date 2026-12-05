@@ -10,7 +10,7 @@ export async function register() {
   const run = () =>
     tick(getDb())
       .then((r) => r.ran && (r.reminders || r.syncs || r.deliveries?.sent) && console.log("[scheduler]", JSON.stringify(r)))
-      .catch((e) => console.error("[scheduler] tick failed", e));
+      .catch((e) => console.error("[scheduler] tick failed", e instanceof Error ? e.name : "UnknownError"));
   setTimeout(run, 5000);
   setInterval(run, interval);
   console.log(`[scheduler] in-process scheduler running every ${interval / 1000}s`);

@@ -9,10 +9,17 @@ export { semanticConfig };
 
 export function semanticStatus(config: SemanticConfig = semanticConfig()): SemanticStatus {
   loadProviders();
-  return statusFor(config);
+  const status = statusFor(config);
+  if (status.available && config.provider === "gemini") {
+    if (!process.env.GEMINI_API_KEY?.trim()) return { ...status, available: false, reason: "no_key" };
+    if (config.production && (config.dailyCostLimitUsd == null || !config.priceInputPerMTok || !config.priceOutputPerMTok)) {
+      return { ...status, available: false, reason: "no_budget" };
+    }
+  }
+  return status;
 }
 
 export function semanticProvider(config: SemanticConfig = semanticConfig()): SemanticProvider | null {
   loadProviders();
-  return providerFor(config);
+  return semanticStatus(config).available ? providerFor(config) : null;
 }

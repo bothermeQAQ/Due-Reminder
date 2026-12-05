@@ -9,6 +9,8 @@ services:
     envVars:
       - key: PRIVACY_CONTACT
         value: bothermeqaq@gmail.com
+      - key: APP_URL
+        value: https://due-reminder.onrender.com
       - key: PORT
         value: "3000"
       - key: DATABASE_URL

@@ -33,7 +33,7 @@ export function shareableUrl(raw: string, opts: { sheet?: boolean } = {}): strin
     return null;
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-  if (u.username || u.password) return null;
+  if (u.username || u.password || /\/feeds\/calendars\/|\/api\/calendar\/|\.ics$/i.test(u.pathname)) return null;
   if (opts.sheet || isScheduleSheetUrl(raw)) return null;
   const host = u.hostname.toLowerCase().replace(/\.$/, "");
   if (LINK_SHARED_HOST.test(host)) return null;
@@ -56,6 +56,10 @@ export function shareableUrl(raw: string, opts: { sheet?: boolean } = {}): strin
   u.pathname = `/${segments.join("/")}`;
   u.searchParams.sort();
   return u.toString();
+}
+
+export function shareableDocuments(docs: WebDocument[]): boolean {
+  return docs.every((d) => Boolean(shareableUrl(d.viewUrl) && shareableUrl(d.url)));
 }
 
 /** A host only reachable on this machine or a private network: never a public source. */
@@ -106,7 +110,7 @@ export async function fetchShared(db: DB, sourceId: string, fetcher: () => Promi
 
   if (src?.lastFetchedAt && now.getTime() - src.lastFetchedAt.getTime() < opts.maxAgeMs) {
     const v = await current();
-    if (v) return reuse(v);
+    if (v && shareableDocuments(v.documents as WebDocument[])) return reuse(v);
   }
   const lease = new Date(now.getTime() + FETCH_LEASE_MS);
   const [claimed] = await db
@@ -129,7 +133,7 @@ export async function fetchShared(db: DB, sourceId: string, fetcher: () => Promi
       .where(ours);
     throw e;
   }
-  if (fetched.partial || !fetched.docs.length) {
+  if (fetched.partial || !fetched.docs.length || !shareableDocuments(fetched.docs)) {
     await db.update(publicSources).set({ fetchLeaseUntil: null, updatedAt: new Date() }).where(ours);
     return { ...fetched, version: null, reused: false };
   }

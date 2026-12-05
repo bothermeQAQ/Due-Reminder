@@ -441,20 +441,20 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
   return (
     <Group id="privacy" title="Privacy and data">
       <div className="space-y-5">
-        {s.capabilities.aiConfigured ? (
+        {!s.user.isDemo && (s.capabilities.aiConfigured || s.allowAiProcessing) ? (
           <>
             <Switch
               checked={s.allowAiProcessing}
-              onChange={(v) => save(v ? { allowAiProcessing: true } : { allowAiProcessing: false, allowAiForGmail: false })}
-              label="Let AI help read syllabi"
-              description={`Syllabus and course page text is sent to ${s.capabilities.aiService ?? "an AI service"} to find dates.`}
+              onChange={(v) => save(v ? { allowAiProcessing: true, aiConsentNotice: "gemini-v1" } : { allowAiProcessing: false, allowAiForGmail: false })}
+              label="Allow Google Gemini extraction"
+              description="To find deadlines, Google Gemini receives syllabus and public course page text, course and term details, and your time zone."
             />
             {s.allowAiProcessing && (
               <Switch
                 checked={s.allowAiForGmail}
-                onChange={(v) => save({ allowAiForGmail: v })}
-                label="Allow AI for email I paste or upload"
-                description={`Email text you import is sent to ${s.capabilities.aiService ?? "an AI service"} to find dates.`}
+                onChange={(v) => save({ allowAiForGmail: v, aiConsentNotice: "gemini-v1" })}
+                label="Include email I paste or upload"
+                description="Google Gemini receives the subject and text to find deadlines."
               />
             )}
           </>
@@ -480,7 +480,7 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
           setTyped("");
         }}
         title={danger === "account" ? "Delete your account?" : "Delete all tasks?"}
-        description={danger === "account" ? "Everything is deleted, including connected Google access. This can’t be undone." : "Your account, settings and connections stay. This can’t be undone."}
+        description={danger === "account" ? "Your account, tasks and connections will be deleted. This can’t be undone." : "Your account, settings and connections stay. This can’t be undone."}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDanger(null)}>

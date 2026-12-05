@@ -10,7 +10,7 @@ import { createTestDb, createUser } from "../helpers/db";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
 import type { FetchedSource, WebDocument } from "../../src/server/adapters/web";
-import { addWebSource, runSync } from "../../src/server/services/integrations";
+import { addWebSource, disconnectIntegration, runSync } from "../../src/server/services/integrations";
 import { commitBatch } from "../../src/server/services/imports";
 import { createTerm } from "../../src/server/services/settings";
 import { shareableUrl } from "../../src/server/intelligence/public-sources";
@@ -194,6 +194,41 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
     await db.update(s.userSettings).set({ allowAiProcessing: true }).where(eq(s.userSettings.userId, u.id));
     return u;
   };
+
+  it.each(["revoke", "disconnect"])("checks the requesting subscription again after %s", async (action) => {
+    pages.set(COURSE, web(COURSE, FALL));
+    const owner = await aiOn();
+    const other = await createUser(db);
+    const { integration } = await addWebSource(db, owner, COURSE);
+    await addWebSource(db, other, COURSE);
+    if (action === "revoke") await db.update(s.userSettings).set({ allowAiProcessing: false }).where(eq(s.userSettings.userId, owner.id));
+    else await disconnectIntegration(db, owner.id, integration.id, false);
+    await processSemanticQueue(db);
+    expect(mock.requests).toHaveLength(0);
+    expect(await db.select().from(s.publicSources)).toHaveLength(1);
+  });
+
+  it("stops a retry when consent is revoked during backoff", async () => {
+    mock = registerMockProvider({ steps: [{ kind: "rate_limited" }, { kind: "success", output }] });
+    pages.set(COURSE, web(COURSE, FALL));
+    const owner = await aiOn();
+    await addWebSource(db, owner, COURSE);
+    await processSemanticQueue(db, new Date(), {
+      config: { ...semanticConfig(), requestsPerMinute: 1000 },
+      sleep: async () => {
+        await db.update(s.userSettings).set({ allowAiProcessing: false }).where(eq(s.userSettings.userId, owner.id));
+      },
+    });
+    expect(mock.requests).toHaveLength(1);
+    expect((await db.select().from(s.extractionRuns))[0].errorKind).toBe("cancelled");
+  });
+
+  it("keeps a page that redirects to a link-shared document out of shared versions", async () => {
+    pages.set(COURSE, web("https://docs.google.com/document/d/example/edit", FALL));
+    await addWebSource(db, await aiOn(), COURSE);
+    expect(await db.select().from(s.sourceVersions)).toEqual([]);
+    expect(await db.select().from(s.extractionRuns)).toEqual([]);
+  });
 
   it("is queued, runs once in the background, and is reused for every student who allows it", async () => {
     pages.set(COURSE, web(COURSE, FALL));

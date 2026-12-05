@@ -250,6 +250,7 @@ export const extractionRuns = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** Hash of the content, context, extractor, contract/instructions/processing/rules versions, provider and model. */
     cacheKey: text("cache_key").notNull(),
+    requestedByIntegrationId: uuid("requested_by_integration_id").references(() => integrations.id, { onDelete: "set null" }),
     /** public: shared by every subscriber of the source. private: one user's source; user_id is set. */
     scope: text("scope").notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),

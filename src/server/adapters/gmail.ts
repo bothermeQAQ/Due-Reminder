@@ -82,7 +82,7 @@ async function tokenRequest(params: Record<string, string>): Promise<GmailTokens
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string; error_description?: string };
   if (!res.ok || !json.access_token) {
     if (json.error === "invalid_grant") throw new GmailAuthError("Google authorization expired or was revoked (invalid_grant). Reconnect Gmail.");
-    throw new GmailApiError(`Google token endpoint error: ${json.error ?? res.status} ${json.error_description ?? ""}`.trim(), res.status);
+    throw new GmailApiError(`Google token endpoint returned HTTP ${res.status}.`, res.status);
   }
   return { accessToken: json.access_token, refreshToken: json.refresh_token, expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000, scope: json.scope };
 }
@@ -183,7 +183,7 @@ export class GmailClient {
     if (res.status === 403) {
       const body = await res.text();
       if (/insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(body)) throw new GmailAuthError("Gmail permission missing — reconnect and allow read-only access.");
-      throw new GmailApiError(`Gmail API 403: ${body.slice(0, 200)}`, 403);
+      throw new GmailApiError("Google denied access to this Gmail request.", 403);
     }
     if (res.status >= 500 && attempt < 2) {
       await this.sleep(1500 * (attempt + 1));

@@ -13,7 +13,7 @@ import { parseScheduleTable } from "../adapters/schedule-table";
 import { findCourseCodes, normalizeTitle } from "../core/normalize";
 import type { Candidate, SourceType } from "../core/types";
 import { parseIcs } from "../adapters/canvas-ics";
-import { extractFromEmail, parsePastedEmail, parseRawEmail } from "../adapters/email";
+import { cleanEmailBody, extractFromEmail, parsePastedEmail, parseRawEmail } from "../adapters/email";
 import { parseGradescopeHtml, parseGradescopeText } from "../adapters/gradescope";
 import { htmlToBlocks } from "../adapters/html";
 import { extractSyllabus, readPdf } from "../adapters/syllabus";
@@ -59,10 +59,10 @@ function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
 async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof userContext>>, content: string | TextBlock[], rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
   if (!semanticStatus().available || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
   const blocks = typeof content === "string" ? blocksFromPlainText(content, undefined, { mergeWrapped: true }) : content;
-  const documents = [{ id: "D1", url: null, title: args.label, blocks }];
-  const hash = documentHash(Buffer.from(JSON.stringify(blocks)));
+  const documents = [{ id: "D1", url: null, title: args.isEmail ? "Email" : "Syllabus", blocks }];
+  const hash = documentHash(Buffer.from(JSON.stringify([args.isEmail ? "email" : "syllabus", blocks])));
   try {
-    const extraction = await runPrivateSemantic(db, user.id, documents, { timezone: ctx.tz, term: ctx.term, courseCode: args.course?.code ?? undefined, reference: DateTime.now().setZone(ctx.tz).toISODate()! }, hash);
+    const extraction = await runPrivateSemantic(db, user.id, documents, { timezone: ctx.tz, term: ctx.term, courseCode: args.course?.code ?? undefined, reference: DateTime.now().setZone(ctx.tz).toISODate()! }, hash, { email: args.isEmail });
     if (!extraction) {
       warnings.push("AI help wasn't available for this import.");
       return rules;
@@ -70,7 +70,7 @@ async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof 
     const semantic = materialize(extraction.obligations, { timezone: ctx.tz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label, documents });
     return semantic.length ? reconcileSemantic(rules, semantic).candidates : rules;
   } catch (e) {
-    console.error("semantic extraction failed", e instanceof Error ? e.message : e);
+    console.error("semantic extraction failed", e instanceof Error ? e.name : "UnknownError");
     warnings.push("AI help wasn't available for this import.");
     return rules;
   }
@@ -132,7 +132,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     const key = `eml:${e.messageId ?? hash.slice(0, 16)}`;
     const r = extractFromEmail(e, { sourceType: "email_file", messageKey: key, timezone: ctx.tz, term: ctx.term });
     warnings.push(...r.warnings);
-    candidates = await maybeSemantic(db, user, ctx, `${e.subject}\n${e.text}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}`, isEmail: true }, warnings);
+    candidates = await maybeSemantic(db, user, ctx, `${e.subject}\n${cleanEmailBody(e.text, e.html, ctx.tz).latest}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}`, isEmail: true }, warnings);
     sourceType = "email_file";
     label = `Email: ${e.subject || input.fileName}`;
     Object.assign(meta, { classification: r.classification, intent: r.intent, emailDate: e.date?.toISOString(), quotedRemoved: r.quotedRemoved, from: e.from.address });
@@ -202,7 +202,7 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     const e = parsePastedEmail(input.text, input.referenceDate ? new Date(input.referenceDate) : new Date());
     const r = extractFromEmail(e, { sourceType: "email_text", messageKey: `text:${hash.slice(0, 16)}`, timezone: ctx.tz, term: ctx.term });
     warnings.push(...r.warnings);
-    candidates = await maybeSemantic(db, user, ctx, input.text, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email", isEmail: true }, warnings);
+    candidates = await maybeSemantic(db, user, ctx, `${e.subject}\n${cleanEmailBody(e.text, e.html, ctx.tz).latest}`, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email", isEmail: true }, warnings);
     if (override) candidates = candidates.map((c) => ({ ...c, course: { ...c.course, ...override } }));
     sourceType = "email_text";
     label = `Pasted email${e.subject ? `: ${e.subject}` : ""}`;

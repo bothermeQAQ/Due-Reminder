@@ -12,12 +12,12 @@ export async function GET(req: NextRequest) {
   const err = req.nextUrl.searchParams.get("error");
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
-  if (err || !code || !state) return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent(err === "access_denied" ? "Gmail access was not granted." : err ?? "Missing authorization code.")}`, base));
+  if (err || !code || !state) return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent(err === "access_denied" ? "Gmail access was not granted." : "Gmail authorization could not be completed.")}`, base));
   try {
     const id = await finishGmailOAuth(db, user, code, state);
-    runSync(db, id, user.id, "connect").catch((e) => console.error("[gmail] first sync failed", e));
+    runSync(db, id, user.id, "connect").catch((e) => console.error("[gmail] first sync failed", e instanceof Error ? e.name : "UnknownError"));
     return NextResponse.redirect(new URL("/sources?connected=gmail", base));
-  } catch (e) {
-    return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent((e as Error).message.slice(0, 200))}`, base));
+  } catch {
+    return NextResponse.redirect(new URL(`/sources?error=${encodeURIComponent("Could not connect Gmail. Try connecting again.")}`, base));
   }
 }

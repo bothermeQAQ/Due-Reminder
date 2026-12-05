@@ -79,6 +79,7 @@ export const settingsPatchSchema = z.object({
   newTaskAlerts: z.boolean().optional(),
   syncIntervalMinutes: z.number().int().min(0).max(24 * 60).optional(),
   autoImportThreshold: z.number().min(0.5).max(1).optional(),
+  aiConsentNotice: z.literal("gemini-v1").optional(),
   allowAiProcessing: z.boolean().optional(),
   allowAiForGmail: z.boolean().optional(),
   currentTermId: z.string().uuid().nullable().optional(),
@@ -102,13 +103,18 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
     if (!t) throw new ApiError(400, "Unknown term.");
   }
   if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
+  if ((patch.allowAiProcessing || patch.allowAiForGmail) && (user.isDemo || patch.aiConsentNotice !== "gemini-v1" || !semanticStatus().available)) {
+    throw new ApiError(400, "Open Privacy and data in the latest app to allow Google Gemini extraction.");
+  }
   if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
     throw new ApiError(400, "Enable AI processing first.");
   }
-  const { name: _n, timezone: _t, onboarded, schoolId, canvasDomain, ...rest } = patch;
+  const { name: _n, timezone: _t, onboarded, schoolId, canvasDomain, aiConsentNotice, ...rest } = patch;
+  void aiConsentNotice;
   void _n;
   void _t;
   const set: Partial<typeof userSettings.$inferInsert> = { ...rest };
+  if (patch.allowAiProcessing === false) set.allowAiForGmail = false;
   if (schoolId !== undefined) {
     const picked = schoolById(schoolId);
     if (schoolId !== null && !picked) throw new ApiError(400, "Unknown school.");
@@ -237,6 +243,7 @@ export async function createCourse(db: DB, user: User, input: z.infer<typeof cou
   if (!input.code) throw new ApiError(400, "Course code is required.");
   const code = normalizeCourseCode(input.code) ?? input.code;
   const termId = input.termId ?? null;
+  await assertOwnedTerm(db, user.id, termId);
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
     // The same course in the same term already exists (a repeated request): return it.
@@ -249,7 +256,14 @@ export async function createCourse(db: DB, user: User, input: z.infer<typeof cou
   });
 }
 
+async function assertOwnedTerm(db: DB, userId: string, termId?: string | null) {
+  if (!termId) return;
+  const [term] = await db.select({ id: terms.id }).from(terms).where(and(eq(terms.userId, userId), eq(terms.id, termId)));
+  if (!term) throw new ApiError(400, "Unknown term.");
+}
+
 export async function updateCourse(db: DB, userId: string, id: string, input: z.infer<typeof courseInputSchema>) {
+  await assertOwnedTerm(db, userId, input.termId);
   const r = await db
     .update(courses)
     .set({

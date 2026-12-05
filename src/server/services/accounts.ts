@@ -1,5 +1,5 @@
 /** Sign-up, sign-in, account deletion and data export. */
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "../db/client";
 import * as s from "../db/schema";
@@ -99,10 +99,12 @@ export async function deleteAllTaskData(db: DB, userId: string) {
 export async function exportData(db: DB, userId: string) {
   const [u] = await db.select().from(s.users).where(eq(s.users.id, userId));
   const by = (col: Parameters<typeof eq>[0]) => eq(col, userId);
+  const { calendarToken, ...settingsColumns } = getTableColumns(s.userSettings);
+  void calendarToken;
   return {
     exportedAt: new Date().toISOString(),
     user: { id: u.id, email: u.email, name: u.name, timezone: u.timezone, createdAt: u.createdAt },
-    settings: await db.select().from(s.userSettings).where(by(s.userSettings.userId)),
+    settings: await db.select(settingsColumns).from(s.userSettings).where(by(s.userSettings.userId)),
     terms: await db.select().from(s.terms).where(by(s.terms.userId)),
     courses: await db.select().from(s.courses).where(by(s.courses.userId)),
     courseMerges: await db.select().from(s.courseMerges).where(by(s.courseMerges.userId)),
@@ -114,6 +116,11 @@ export async function exportData(db: DB, userId: string) {
       void _secret;
       return rest;
     }),
+    imports: await db.select().from(s.importBatches).where(by(s.importBatches.userId)),
+    reviewItems: await db.select().from(s.importItems).where(by(s.importItems.userId)),
+    privateExtractions: await db.select().from(s.extractionRuns).where(by(s.extractionRuns.userId)),
+    syncHistory: await db.select().from(s.syncRuns).where(by(s.syncRuns.userId)),
+    deliveries: await db.select().from(s.notificationDeliveries).where(by(s.notificationDeliveries.userId)),
     processedEmails: await db.select().from(s.processedMessages).where(by(s.processedMessages.userId)),
     notifications: await db.select().from(s.notifications).where(by(s.notifications.userId)),
   };

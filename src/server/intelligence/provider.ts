@@ -46,7 +46,7 @@ export interface SemanticResponse {
   finishReason?: "complete" | "length" | "refused" | "other";
 }
 
-export type ProviderErrorKind = "timeout" | "rate_limited" | "unavailable" | "invalid_request" | "unauthorized" | "refused" | "output_invalid" | "budget" | "other";
+export type ProviderErrorKind = "cancelled" | "timeout" | "rate_limited" | "unavailable" | "invalid_request" | "unauthorized" | "refused" | "output_invalid" | "budget" | "other";
 
 /** Errors an adapter throws. `retryable` decides whether the orchestrator tries again. */
 export class ProviderError extends Error {
@@ -146,7 +146,7 @@ export function registeredProviders(): string[] {
   return [...registry.keys()];
 }
 
-export type SemanticUnavailable = "disabled" | "no_provider" | "unknown_provider" | "no_model" | "mock_not_allowed";
+export type SemanticUnavailable = "disabled" | "no_provider" | "unknown_provider" | "no_model" | "no_key" | "no_budget" | "mock_not_allowed";
 
 export interface SemanticStatus {
   available: boolean;

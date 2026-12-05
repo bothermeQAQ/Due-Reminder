@@ -50,14 +50,3 @@ export function safeEqual(a: string, b: string): boolean {
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
-
-/** "https://canvas.ucsd.edu/feeds/calendars/user_abcdef123.ics" → "canvas.ucsd.edu/feeds/calendars/user_ab…ics" */
-export function maskUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    const path = u.pathname.length > 24 ? `${u.pathname.slice(0, 22)}…${u.pathname.slice(-4)}` : u.pathname;
-    return `${u.host}${path}`;
-  } catch {
-    return "(hidden)";
-  }
-}

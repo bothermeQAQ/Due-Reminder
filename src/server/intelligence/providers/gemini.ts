@@ -68,12 +68,6 @@ function retryAfter(res: Response, body: GeminiResponse | null): number | undefi
   return Number.isFinite(s) && s > 0 ? s * 1000 : undefined;
 }
 
-/** The API's own short error text, without anything that looks like a key. */
-function reason(body: GeminiResponse | null, status: number): string {
-  const msg = (body?.error?.message ?? "").replace(/AIza[\w-]{10,}/g, "[key]").slice(0, 240);
-  return `Gemini ${status}${body?.error?.status ? ` ${body.error.status}` : ""}${msg ? `: ${msg}` : ""}`;
-}
-
 export async function geminiExtract(model: string, req: SemanticRequest, fetchImpl: typeof fetch = fetch): Promise<SemanticResponse> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new ProviderError("unauthorized", "GEMINI_API_KEY is not set.", false);
@@ -112,10 +106,10 @@ export async function geminiExtract(model: string, req: SemanticRequest, fetchIm
 
   if (!res.ok) {
     const s = res.status;
-    if (s === 429) throw new ProviderError("rate_limited", reason(body, s), true, retryAfter(res, body));
-    if (s === 401 || s === 403) throw new ProviderError("unauthorized", reason(body, s), false);
-    if (s === 408 || s >= 500) throw new ProviderError("unavailable", reason(body, s), true, retryAfter(res, body));
-    throw new ProviderError("invalid_request", reason(body, s), false);
+    if (s === 429) throw new ProviderError("rate_limited", `Gemini returned HTTP ${s}.`, true, retryAfter(res, body));
+    if (s === 401 || s === 403) throw new ProviderError("unauthorized", `Gemini returned HTTP ${s}.`, false);
+    if (s === 408 || s >= 500) throw new ProviderError("unavailable", `Gemini returned HTTP ${s}.`, true, retryAfter(res, body));
+    throw new ProviderError("invalid_request", `Gemini returned HTTP ${s}.`, false);
   }
   if (!body) throw new ProviderError("unavailable", "Gemini returned an unreadable response.", true);
 

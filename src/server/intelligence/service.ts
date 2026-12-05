@@ -9,14 +9,16 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { DB } from "../db/client";
-import { extractionRuns, integrations, sourceObligations, sourceVersions } from "../db/schema";
+import { extractionRuns, integrations, sourceObligations, sourceVersions, userSettings } from "../db/schema";
 import type { WebDocument } from "../adapters/web";
 import type { Candidate, TermInfo } from "../core/types";
 import type { CourseContext, SourceDocument } from "./context";
 import { materialize, type MaterializeContext } from "./materialize";
 import { runSemanticExtraction, type RunOutcome } from "./orchestrate";
 import { semanticConfig, semanticProvider, semanticStatus } from "./index";
-import type { SemanticConfig, SemanticProvider } from "./provider";
+import { shareableDocuments } from "./public-sources";
+import { reserveRequest } from "./request-budget";
+import { ProviderError, type SemanticConfig, type SemanticProvider } from "./provider";
 import type { ValidatedExtraction } from "./validate";
 import { CONTRACT_VERSION, INSTRUCTIONS_VERSION, PROCESSING_VERSION, RULES_VERSION } from "./versions";
 
@@ -81,6 +83,7 @@ export interface EnqueueInput {
   userId?: string | null;
   sourceId?: string | null;
   sourceVersionId?: string | null;
+  requestedByIntegrationId?: string;
   contentHash: string;
   context: RunContextKey;
 }
@@ -99,6 +102,7 @@ export async function ensureRun(db: DB, input: EnqueueInput, config: SemanticCon
     .values({
       cacheKey,
       scope: input.scope,
+      requestedByIntegrationId: input.requestedByIntegrationId,
       userId: input.scope === "private" ? input.userId ?? null : null,
       sourceId: input.sourceId ?? null,
       sourceVersionId: input.sourceVersionId ?? null,
@@ -116,6 +120,9 @@ export async function ensureRun(db: DB, input: EnqueueInput, config: SemanticCon
     })
     .onConflictDoNothing({ target: extractionRuns.cacheKey });
   const [run] = await db.select().from(extractionRuns).where(eq(extractionRuns.cacheKey, cacheKey));
+  if (input.requestedByIntegrationId && run.requestedByIntegrationId !== input.requestedByIntegrationId && run.status !== "succeeded") {
+    await db.update(extractionRuns).set({ requestedByIntegrationId: input.requestedByIntegrationId }).where(eq(extractionRuns.id, run.id));
+  }
   if ((run.status === "failed" || run.status === "skipped") && run.finishedAt && now.getTime() - run.finishedAt.getTime() >= RETRY_FAILED_AFTER_MS) {
     const [again] = await db
       .update(extractionRuns)
@@ -151,12 +158,12 @@ const MAX_RUN_ATTEMPTS = 4;
 const retryDelayMs = (attempts: number) => Math.min(6 * 3600_000, 5 * 60_000 * 2 ** Math.max(0, attempts - 1));
 
 /** Run a claimed job and store the outcome. Only a complete, validated result is stored as a success. */
-export async function executeRun(
+async function executeRun(
   db: DB,
   run: ExtractionRun,
   documents: SourceDocument[],
   context: CourseContext,
-  deps: { provider: SemanticProvider; config: SemanticConfig; now?: Date; sleep?: (ms: number) => Promise<void> },
+  deps: { authorized: () => Promise<boolean>; provider: SemanticProvider; config: SemanticConfig; now?: Date; sleep?: (ms: number) => Promise<void> },
 ): Promise<RunOutcome> {
   const now = deps.now ?? new Date();
   const spent = await usageToday(db, now);
@@ -164,7 +171,19 @@ export async function executeRun(
     runId: run.id,
     documents,
     context,
-    provider: deps.provider,
+    provider: {
+      ...deps.provider,
+      async extract(req) {
+        const settle = await reserveRequest(db, deps.config, req);
+        if (!await deps.authorized()) {
+          await settle({ inputTokens: 0, outputTokens: 0 });
+          throw new ProviderError("cancelled", "Permission is no longer active.", false);
+        }
+        const response = await deps.provider.extract(req);
+        if (response.usage) await settle(response.usage);
+        return response;
+      },
+    },
     config: deps.config,
     remainingDailyTokens: Math.max(0, deps.config.dailyTokenBudget - spent.tokens),
     remainingDailyUsd: deps.config.dailyCostLimitUsd != null ? Math.max(0, deps.config.dailyCostLimitUsd - spent.usd) : null,
@@ -303,13 +322,20 @@ export async function processSemanticQueue(db: DB, now = new Date(), opts: { lim
     const run = await claimRun(db, d.id, now);
     if (!run) continue;
     const [version] = run.sourceVersionId ? await db.select().from(sourceVersions).where(eq(sourceVersions.id, run.sourceVersionId)) : [];
-    if (!version) {
-      await db.update(extractionRuns).set({ status: "failed", errorKind: "other", error: "The source version is gone.", leaseUntil: null, finishedAt: new Date() }).where(eq(extractionRuns.id, run.id));
+    if (!version || !shareableDocuments(version.documents as WebDocument[])) {
+      await db.update(extractionRuns).set({ status: "failed", errorKind: "other", error: "The public source version is unavailable.", leaseUntil: null, finishedAt: new Date() }).where(eq(extractionRuns.id, run.id));
       continue;
     }
     const ctx = run.context as { timezone: string; term: TermInfo | null; courseCode?: string | null };
     const documents = toSourceDocuments(version.documents as WebDocument[]);
-    const outcome = await executeRun(db, run, documents, { timezone: ctx.timezone, term: ctx.term, courseCode: ctx.courseCode ?? undefined, reference: now.toISOString().slice(0, 10) }, { provider, config, now, sleep: opts.sleep });
+    const authorized = async () => {
+      if (!run.requestedByIntegrationId || !run.sourceId || run.processingVersion !== PROCESSING_VERSION || run.model !== config.model || run.provider !== config.provider) return false;
+      const [subscriber] = await db.select({ allowed: userSettings.allowAiProcessing }).from(integrations)
+        .innerJoin(userSettings, eq(integrations.userId, userSettings.userId))
+        .where(and(eq(integrations.id, run.requestedByIntegrationId), eq(integrations.publicSourceId, run.sourceId)));
+      return subscriber?.allowed === true;
+    };
+    const outcome = await executeRun(db, run, documents, { timezone: ctx.timezone, term: ctx.term, courseCode: ctx.courseCode ?? undefined, reference: now.toISOString().slice(0, 10) }, { authorized, provider, config, now, sleep: opts.sleep });
     done++;
     if (outcome.status === "succeeded") {
       // What changed since the previous reading of this source, kept with the run for diagnosis.
@@ -335,17 +361,23 @@ export async function processSemanticQueue(db: DB, now = new Date(), opts: { lim
  * A student's own file or pasted text, read now (they are waiting on the import). The run is
  * recorded under their account for usage, budgets and deduplication, and deleted with it.
  */
-export async function runPrivateSemantic(db: DB, userId: string, documents: SourceDocument[], context: CourseContext, contentHash: string, opts: { config?: SemanticConfig; now?: Date } = {}): Promise<ValidatedExtraction | null> {
+export async function runPrivateSemantic(db: DB, userId: string, documents: SourceDocument[], context: CourseContext, contentHash: string, opts: { email?: boolean; config?: SemanticConfig; now?: Date } = {}): Promise<ValidatedExtraction | null> {
   const config = opts.config ?? semanticConfig();
   if (!semanticStatus(config).available) return null;
   const provider = semanticProvider(config);
   if (!provider) return null;
   const now = opts.now ?? new Date();
+  const authorized = async () => {
+    const [s] = await db.select({ ai: userSettings.allowAiProcessing, email: userSettings.allowAiForGmail })
+      .from(userSettings).where(eq(userSettings.userId, userId));
+    return s?.ai === true && (!opts.email || s.email);
+  };
+  if (!await authorized()) return null;
   const run = await ensureRun(db, { scope: "private", userId, contentHash, context: { timezone: context.timezone, term: context.term ?? null, courseCode: context.courseCode ?? null } }, config, now);
   if (run.status === "succeeded" && run.result) return run.result as unknown as ValidatedExtraction;
   const claimed = await claimRun(db, run.id, now);
   if (!claimed) return null;
-  const outcome = await executeRun(db, claimed, documents, context, { provider, config, now });
+  const outcome = await executeRun(db, claimed, documents, context, { authorized, provider, config, now });
   return outcome.status === "succeeded" ? outcome.extraction : null;
 }
 

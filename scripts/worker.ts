@@ -20,7 +20,7 @@ async function loop() {
       if (r.ran) console.log(`[worker] ${new Date().toISOString()} syncs=${r.syncs ?? 0} reminders=${r.reminders ?? 0} overdue=${r.overdue ?? 0} digests=${r.digests ?? 0} sent=${r.deliveries?.sent ?? 0} failed=${r.deliveries?.failed ?? 0} ${r.ms}ms${r.errors?.length ? ` errors=${r.errors.join("; ")}` : ""}`);
       else console.log(`[worker] another tick is running; skipped`);
     } catch (e) {
-      console.error("[worker] tick crashed", e);
+      console.error("[worker] tick crashed", e instanceof Error ? e.name : "UnknownError");
     }
     if (once) break;
     await new Promise((r) => setTimeout(r, Math.max(1000, interval - (Date.now() - started))));

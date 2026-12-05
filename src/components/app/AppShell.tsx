@@ -201,7 +201,7 @@ function MoreSheet({ open, onClose, onSearch, onAdd }: { open: boolean; onClose:
 function DemoBar() {
   const { user } = useAppData();
   if (!user.isDemo) return null;
-  const until = user.demoExpiresAt ? new Date(user.demoExpiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
+  const until = user.demoExpiresAt ? new Date(user.demoExpiresAt).toLocaleString("en-US", { timeZone: user.timezone, weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
   return (
     <div data-demo-banner className="flex items-center gap-3 text-small">
       <details className="session-info relative">

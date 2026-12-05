@@ -32,7 +32,7 @@ describe("migration from the previous release", () => {
 
     await client.exec(`
       insert into users (id, email, name, timezone) values ('00000000-0000-4000-8000-000000000001', 'student@example.edu', 'Student', 'America/Los_Angeles');
-      insert into user_settings (user_id) values ('00000000-0000-4000-8000-000000000001');
+      insert into user_settings (user_id, allow_ai_processing, allow_ai_for_gmail) values ('00000000-0000-4000-8000-000000000001', true, true);
       insert into terms (id, user_id, name, start_date, end_date, week1_start, finals_start, finals_end, timezone)
         values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000001', 'Fall 2026', '2026-09-24', '2026-12-12', '2026-09-28', '2026-12-05', '2026-12-12', 'America/Los_Angeles');
       insert into courses (id, user_id, term_id, code, name) values ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000000a1', 'DSC 190', 'Tools');
@@ -55,6 +55,7 @@ describe("migration from the previous release", () => {
     await migrate(db as never, { migrationsFolder: join(dir, "all") });
 
     expect(await snapshot()).toEqual(before);
+    expect((await client.query("select allow_ai_processing, allow_ai_for_gmail from user_settings")).rows).toEqual([{ allow_ai_processing: false, allow_ai_for_gmail: false }]);
     const added = await client.query<{ public_source_id: string | null; holidays: unknown }>("select i.public_source_id, t.holidays from integrations i, terms t");
     expect(added.rows).toEqual([{ public_source_id: null, holidays: null }]);
     for (const table of ["course_offerings", "public_sources", "source_versions", "extraction_runs", "source_obligations"]) {

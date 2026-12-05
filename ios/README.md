@@ -30,8 +30,8 @@ xcodebuild -project ios/DueReminder.xcodeproj -scheme DueReminder -destination "
    environment so the page lists a contact address, and use `https://<your server>/privacy` in App Store
    Connect.
 4. **App Privacy answers** in App Store Connect should match `DueReminder/PrivacyInfo.xcprivacy`: email
-   address, name, account ID, emails or text messages and other user content, linked to the user, used for app functionality, no tracking.
-5. **App Review** can use **Try the demo** on the sign-in screen; it needs no account.
+   address, name, account ID, emails or text messages, other user content, performance data, other diagnostic data and other data types, linked to the user, used for app functionality, no tracking.
+5. **App Review.** Supply a dedicated regular review account in App Review Information. **Try the demo** also opens isolated sample courses without credentials.
 6. **Xcode.** Archive with Xcode 27 or later: from April 2027 App Store Connect requires the iOS 27 SDK.
 
 Already in place: account deletion inside the app (Settings › Delete account), the privacy manifest

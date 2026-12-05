@@ -50,8 +50,8 @@ export async function tick(db: DB, now = new Date(), opts: { skipSyncs?: boolean
     try {
       return await fn();
     } catch (e) {
-      res.errors!.push(`${name}: ${(e as Error).message}`);
-      console.error(`[tick] ${name} failed`, e);
+      res.errors!.push(`${name} failed`);
+      console.error(`[tick] ${name} failed`, e instanceof Error ? e.name : "UnknownError");
       return undefined;
     }
   };
@@ -65,6 +65,8 @@ export async function tick(db: DB, now = new Date(), opts: { skipSyncs?: boolean
     // Last, so a slow provider never delays reminders. Does nothing unless a provider is configured.
     res.semanticRuns = await step("semantic", () => processSemanticQueue(db, now));
     res.purgedDemos = await step("cleanup", async () => {
+      // The longest request limit and AI budget windows are one day. Keep scheduler leases.
+      await db.delete(rateLimits).where(sql`${rateLimits.key} not like 'lease:%' and ${rateLimits.windowStart} < now() - interval '2 days'`);
       await purgeExpiredSessions(db);
       await cleanupIntelligence(db, now);
       return purgeExpiredDemos(db);

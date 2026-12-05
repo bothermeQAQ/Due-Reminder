@@ -86,11 +86,39 @@ export function publicRoute<P = Record<string, string>>(handler: (ctx: { db: DB;
   };
 }
 
+/** Bound streamed bodies too, including requests without Content-Length. */
+export async function readBoundedBody(req: Request, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+  if (Number(req.headers.get("content-length")) > maxBytes) throw new ApiError(413, "Request body too large.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  if (reader) {
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > maxBytes) {
+          await reader.cancel();
+          throw new ApiError(413, "Request body too large.");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 export async function readJson<T>(req: NextRequest, schema: ZodType<T>, maxBytes = 256 * 1024): Promise<T> {
-  const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > maxBytes) throw new ApiError(413, "Request body too large.");
-  const text = await req.text();
-  if (text.length > maxBytes) throw new ApiError(413, "Request body too large.");
+  const text = new TextDecoder().decode(await readBoundedBody(req, maxBytes));
   let data: unknown;
   try {
     data = text ? JSON.parse(text) : {};

@@ -10,6 +10,10 @@ import * as s from "../../src/server/db/schema";
 import { importText, importUpload } from "../../src/server/services/uploads";
 import { registerMockProvider, type MockSemanticProvider } from "../../src/server/intelligence/mock-provider";
 import { unregisterSemanticProvider } from "../../src/server/intelligence/provider";
+import { updateSettings } from "../../src/server/services/settings";
+import { exportData, deleteAccount } from "../../src/server/services/accounts";
+import { reserveRequest } from "../../src/server/intelligence/request-budget";
+import { semanticConfig } from "../../src/server/intelligence/provider";
 import { CONTRACT_VERSION } from "../../src/server/intelligence/versions";
 
 const ENV = { SEMANTIC_EXTRACTION_ENABLED: "true", SEMANTIC_PROVIDER: "mock", SEMANTIC_MODEL: "mock-model", SEMANTIC_ALLOW_MOCK: "true" };
@@ -62,6 +66,8 @@ describe("with AI help turned on", () => {
     await importText(db, u, { kind: "email", text: email });
     expect(mock.requests).toHaveLength(1);
     expect(mock.requests[0].input).toContain("Problem Set 5 is now due Friday, December 4 at 5:00 PM.");
+    expect(mock.requests[0].input).not.toContain("ta@example.edu");
+    expect(mock.requests[0].input).not.toContain("From:");
     await db.update(s.userSettings).set({ allowAiProcessing: false }).where(eq(s.userSettings.userId, u.id));
     await importUpload(db, u, { kind: "auto", fileName: "extension.eml", bytes: Buffer.from(email) });
     expect(mock.requests).toHaveLength(1);
@@ -93,6 +99,34 @@ describe("with AI help turned on", () => {
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ scope: "private", status: "succeeded", provider: "mock", model: "mock-model" });
     expect(runs[0].usage).toMatchObject({ inputTokens: 900, outputTokens: 120, costUsd: null });
+  });
+
+  it("requires the named disclosure for new grants, clears both grants on revocation and omits credentials from export", async () => {
+    const u = await createUser(db);
+    await expect(updateSettings(db, u, { allowAiProcessing: true })).rejects.toThrow("latest app");
+    await updateSettings(db, u, { allowAiProcessing: true, allowAiForGmail: true, aiConsentNotice: "gemini-v1" });
+    await importText(db, u, { kind: "email", text: email + " https://canvas.example.edu/feeds/calendars/example-secret.ics" });
+    expect(mock.requests[0].input).not.toContain("example-secret");
+    await db.update(s.userSettings).set({ calendarToken: "example-private-feed" }).where(eq(s.userSettings.userId, u.id));
+    const exported = await exportData(db, u.id);
+    expect(exported.privateExtractions).toHaveLength(1);
+    expect(exported.imports).toHaveLength(1);
+    expect(exported.settings[0]).not.toHaveProperty("calendarToken");
+    await updateSettings(db, u, { allowAiProcessing: false });
+    expect((await exportData(db, u.id)).settings[0].allowAiForGmail).toBe(false);
+    await deleteAccount(db, u.id);
+    expect(await db.select().from(s.extractionRuns).where(eq(s.extractionRuns.userId, u.id))).toHaveLength(0);
+    expect(await db.select().from(s.importItems).where(eq(s.importItems.userId, u.id))).toHaveLength(0);
+  });
+
+  it("reserves spend before overlapping transmissions and holds unknown usage", async () => {
+    const config = { ...semanticConfig(), dailyTokenBudget: 1e8, priceInputPerMTok: 1, priceOutputPerMTok: 1, dailyCostLimitUsd: 0.002 };
+    const req = { input: "example", instructions: "", schema: {}, schemaName: "test", maxOutputTokens: 100, signal: new AbortController().signal,
+      metadata: { runId: "test", chunk: 0, chunks: 1, contractVersion: "test", instructionsVersion: "test" } };
+    const settle = await reserveRequest(db, config, req);
+    await expect(reserveRequest(db, config, req)).rejects.toThrow("budget");
+    await settle({ inputTokens: 2, outputTokens: 3 });
+    await expect(reserveRequest(db, config, req)).resolves.toBeTypeOf("function");
   });
 
   it("never sends anything from the sample workspace", async () => {

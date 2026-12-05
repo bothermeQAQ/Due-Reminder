@@ -8,7 +8,7 @@ import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { integrations, oauthStates, processedMessages, syncRuns, taskSources, tasks, userSettings, users, type Integration, type User } from "../db/schema";
 import { ApiError } from "../errors";
-import { decryptJson, encryptJson, maskUrl, randomToken } from "../security/crypto";
+import { decryptJson, encryptJson, randomToken } from "../security/crypto";
 import { UnsafeUrlError } from "../security/safe-fetch";
 import { fetchIcsFeed, FeedAuthError, normalizeFeedUrl, parseIcs } from "../adapters/canvas-ics";
 import { CanvasAuthError, CanvasClient, canvasAuthorizeUrl, canvasExchangeCode, canvasOAuthConfigs, canvasRefresh, normalizeCanvasBaseUrl, syncCanvasApi, type CanvasOAuthTokens } from "../adapters/canvas-api";
@@ -59,6 +59,7 @@ export function isInterrupted(i: Pick<Integration, "status" | "lockedUntil">, no
 
 export function toIntegrationDTO(i: Integration, lastRun?: typeof syncRuns.$inferSelect | null): IntegrationDTO {
   const { feedUrlMasked, ...safeConfig } = i.config as Record<string, unknown> & { feedUrlMasked?: string };
+  void feedUrlMasked;
   const interrupted = isInterrupted(i);
   return {
     id: i.id,
@@ -66,7 +67,7 @@ export function toIntegrationDTO(i: Integration, lastRun?: typeof syncRuns.$infe
     label: i.label,
     // Never show "Syncing now…" for a sync that is no longer running.
     status: (interrupted ? (i.lastSyncStatus === "error" ? "error" : "connected") : i.status) as IntegrationDTO["status"],
-    target: (feedUrlMasked as string) ?? (i.config.baseUrl as string) ?? (i.config.email as string) ?? (i.config.url as string) ?? null,
+    target: i.kind === "canvas_ics" ? (i.config.host as string) ?? null : (i.config.baseUrl as string) ?? (i.config.email as string) ?? (i.config.url as string) ?? null,
     config: safeConfig,
     autoSync: i.autoSync,
     lastSyncedAt: i.lastSyncedAt?.toISOString() ?? null,
@@ -120,7 +121,7 @@ export async function connectCanvasIcs(db: DB, user: User, rawUrl: string, label
       kind: "canvas_ics",
       label: label?.slice(0, 100) || (/canvas|instructure/i.test(host) ? `Canvas calendar (${host})` : `Calendar feed (${host})`),
       status: "connected",
-      config: { host, feedUrlMasked: maskUrl(url) },
+      config: { host },
       secretEnc: encryptJson({ url }),
       nextSyncAt: new Date(),
     })
@@ -305,7 +306,8 @@ class ConfigError extends Error {}
 function classify(e: unknown): { status: string; message: string; auth: boolean } {
   if (e instanceof FeedAuthError || e instanceof CanvasAuthError || e instanceof GmailAuthError) return { status: "authorization_required", message: e.message, auth: true };
   if (e instanceof UnsafeUrlError || e instanceof ConfigError || e instanceof SourceAccessError) return { status: "configuration_required", message: e.message, auth: false };
-  return { status: "error", message: (e as Error).message?.slice(0, 500) || "Sync failed", auth: false };
+  const message = e instanceof Error && !("query" in e) && !e.message.startsWith("Failed query:") ? e.message.slice(0, 500) : "Sync failed. Try again.";
+  return { status: "error", message, auth: false };
 }
 
 export interface SyncResult {
@@ -529,6 +531,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     if (rollover) r.warnings.unshift(`This page now shows ${r.detected.termName}.`);
     const semantic = await semanticForSubscriber(db, user, ctx, {
       publicSourceId,
+      integrationId: integ.id,
       version: src.version,
       docs: src.docs,
       prefix: url,
@@ -574,13 +577,13 @@ async function semanticForSubscriber(
   db: DB,
   user: User,
   ctx: Awaited<ReturnType<typeof userContext>>,
-  p: { publicSourceId: string | null; version: SourceVersion | null; docs: WebDocument[]; prefix: string; sourceType: "web" | "github"; course?: Candidate["course"]; courseCode: string | null; label: string },
+  p: { integrationId: string; publicSourceId: string | null; version: SourceVersion | null; docs: WebDocument[]; prefix: string; sourceType: "web" | "github"; course?: Candidate["course"]; courseCode: string | null; label: string },
 ): Promise<{ candidates: Candidate[]; current: boolean }> {
   const none = { candidates: [], current: false };
   if (!p.publicSourceId || !p.version || user.isDemo || !ctx.settings.allowAiProcessing) return none;
   const config = semanticConfig();
   if (!semanticStatus(config).available) return none;
-  const run = await ensureRun(db, { scope: "public", sourceId: p.publicSourceId, sourceVersionId: p.version.id, contentHash: p.version.contentHash, context: { timezone: ctx.tz, term: ctx.term, courseCode: p.courseCode } }, config);
+  const run = await ensureRun(db, { scope: "public", requestedByIntegrationId: p.integrationId, sourceId: p.publicSourceId, sourceVersionId: p.version.id, contentHash: p.version.contentHash, context: { timezone: ctx.tz, term: ctx.term, courseCode: p.courseCode } }, config);
   if (run.status !== "succeeded") return none;
   return { candidates: materializeRun(run, toSourceDocuments(p.docs), { sourceType: p.sourceType, externalIdPrefix: p.prefix, course: p.course, sourceLabel: p.label }), current: true };
 }

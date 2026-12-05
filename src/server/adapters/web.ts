@@ -139,11 +139,11 @@ async function fetchMarkdown(owner: string, repo: string, branch: string, path: 
 export async function fetchGithub(t: GithubTarget, maxFiles = 40): Promise<{ docs: WebDocument[]; warnings: string[]; repoName: string; partial: boolean }> {
   const warnings: string[] = [];
   let branch = t.branch;
-  if (!branch) {
+  if (!branch || process.env.GITHUB_TOKEN) {
     const info = await safeFetch(`https://api.github.com/repos/${t.owner}/${t.repo}`, { headers: ghHeaders(), allowedContentTypes: /json/ });
     const j = JSON.parse(info.text()) as { default_branch?: string; private?: boolean };
     if (j.private) throw new Error("This repository is private; only public repositories can be imported.");
-    branch = j.default_branch ?? "main";
+    branch ??= j.default_branch ?? "main";
   }
   if (t.kind === "blob" && t.path) return { docs: [await fetchMarkdown(t.owner, t.repo, branch, t.path)], warnings, repoName: t.repo, partial: false };
   const tree = await safeFetch(`https://api.github.com/repos/${t.owner}/${t.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, {
