@@ -1,5 +1,5 @@
 /**
- * V1.1 accounts: Google and Apple sign-in, linking, unlinking, deletion, email verification and reset.
+ * V1.2 accounts: Google and Apple sign-in, linking, unlinking, deletion, email verification and reset.
  * Providers, Resend and their keys are local mocks (a JWKS, token, revoke and email endpoint signed
  * with keys generated here). Nothing in this file talks to Google, Apple or Resend.
  */

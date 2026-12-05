@@ -68,7 +68,7 @@ describe("migration from the previous release", () => {
     await client.close();
   });
 
-  it("upgrades the released 1.0 database (0005) to V1.1 accounts without changing anyone's data", async () => {
+  it("upgrades the released 1.0 database (0005) to V1.2 accounts without changing anyone's data", async () => {
     const released = "0005_release_consent";
     cpSync("drizzle", join(dir, "v10"), { recursive: true });
     const journalPath = join(dir, "v10", "meta", "_journal.json");

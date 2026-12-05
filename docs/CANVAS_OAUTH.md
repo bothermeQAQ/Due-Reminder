@@ -1,4 +1,4 @@
-# Canvas through institutional OAuth (V1.1)
+# Canvas through institutional OAuth (V1.2)
 
 **Status: implemented, off.** "Sign in with Canvas" appears only for a school listed in `CANVAS_OAUTH_CONFIG`, and the list is empty in production. The Calendar Feed (ICS) stays the way to connect Canvas until a school issues a developer key. Personal access tokens are retired (`410 token_retired`); the app never asks for a university password and never scrapes Canvas pages.
 

@@ -2,7 +2,7 @@
 
 ## Threat model (V1)
 
-Due Reminder holds sensitive things: Canvas feed URLs, which act as bearer secrets, Canvas tokens, Google OAuth refresh tokens, Apple refresh tokens kept for revocation, and course and email-derived data. Since V1.1, Google and Apple identities can open accounts, so account takeover through a provider is in scope. It also fetches attacker-influenced URLs and parses untrusted files (PDF, HTML, email, ICS) that may contain prompt-injection text.
+Due Reminder holds sensitive things: Canvas feed URLs, which act as bearer secrets, Canvas tokens, Google OAuth refresh tokens, Apple refresh tokens kept for revocation, and course and email-derived data. Since V1.2, Google and Apple identities can open accounts, so account takeover through a provider is in scope. It also fetches attacker-influenced URLs and parses untrusted files (PDF, HTML, email, ICS) that may contain prompt-injection text.
 
 ## Controls
 
