@@ -3,6 +3,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var data: Dashboard?
     @State private var error: String?
     @State private var adding = false
@@ -16,7 +17,7 @@ struct TodayView: View {
                 header
                 if let d = data { content(d) } else { LoadState(error: error, loading: true, retry: load) }
             }
-            .workspaceNavigation("Today", add: UIDevice.current.userInterfaceIdiom == .pad ? { adding = true } : nil)
+            .workspaceNavigation("Today", add: horizontalSizeClass == .regular ? { adding = true } : nil)
             .refreshable { await load() }
             .task(id: model.revision) { await load() }
             .sheet(isPresented: $adding) { QuickAddSheet().environment(model) }

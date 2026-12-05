@@ -74,10 +74,11 @@ struct MainTabs: View {
     @State private var tab = DebugLaunch.tab ?? "today"
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var searching = false
 
     private var phoneBar: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone
+        horizontalSizeClass != .regular
     }
 
     var body: some View {

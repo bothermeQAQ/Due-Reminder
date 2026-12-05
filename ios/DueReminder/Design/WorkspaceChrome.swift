@@ -4,9 +4,10 @@ import SwiftUI
 struct WorkspaceTitle: View {
     let title: String
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if horizontalSizeClass != .regular {
             Text(title)
                 .font(.custom("DMSans-Semibold", size: typeSize.isAccessibilitySize ? 21 : 27, relativeTo: .title2))
                 .tracking(-0.9)
@@ -23,15 +24,20 @@ private struct WorkspaceNavigation: ViewModifier {
     let add: (() -> Void)?
     let showsSearch: Bool
     @Environment(\.searchWorkspace) private var search
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     func body(content: Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            content
-                .navigationTitle("")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(DR.bg, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .toolbar {
+        // One chain for both layouts, so a page keeps its scroll position when the width class
+        // changes (folding or unfolding the device); only the values switch.
+        let compact = horizontalSizeClass != .regular
+        content
+            .navigationTitle(compact ? "" : title)
+            .navigationBarTitleDisplayMode(compact ? .inline : .large)
+            // The compact bar takes the page color; the wide layout keeps the system's (its pages have no bottom bar).
+            .toolbarBackground(DR.bg, for: compact ? .navigationBar : .bottomBar)
+            .toolbarBackground(compact ? .visible : .automatic, for: .navigationBar)
+            .toolbar {
+                if compact {
                     ToolbarItem(placement: .topBarLeading) {
                         HStack(spacing: 7) {
                             LogoMark(size: 26)
@@ -52,16 +58,12 @@ private struct WorkspaceNavigation: ViewModifier {
                         }
                     }
                     .unframed()
-                }
-        } else {
-            content.navigationTitle(title).toolbar {
-                if let add {
+                } else if let add {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Add a task", systemImage: "plus", action: add)
                     }
                 }
             }
-        }
     }
 }
 
