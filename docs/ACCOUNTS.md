@@ -44,6 +44,7 @@ Nothing the 1.0 or 1.1 app calls changed shape. `/api/auth/me` gained fields (`e
 
 - 1.1 is the `release/1.1` branch: 1.0 plus the Gemini consent changes, without this work. `main` is 1.2 and includes 1.1. The app is 1.2 (7); 1.1 is build 6.
 - Drizzle runs only migrations newer than the last one a database ran. 1.1 adds `0006_ai_consent_choice` and 1.2 adds `0007_auth_identities` after it. A migration added to 1.1 later goes to `main` with the same file and timestamp, and 1.2's must stay newer.
+- The production database already ran both, in the other order: commit 3cd4b6c, deployed on 2026-12-05 at 22:49 UTC, applied `0006_auth_identities` (1796505415149) and then `0007_ai_consent_choice` (1796510612588). Their SQL is identical to this branch's, so 1.1 and 1.2 apply nothing there. The next migration on `main` must be newer than 1796510612588.
 - Deploy and configure the server before submitting the 1.2 app.
 - App Store draft. What's New: "Sign in with Apple or Google, and manage your sign-in methods in Settings. Verify your email and reset a forgotten password by email." (keep the email sentence only once Resend is live). Add to the review notes: "Sign in with Apple and Continue with Google are on the sign-in screen; More → Settings → Sign-in lists, adds and removes methods."
 
