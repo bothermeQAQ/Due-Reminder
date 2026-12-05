@@ -4,6 +4,7 @@ import SwiftUI
 struct SignInMethodsSection: View {
     @Binding var changingPassword: Bool
     @Environment(AppModel.self) private var model
+    @State private var loadError: APIError?
     @State private var methods: SignInMethods?
     @State private var providers: AuthProviders?
     @State private var busy: String?
@@ -55,6 +56,13 @@ struct SignInMethodsSection: View {
                     }
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
+            } else if let loadError {
+                if loadError.status == 404 {
+                    Button("Change password") { changingPassword = true }
+                } else {
+                    Text(loadError.message)
+                    Button("Retry") { Task { await reload() } }
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -79,9 +87,10 @@ struct SignInMethodsSection: View {
     }
 
     private func reload() async {
-        async let m = try? model.signInMethods()
+        loadError = nil
         async let p = model.authProviders()
-        methods = await m
+        do { methods = try await model.signInMethods() }
+        catch { loadError = error as? APIError ?? APIError(status: 0, message: error.localizedDescription) }
         providers = await p
     }
 

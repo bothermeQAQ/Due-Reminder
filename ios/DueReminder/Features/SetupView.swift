@@ -57,6 +57,7 @@ struct SetupView: View {
             }
             .sheet(item: $editingCourse) { c in CourseEditSheet(course: c).environment(model) }
             .task { await refresh() }
+            .task(id: step) { permission = await Reminders.shared.authorizationStatus() }
             .task(id: model.revision) { await refreshCanvas() }
         }
     }

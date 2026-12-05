@@ -25,33 +25,6 @@ export function AuthLayout({ title, sub, children, footer }: { title: string; su
   );
 }
 
-export function DemoButton({ className, variant = "secondary" }: { className?: string; variant?: "primary" | "secondary" | "ghost" }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
-  return (
-    <div className={className}>
-      <Button
-        variant={variant}
-        loading={busy}
-        onClick={async () => {
-          setBusy(true);
-          setErr(null);
-          try {
-            await api("/api/demo", { method: "POST" });
-            window.location.assign("/today");
-          } catch (e) {
-            setErr(e);
-            setBusy(false);
-          }
-        }}
-      >
-        Try the demo
-      </Button>
-      <ErrorText error={err} className="mt-2" />
-    </div>
-  );
-}
-
 export function SignInForm({ providers, error }: { providers: Providers; error?: string | null }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,8 +38,7 @@ export function SignInForm({ providers, error }: { providers: Providers; error?:
           New here?{" "}
           <Link href="/signup" className="font-medium text-accent-text hover:underline">
             Create an account
-          </Link>{" "}
-          or <DemoInline />.
+          </Link>
         </>
       }
     >
@@ -99,28 +71,6 @@ export function SignInForm({ providers, error }: { providers: Providers; error?:
         </div>
       </form>
     </AuthLayout>
-  );
-}
-
-function DemoInline() {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      className="font-medium text-accent-text hover:underline disabled:opacity-60"
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await api("/api/demo", { method: "POST" });
-          window.location.assign("/today");
-        } catch {
-          setBusy(false);
-        }
-      }}
-    >
-      {busy ? "preparing the demo…" : "try the demo"}
-    </button>
   );
 }
 

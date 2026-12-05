@@ -1,3 +1,4 @@
+import { GeminiConsent } from "@/components/app/GeminiConsent";
 import { redirect } from "next/navigation";
 import { getDb } from "@/server/db/client";
 import { currentUser } from "@/server/auth/session";
@@ -13,5 +14,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // New accounts go through onboarding first (it can be skipped).
   const s = await getSettings(db, user);
   if (!s.onboardedAt && !user.isDemo) redirect("/welcome");
-  return <AppShell user={{ email: user.email, name: user.name, isDemo: user.isDemo, demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null, timezone: user.timezone }}>{children}</AppShell>;
+  return <GeminiConsent key={s.user.id} settings={s}><AppShell user={{ email: user.email, name: user.name, isDemo: user.isDemo, demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null, timezone: user.timezone }}>{children}</AppShell></GeminiConsent>;
 }

@@ -48,7 +48,7 @@ npm run local                   # build + start with the built-in scheduler → 
 # or, as separate processes:  npm run build && npm start   +   npm run worker
 ```
 
-Open http://localhost:3000. Click **Try the demo** for a private sandbox with fictional sample courses (no accounts needed), or create an account.
+Open http://localhost:3000. Sign in or create an account.
 
 Optional local email testing: run `npm run mail-sink`. Then set `SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_IGNORE_TLS=true SMTP_FROM="Due Reminder <noreply@localhost>"` in `.env`.
 

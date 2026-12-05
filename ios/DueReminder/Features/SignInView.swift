@@ -97,14 +97,6 @@ struct SignInView: View {
                 .buttonStyle(.dr(.primary, full: true))
                 .disabled(busy != nil || email.isEmpty || password.isEmpty)
 
-                if !creating {
-                    Button("Try the demo") {
-                        Task { await run("demo") { try await model.startDemo() } }
-                    }
-                    .buttonStyle(.dr(.secondary, full: true))
-                    .disabled(busy != nil)
-                }
-
                 let links = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
                 links {
                     Button(creating ? "I already have an account" : "Create an account") {

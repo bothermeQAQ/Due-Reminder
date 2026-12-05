@@ -301,6 +301,7 @@ struct Settings: Decodable {
     let schoolId: Int?
     let canvasDomain: String?
     let onboardedAt: String?
+    let aiDecisionAt: String?
     let allowAiProcessing: Bool?
     let allowAiForGmail: Bool?
     let calendarFeedPath: String?

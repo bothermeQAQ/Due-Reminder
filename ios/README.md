@@ -10,7 +10,7 @@ course pigments, the tree mark, and bundled DM Sans.
 1. Start the web app on this Mac (`npm run local` or `npm start` from the repository root). It listens on
    `http://127.0.0.1:3000`.
 2. Open `ios/DueReminder.xcodeproj` in Xcode 27 or later, choose an iPhone simulator, and press Run.
-3. Sign in with your Due Reminder account, create one, or try the demo.
+3. Sign in with your Due Reminder account or create one.
 
 Debug builds talk to `http://127.0.0.1:3000`, which the simulator reaches on the Mac. On a real iPhone, open
 **Server** on the sign-in screen and enter the Mac's address on the same Wi-Fi (for example
@@ -31,7 +31,7 @@ xcodebuild -project ios/DueReminder.xcodeproj -scheme DueReminder -destination "
    Connect.
 4. **App Privacy answers** in App Store Connect should match `DueReminder/PrivacyInfo.xcprivacy`: email
    address, name, account ID, emails or text messages, other user content, performance data, other diagnostic data and other data types, linked to the user, used for app functionality, no tracking.
-5. **App Review.** Supply a dedicated regular review account in App Review Information. **Try the demo** also opens isolated sample courses without credentials.
+5. **App Review.** Supply a dedicated regular review account in App Review Information.
 6. **Xcode.** Archive with Xcode 27 or later: from April 2027 App Store Connect requires the iOS 27 SDK.
 
 Already in place: account deletion inside the app (Settings › Delete account), the privacy manifest

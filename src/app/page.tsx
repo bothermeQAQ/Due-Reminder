@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import { DemoButton } from "@/components/app/Auth";
 import { SourceTree } from "@/components/landing/SourceTree";
 import { SampleAgenda } from "@/components/landing/SampleAgenda";
 import { ChangeLine } from "@/components/tasks/TaskLine";
@@ -45,7 +44,6 @@ export default async function Home() {
             <div className="hero-copy">
               <h1>Stop chasing deadlines <span className="hero-phrase">across six tabs.</span></h1>
               <p>One list for assignments and exams from course platforms, class announcements and shared schedules. When a deadline moves, see who changed it.</p>
-              <div className="hero-actions"><DemoButton variant="primary" /><span>No account needed</span></div>
             </div>
             <SourceTree />
           </section>

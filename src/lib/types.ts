@@ -294,6 +294,7 @@ export interface SettingsDTO {
   newTaskAlerts: boolean;
   syncIntervalMinutes: number;
   autoImportThreshold: number;
+  aiDecisionAt?: string | null;
   allowAiProcessing: boolean;
   allowAiForGmail: boolean;
   currentTermId: string | null;

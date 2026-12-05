@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /** Every test gets its own isolated demo sandbox (fictional DEMO courses parsed by the real engine). */
 async function startDemo(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).first().click();
+  expect((await page.request.post("/api/demo", { headers: { Origin: new URL(page.url()).origin } })).ok()).toBe(true);
+  await page.goto("/today");
   await expect(page).toHaveURL(/\/today/);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
 }
@@ -216,7 +217,8 @@ test("landing and Today never scroll sideways on a 320px phone", async ({ page }
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: "Try the demo" }).first().click();
+  expect((await page.request.post("/api/demo", { headers: { Origin: new URL(page.url()).origin } })).ok()).toBe(true);
+  await page.goto("/today");
   await expect(page.locator("li[data-task-id]").first()).toBeVisible();
   const title = "Comprehensive examination in statistical methods and the interpretation of environmental field observations";
   const origin = new URL(page.url()).origin;
