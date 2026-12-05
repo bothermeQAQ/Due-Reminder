@@ -6,25 +6,13 @@ struct SignInView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var name = ""
-    @State private var server = ""
     @State private var busy: String?
     @State private var error: String?
     @State private var notice: String?
-    /// Open when this build has no server address, so the first screen says where to connect.
-    @State private var showServer = APIClient.serverUnconfigured && UserDefaults.standard.string(forKey: "server") == nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focus: Field?
 
     private enum Field { case name, email, password }
-
-    /// Release builds talk to the server they were built for; picking another is for development.
-    static var canChooseServer: Bool {
-        #if DEBUG
-        return true
-        #else
-        return APIClient.serverUnconfigured
-        #endif
-    }
 
     var body: some View {
         ScrollView {
@@ -99,22 +87,6 @@ struct SignInView: View {
                 .foregroundStyle(DR.accentText)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if Self.canChooseServer {
-                DisclosureGroup(isExpanded: $showServer) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("Server address", text: $server)
-                            .textFieldStyle(.dr)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-                    .padding(.top, 8)
-                } label: {
-                    Text("Server · \(model.api.serverLabel)").font(.drSmall).foregroundStyle(DR.ink2)
-                }
-                .tint(DR.ink3)
-                }
-
                 Link("Privacy policy", destination: model.serverURL.appending(path: "privacy"))
                     .font(.drMeta)
                     .foregroundStyle(DR.ink3)
@@ -127,7 +99,6 @@ struct SignInView: View {
         .scrollDismissesKeyboard(.interactively)
         .task { model.api.wake() }
         .background(DR.bg)
-        .onAppear { if server.isEmpty { server = model.serverURL.absoluteString } }
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -164,7 +135,6 @@ struct SignInView: View {
         notice = nil
         defer { busy = nil }
         do {
-            try model.api.setServer(server)
             try await work()
         } catch {
             self.error = error.localizedDescription

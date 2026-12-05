@@ -12,9 +12,9 @@ course pigments, the tree mark, and bundled DM Sans.
 2. Open `ios/DueReminder.xcodeproj` in Xcode 27 or later, choose an iPhone simulator, and press Run.
 3. Sign in with your Due Reminder account or create one.
 
-Debug builds talk to `http://127.0.0.1:3000`, which the simulator reaches on the Mac. On a real iPhone, open
-**Server** on the sign-in screen and enter the Mac's address on the same Wi-Fi (for example
-`http://192.168.1.20:3000`), or a deployed `https` address.
+Debug builds talk to `http://127.0.0.1:3000`, which the simulator reaches on the Mac. To use another server
+(a real iPhone on the same Wi-Fi, or a deployed `https` address), set `DR_SERVER` in the scheme's Run
+environment, for example `http://192.168.1.20:3000`. The app never shows the server address.
 
 ```bash
 xcodebuild -project ios/DueReminder.xcodeproj -scheme DueReminder -destination "platform=iOS Simulator,name=iPhone 17 Pro" -derivedDataPath .data/ios-build build

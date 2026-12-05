@@ -42,11 +42,6 @@ final class APIClient: @unchecked Sendable {
         let configured = (Bundle.main.object(forInfoDictionaryKey: "DRServerURL") as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
         return configured.isEmpty || configured.hasPrefix("$(") ? "http://127.0.0.1:3000" : configured
     }()
-    /// A build with no server address set (a Release build before DR_SERVER_URL is filled in).
-    static let serverUnconfigured: Bool = {
-        let configured = (Bundle.main.object(forInfoDictionaryKey: "DRServerURL") as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
-        return configured.isEmpty || configured.hasPrefix("$(")
-    }()
     private static let cookieName = "dr_session"
 
     /// Requests that make the server fetch or read something slow (OCR of a scanned PDF, a big feed).

@@ -141,9 +141,6 @@ struct SettingsView: View {
                         Task { await save(["timezone": device]); model.show("Time zone updated") }
                     }
                 }
-                if SignInView.canChooseServer {
-                    LabeledContent("Server", value: model.api.serverLabel)
-                }
             } header: {
                 Text("Account")
             }
