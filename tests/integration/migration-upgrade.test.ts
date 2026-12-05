@@ -68,17 +68,23 @@ describe("migration from the previous release", () => {
     await client.close();
   });
 
-  it("upgrades the released 1.0 database (0005) to V1.2 accounts without changing anyone's data", async () => {
-    const released = "0005_release_consent";
-    cpSync("drizzle", join(dir, "v10"), { recursive: true });
-    const journalPath = join(dir, "v10", "meta", "_journal.json");
+  // Drizzle applies only migrations newer than the last one a database ran, so 1.2's migration must sort
+  // after 1.1's or a 1.1 database would skip it.
+  it.each([
+    ["1.0", "0005_release_consent"],
+    ["1.1", "0006_ai_consent_choice"],
+  ])("upgrades the released %s database to V1.2 accounts without changing anyone's data", async (version, released) => {
+    cpSync("drizzle", join(dir, version), { recursive: true });
+    const journalPath = join(dir, version, "meta", "_journal.json");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
-    journal.entries = journal.entries.slice(0, journal.entries.findIndex((e) => e.tag === released) + 1);
+    const cut = journal.entries.findIndex((e) => e.tag === released);
+    expect(cut).toBeGreaterThanOrEqual(0);
+    journal.entries = journal.entries.slice(0, cut + 1);
     writeFileSync(journalPath, JSON.stringify(journal));
 
     const client = new PGlite();
     const db = drizzle(client);
-    await migrate(db as never, { migrationsFolder: join(dir, "v10") });
+    await migrate(db as never, { migrationsFolder: join(dir, version) });
     await client.exec(`
       insert into users (id, email, name, password_hash, timezone) values ('00000000-0000-4000-8000-000000000101', 'Student@Example.edu', 'Student', 'scrypt$16384$8$1$c2FsdA$aGFzaA', 'America/Los_Angeles');
       insert into user_settings (user_id) values ('00000000-0000-4000-8000-000000000101');

@@ -36,14 +36,15 @@ Google and Apple ask only for identity: Google `openid email profile`, Apple `na
 - **Hosts:** providers call back on `APP_URL`, so a sign-in that starts on another host is first redirected to `APP_URL`'s host.
 - **Deletion:** deleting an account revokes Apple and Canvas grants before the data is removed.
 
-## Compatibility with iOS 1.0
+## Compatibility with iOS 1.0 and 1.1
 
-Nothing the 1.0 app calls changed shape. `/api/auth/me` gained fields (`emailVerified`, `hasPassword`); existing accounts keep their passwords and sessions. Migration `0006_auth_identities` only adds tables and columns (tested on a populated 0005 database).
+Nothing the 1.0 or 1.1 app calls changed shape. `/api/auth/me` gained fields (`emailVerified`, `hasPassword`); existing accounts keep their passwords and sessions. Migration `0007_auth_identities` only adds tables and columns (tested on populated 1.0 and 1.1 databases).
 
 ## Releasing 1.2
 
-- The 1.1 release was committed on top of this work, so the 1.1 server and app already contain it. Without `APPLE_*` and `GOOGLE_SIGNIN_*` on the server they offer only email and password.
-- Before archiving 1.2: deploy and configure the server, then set `MARKETING_VERSION` to 1.2 with a build number above 1.1's.
+- 1.1 is the `release/1.1` branch: 1.0 plus the Gemini consent changes, without this work. `main` is 1.2 and includes 1.1. The app is 1.2 (7); 1.1 is build 6.
+- Drizzle runs only migrations newer than the last one a database ran. 1.1 adds `0006_ai_consent_choice` and 1.2 adds `0007_auth_identities` after it. A migration added to 1.1 later goes to `main` with the same file and timestamp, and 1.2's must stay newer.
+- Deploy and configure the server before submitting the 1.2 app.
 - App Store draft. What's New: "Sign in with Apple or Google, and manage your sign-in methods in Settings. Verify your email and reset a forgotten password by email." (keep the email sentence only once Resend is live). Add to the review notes: "Sign in with Apple and Continue with Google are on the sign-in screen; More → Settings → Sign-in lists, adds and removes methods."
 
 ## Owner setup
