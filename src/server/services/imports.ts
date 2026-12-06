@@ -169,8 +169,9 @@ export async function routeCandidates(
       const p = preview[i];
       const known = ["updated", "unchanged", "linked", "cancelled", "conflict", "skipped_deleted"].includes(p.action);
       if ((c.sourceType === "web" || c.sourceType === "github" || c.sourceType === "schedule_table") && p.canSeparate) review.push(c);
-      // Forum emails carry student posts too: a student's guess must never move a deadline on its own.
-      else if (c.evidenceLocation?.forum && p.action !== "unchanged") review.push(c);
+      // A class forum, emailed or pasted, carries student posts too: a student's guess must never move a
+      // deadline on its own.
+      else if ((c.evidenceLocation?.forum || c.sourceType === "class_post") && p.action !== "unchanged") review.push(c);
       // Optional or conditional work is the student's call: a task can't show that it is optional.
       else if (c.requirement && c.requirement !== "required" && p.action !== "unchanged") review.push(c);
       else if (c.extractor === "structured") auto.push(c);

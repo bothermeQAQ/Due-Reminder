@@ -10,7 +10,8 @@ Known issues and deferred work that is not scheduled yet. Newest first.
 - **Since:** before commit 41c3c01. Not caused by the course identity fix.
 - **Impact:** none visible so far. React re-renders the affected subtree on the client.
 - **Likely cause:** text that depends on the current time or the browser's time zone (relative times such as "Synced 3 min ago", formatted dates) rendered on the server and again on the client.
-- **Next step:** reproduce with a development build to get the unminified message and the component, then render time-dependent text only after mount or pass the time zone explicitly.
+- **Not reproduced on 1.2 (December 6, 2026):** none in a development build or a production build, with the server in UTC as on Render and the browser in Pacific time, on `/sources`, `/settings` and `/today` in a sample workspace. Page data loads after hydration, and the one time-dependent text in the shell (the sample banner's deletion time) passes its time zone. A browser extension that edits the page before hydration also causes #418.
+- **Next step:** if it shows up again, note the browser and its extensions and reproduce with a development build to get the unminified message and the component.
 
 ### Weekly rule fills weeks the source excludes (V2 regression, UIUC held-out case)
 

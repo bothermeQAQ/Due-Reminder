@@ -115,10 +115,14 @@ test("a pasted extension email updates the existing task", async ({ page }) => {
   const newDue = new Date(Date.now() + 4 * 86400000).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   await page.getByRole("textbox", { name: "Text to import" }).fill(`From: TA <ta@example.edu>\nDate: ${new Date().toUTCString()}\nSubject: [DEMO 202] Problem Set 5 extended\n\nProblem Set 5 has been extended by two days to ${newDue} at 5:00 PM.`);
   await page.getByRole("button", { name: "Find deadlines" }).click();
-  await expect(page).toHaveURL(/\/review\//);
-  await expect(page.getByText("Updates a task you have")).toBeVisible();
-  await page.getByRole("button", { name: /Add 1 to my tasks/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: /updated 1/ })).toBeVisible();
+  // A clear update to a task the student has is applied at once, as a sync applies it.
+  await expect(page.getByRole("status").filter({ hasText: /^1 updated$/ })).toBeVisible();
+  await expect(page).not.toHaveURL(/\/review\/[0-9a-f-]+/);
+  await page.goto("/tasks");
+  const row = page.locator("li[data-task-id]").filter({ hasText: "Problem Set 5" });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(new Date(Date.now() + 4 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+  await expect(row).toContainText("5:00 PM");
 });
 
 test("Sources never fake a connection; Gradescope is honestly import-only", async ({ page }) => {
@@ -251,9 +255,8 @@ test("shared sources lead from the tree to spreadsheet and announcement review",
   await expect(page.getByRole("textbox", { name: "Text to import" })).toHaveValue(/Project proposal/);
   await page.getByRole("textbox", { name: "Text to import" }).fill("Title\tDue date\tCourse\nLab 47\t2027-03-12\tBIO 101");
   await page.getByRole("button", { name: "Find deadlines" }).click();
-  await expect(page.getByText(/Row 2 · Lab 47/)).toBeVisible();
-  await page.getByRole("button", { name: /Add 1 to my tasks/ }).click();
-  await expect(page).toHaveURL(/\/upcoming/);
+  // A row with a stated date is added at once; only exceptions wait in Review.
+  await expect(page.getByRole("status").filter({ hasText: /^Added 1 task$/ })).toBeVisible();
   await page.goto("/sources");
   await page.getByRole("link", { name: "Paste an announcement" }).click();
   await page.getByLabel("Posted in").selectOption("Piazza");

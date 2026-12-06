@@ -80,3 +80,20 @@ describe("a pasted syllabus", () => {
     expect(await db.select().from(s.importBatches)).toHaveLength(0);
   });
 });
+
+describe("pasted cells and class posts", () => {
+  it("adds a dated row at once, but a class forum post that moves it waits in Review", async () => {
+    const u = await student();
+    const row = await importText(db, u, { kind: "spreadsheet", route: true, text: "Title\tDue date\tCourse\nLab 4\t2026-10-14 17:00\tBIO 101" });
+    expect(row).toMatchObject({ batchId: null, found: 1, added: 1, toReview: 0 });
+    const [lab] = await tasksOf(u.id);
+    // Read in the term's zone (Pacific), not the student's (New York).
+    expect(local(lab.dueAt)).toBe("Oct 14, 5:00 PM");
+
+    // Students post on Ed and Piazza too, so a pasted post never moves a deadline on its own.
+    const post = await importText(db, u, { kind: "class_post", route: true, platform: "Piazza", courseCode: "BIO 101", referenceDate: "2026-10-12", text: "Lab 4 is extended to Friday at 5 pm." });
+    expect(post).toMatchObject({ found: 1, added: 0, updated: 0, toReview: 1 });
+    expect(post.batchId).toEqual(expect.any(String));
+    expect((await tasksOf(u.id))[0].dueAt).toEqual(lab.dueAt);
+  });
+});

@@ -89,8 +89,8 @@ and, from the 1.2 apps (`route`), for files and pasted text. Review is for excep
   has needs 60%; the engine turns an uncertain disagreement into a conflict.
 - Review: optional and conditional work (a task can't show that it is optional), items with only a
   week or no date, items below the setting (a contradiction, a holiday, an open-ended series, a
-  relative or ambiguous date, a line that may not be a deadline), student forum posts that would
-  change something, a likely duplicate the student may keep apart, and a page naming another term.
+  relative or ambiguous date, a line that may not be a deadline), class forum posts (emailed or
+  pasted, since students post there too) that would change something, a likely duplicate the student may keep apart, and a page naming another term.
 - What the student decided in a review (left out, rejected, discarded, still waiting) isn't asked
   again, and the same words read in another zone aren't new.
 - The 1.0 and 1.1 apps don't ask for routing on uploads: their files and pasted text go to one review

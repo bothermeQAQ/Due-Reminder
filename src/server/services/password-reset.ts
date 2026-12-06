@@ -29,7 +29,7 @@ export async function requestPasswordReset(db: DB, email: string, now = new Date
       503,
       contact
         ? `Password reset by email isn't available yet. Email ${contact} from the address you signed up with, and we'll help you back in.`
-        : "Password reset by email isn't set up on this server. Ask the person who runs it to configure SMTP.",
+        : "Password reset isn't available.",
       "email_not_configured",
     );
   }

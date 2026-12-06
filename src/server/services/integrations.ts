@@ -176,7 +176,7 @@ export async function startGmailOAuth(db: DB, user: User): Promise<string> {
 
 export async function finishGmailOAuth(db: DB, user: User, code: string, state: string): Promise<string> {
   const cfg = googleOAuthConfig();
-  if (!cfg) throw new ApiError(400, "Gmail isn't configured.");
+  if (!cfg) throw new ApiError(400, "Gmail isn't available yet.");
   const st = await consumeState(db, user.id, state, "gmail");
   const tokens = await exchangeGmailCode(cfg, code, st.codeVerifier!);
   const client = new GmailClient(async () => tokens.accessToken, async () => null);
