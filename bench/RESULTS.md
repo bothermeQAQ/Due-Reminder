@@ -7,8 +7,9 @@ How the benchmark works: [README.md](README.md). Raw results: `results/*.json`.
 Every number here is **measured** unless marked **simulated**. The sections up to "Known gaps" are
 the rule-based extractor. The first real model reading (Gemini 4 Neon) is in
 [Gemini 4 Neon, first reading](#gemini-4-neon-first-reading), the second, AI-first, in
-[Gemini 4 Neon, AI-first](#gemini-4-neon-ai-first), and the fixes after it in
-[Fixes after the AI-first run](#fixes-after-the-ai-first-run).
+[Gemini 4 Neon, AI-first](#gemini-4-neon-ai-first), the fixes after it in
+[Fixes after the AI-first run](#fixes-after-the-ai-first-run), and 1.2's routing in
+[1.2: Review for exceptions](#12-review-for-exceptions).
 
 - **Baseline**: commit 41c3c01, before V2.
 - **V2**: the V2 engine at commit da45dce (rule-based; semantic extraction off, as in production).
@@ -326,3 +327,32 @@ production.
 | UCSD DSC 190 (5 chunks) | 64,956 | 10,678 (5,337) | $0.355 | 89.9 |
 | UCSD DSC 180A | 8,118 | 4,436 (2,154) | $0.091 | 31.2 |
 | **Total** | 80,938 | 28,645 (9,856) | **$0.673** | 196.0 |
+
+## 1.2: Review for exceptions
+
+**Measured** on 2026-12-06 at commit a1b2dca. Raw results: `results/rules-1.2.json` (rule-based, as in
+production without AI) and `results/replay-1.2.json` (the recorded readings from
+[Fixes after the AI-first run](#fixes-after-the-ai-first-run), run again through 1.2's code with no
+request; three cases, so the held-out AI row is Berkeley alone).
+
+"Added without Review" is the share of produced items that 1.2 adds at once at the default 80%
+setting (`trusted` in `scripts/bench.ts`, which mirrors `routeCandidates`). A "confident error" is
+such an item with a wrong or invented date or time, unmarked optional work, or no real deadline
+behind it. In 1.1 every upload went to Review, and AI items were capped below the setting, so none
+of them was added without Review (from the code, not measured).
+
+| | Found | Precision | Right date | Right time | Optional/conditional marked | Confident errors | Added without Review |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Rules · dev | 87% | 97% | 90% | 97% | 0/10 | 0 | 39% |
+| Rules · held-out | 82% | 82% | 70% | 62% | 1/10 | 0 | 20% |
+| **AI with rules · dev** | 100% | 98% | 100% | 100% | 10/10 | **0** | **76%** |
+| **AI with rules · held-out (Berkeley)** | 100% | 94% | 100% | 100% | 9/9 | **0** | **71%** |
+
+- The rules mark "optional", "extra credit" and "bonus" work optional; one held-out item is now
+  marked (0 before). Rule-based extraction is otherwise unchanged from V2.
+- Rule-based syllabus rows mostly stay in Review. In the UT Austin PDF, 26 of the 33 items are at
+  70% and 6 lower, below the setting, and 2 of the 33 aren't deadlines; 1 item is added at once.
+- Scored alone, without rules, the DSC 180A reading shows 8 confident errors. All 8 are "PA for
+  Week 2" to "PA for Week 9" with the right dates and times; the scorer doesn't match them to
+  "Participation Assignment" (the abbreviation gap above). Production always reads with rules,
+  where DSC 180A has none.

@@ -23,7 +23,7 @@ Known issues and deferred work that is not scheduled yet. Newest first.
 
 From the held-out cases ([bench/RESULTS.md](../bench/RESULTS.md#known-gaps-from-the-held-out-cases)); each needs a general fix and a dev case before it is tuned.
 
-- The rules never mark work optional ("(Optional)" in a row should set it): 0 of 20 optional or conditional items.
+- The rules mark only work called optional, extra credit or bonus: 1 of 20 optional or conditional items (0 before 1.2). Conditional work ("if you miss…") is never marked.
 - Project codes without an item word (NC State "P1P1", "P1P2 PP 1") are not recognized.
 - Times in a notes column ("Tues. Sept 29 8:15pm-9:35pm") and closing times in a date cell ("(10 am)") are not attached to the item.
 - Rows grouped under one date without a date of their own are missed; "PS 1 Quiz Makeup" rows also produce a stray "Problem Set N".
@@ -33,7 +33,7 @@ From the held-out cases ([bench/RESULTS.md](../bench/RESULTS.md#known-gaps-from-
 
 ### AI provider integration
 
-Semantic extraction is built and disabled. Choosing a provider and model, writing the adapter, adding configuration and credentials, running live evaluations and turning it on are the owner's decisions. See [AI provider integration](AI_PROVIDER_INTEGRATION.md).
+Semantic extraction runs only where the server configures a provider and the student opts in. Choosing, validating and changing the provider and model are the owner's decisions. See [AI provider integration](AI_PROVIDER_INTEGRATION.md).
 
 ### Semantic reading of private web sources
 

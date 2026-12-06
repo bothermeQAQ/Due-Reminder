@@ -2,6 +2,8 @@
 
 A deadline manager for university students: a Next.js web app (`src/`) and a native SwiftUI iPhone and iPad app (`ios/`) on the same JSON API. Design rules live in `docs/DESIGN_SYSTEM.md`.
 
+`main` is 1.2, built on the approved 1.1. 2.0 (accounts, sign-in and Canvas OAuth) lives on `dev/2.0` and is never merged here; don't build 2.0 features on `main`. Versions and branches: `docs/RELEASES.md`.
+
 ## Interface copy
 
 These rules apply to every screen, component, sheet, dialog, empty state and onboarding step, on iOS and web, for new features and redesigns alike. The full standard is section 8 of `docs/DESIGN_SYSTEM.md`.
@@ -10,6 +12,7 @@ These rules apply to every screen, component, sheet, dialog, empty state and onb
 - Never explain an obvious interaction.
 - Never repeat a title, label, button or placeholder in descriptive text.
 - Never expose implementation details (servers, APIs, OAuth, encryption, data sources, docs paths) without a user-facing reason.
+- Say "AI", never the AI provider or model. Only the privacy policy names the provider, as the required disclosure (`tests/unit/product-copy.test.ts`).
 - Never add educational, motivational or reassuring filler, or marketing inside the app.
 - Prefer intuitive design over instructional paragraphs, and concise labels over complete sentences.
 - Use progressive disclosure for optional information.
