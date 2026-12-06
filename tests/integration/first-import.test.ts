@@ -89,8 +89,12 @@ describe("the first sync of a course source", () => {
     expect(by["Assignment 01"]).toMatchObject({ allDay: false, dateStatus: "confirmed" });
     expect(local(by["Assignment 01"].dueAt)).toBe("Oct 6, 11:59 PM");
     expect(local(by["Assignment 05: GitHub Actions and Pre-commit Hooks"].dueAt)).toBe("Nov 3, 11:59 PM");
-    // The Final Project gives dates without a time: it waits in Review date-only, late deadline included.
-    const fp = (await getBatch(db, u.id, r.batchId!)).items!.find((i) => i.candidate.title === "Final Project")!.candidate;
+    // The eight weekly quizzes the repository bounds are added. The Final Project, a day without a time
+    // the rules are less sure of, is all that waits in Review: date-only, late deadline included.
+    expect(Object.keys(by).filter((t) => t.startsWith("Quiz"))).toHaveLength(8);
+    const review = (await getBatch(db, u.id, r.batchId!)).items!;
+    expect(review.map((i) => i.candidate.title)).toEqual(["Final Project"]);
+    const fp = review[0].candidate;
     // Review names it by its day where the course is, whatever the student's own zone.
     expect(fp).toMatchObject({ allDay: true, dateStatus: "time_assumed", lateAllDay: true, timezone: "America/Los_Angeles" });
   });

@@ -16,6 +16,8 @@ export const POST = authed(async ({ db, user, req }) => {
   if (files.length === 0) throw new ApiError(400, "Choose at least one file.");
   if (files.length > 5) throw new ApiError(400, "Upload up to 5 files at a time.");
   const kind = (String(form.get("kind") ?? "auto") as UploadKind) || "auto";
+  // Apps from 1.2 ask for items to be added at once, with only exceptions in Review.
+  const route = form.get("route") === "1";
   if (!FILE_KINDS.includes(kind)) throw new ApiError(400, "Unknown import type.");
   const results = [];
   for (const f of files) {
@@ -24,6 +26,7 @@ export const POST = authed(async ({ db, user, req }) => {
       fileName: f.name,
       ...(await importUpload(db, user, {
         kind,
+        route,
         fileName: f.name.slice(0, 200),
         bytes: Buffer.from(await f.arrayBuffer()),
         mime: f.type,

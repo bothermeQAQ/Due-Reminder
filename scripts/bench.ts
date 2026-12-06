@@ -98,8 +98,11 @@ function view(c: Candidate, tz: string) {
 const open = (c: Candidate) => c.dateStatus === "tbd" || c.dateStatus === "week_only";
 const claimsDate = (c: Candidate) => !!c.dueAt && !open(c);
 const statedTime = (c: Candidate) => !!(c.dueAt ?? c.startAt) && !c.allDay && c.dateStatus !== "time_assumed" && !open(c);
-/** Would be trusted without the student looking: on a later sync it is applied without Review. */
-const trusted = (c: Candidate) => c.extractor !== "semantic" && (!c.requirement || c.requirement === "required") && (c.extractor === "structured" || c.confidence >= TRUST_THRESHOLD);
+/**
+ * Would be added without the student looking (routeCandidates at the default threshold): required work
+ * that is structured, or sure enough with a day. A reading's item counts like any other.
+ */
+const trusted = (c: Candidate) => (!c.requirement || c.requirement === "required") && (c.extractor === "structured" || (c.confidence >= TRUST_THRESHOLD && !open(c)));
 
 function candDay(c: Candidate, t: TruthItem | null, tz: string): string | null {
   if (open(c)) return null;
@@ -208,6 +211,8 @@ interface Counts {
   nonRequiredMarked: number;
   confidentErrors: number;
   confidentPhantoms: number;
+  /** Produced items the app adds without Review. Missing in results saved before 1.2. */
+  trusted?: number;
 }
 interface CaseResult {
   id: string;
@@ -253,7 +258,7 @@ export function score(truth: Truth, candidates: Candidate[]): CaseResult {
     used.add(p.c);
   }
 
-  const k: Counts = { truth: 0, required: 0, found: 0, requiredFound: 0, produced: candidates.length, ignored: 0, falsePositives: 0, dated: 0, dateCorrect: 0, dateWrong: 0, dateMissing: 0, openDates: 0, openHandled: 0, inventedDates: 0, timed: 0, timeCorrect: 0, timeWrong: 0, timeMissing: 0, untimed: 0, inventedTimes: 0, nonRequired: 0, nonRequiredMarked: 0, confidentErrors: 0, confidentPhantoms: 0 };
+  const k: Counts = { truth: 0, required: 0, found: 0, requiredFound: 0, produced: candidates.length, ignored: 0, falsePositives: 0, dated: 0, dateCorrect: 0, dateWrong: 0, dateMissing: 0, openDates: 0, openHandled: 0, inventedDates: 0, timed: 0, timeCorrect: 0, timeWrong: 0, timeMissing: 0, untimed: 0, inventedTimes: 0, nonRequired: 0, nonRequiredMarked: 0, confidentErrors: 0, confidentPhantoms: 0, trusted: candidates.filter(trusted).length };
   const items: ItemResult[] = truth.items.map((t, ti) => {
     const requirement = t.requirement ?? "required";
     const ci = byTruth.get(ti);
@@ -458,7 +463,7 @@ const frac = (n: number, d: number) => (d ? `${n}/${d}` : "–");
 
 function add(a: Counts, b: Counts): Counts {
   const out = { ...a };
-  for (const key of Object.keys(b) as Array<keyof Counts>) out[key] = (a[key] ?? 0) + b[key];
+  for (const key of Object.keys(b) as Array<keyof Counts>) out[key] = (a[key] ?? 0) + (b[key] ?? 0);
   return out;
 }
 const zero = (): Counts => ({ truth: 0, required: 0, found: 0, requiredFound: 0, produced: 0, ignored: 0, falsePositives: 0, dated: 0, dateCorrect: 0, dateWrong: 0, dateMissing: 0, openDates: 0, openHandled: 0, inventedDates: 0, timed: 0, timeCorrect: 0, timeWrong: 0, timeMissing: 0, untimed: 0, inventedTimes: 0, nonRequired: 0, nonRequiredMarked: 0, confidentErrors: 0, confidentPhantoms: 0 });
@@ -474,6 +479,7 @@ export const COLUMNS: Array<[string, (k: Counts) => string]> = [
   ["Invented date", (k) => String(k.inventedDates)],
   ["Optional/conditional marked", (k) => frac(k.nonRequiredMarked, k.nonRequired)],
   ["Confident errors", (k) => String(k.confidentErrors + k.confidentPhantoms)],
+  ["Added without Review", (k) => (k.trusted == null ? "–" : pct(k.trusted, k.produced))],
 ];
 
 function table(rows: Array<[string, Counts]>): string {
@@ -552,7 +558,7 @@ function report(labels: string[]): string {
 
 function printCase(r: CaseResult, verbose: boolean) {
   const k = r.counts;
-  console.log(`\n${r.id} [${r.split}, ${r.sourceType}, ${r.difficulty}]  found ${k.found}/${k.truth}, precision ${pct(k.found, k.found + k.falsePositives)}, right date ${k.dateCorrect}/${k.dated}, right time ${k.timeCorrect}/${k.timed}, confident errors ${k.confidentErrors + k.confidentPhantoms}`);
+  console.log(`\n${r.id} [${r.split}, ${r.sourceType}, ${r.difficulty}]  found ${k.found}/${k.truth}, precision ${pct(k.found, k.found + k.falsePositives)}, right date ${k.dateCorrect}/${k.dated}, right time ${k.timeCorrect}/${k.timed}, confident errors ${k.confidentErrors + k.confidentPhantoms}, added without Review ${k.trusted ?? "–"}/${k.produced}`);
   if (!verbose) return;
   for (const i of r.items) {
     const mark = !i.found ? "MISS" : i.dateOutcome === "correct" && (i.timeOutcome === null || i.timeOutcome === "correct" || i.timeOutcome === "none") ? "ok  " : "ERR ";

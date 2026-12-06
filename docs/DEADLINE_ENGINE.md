@@ -20,7 +20,10 @@ API and jobs in general: [ARCHITECTURE.md](ARCHITECTURE.md). Connecting a langua
    date-only items are. A deadline read again in another zone at the same day and time moves
    without an alert or a "moved" note.
 4. **Evidence or nothing.** Every semantic item quotes the source verbatim. Unvalidated model output
-   never becomes trusted state: semantic, optional and conditional items always go through Review.
+   never becomes trusted state: code checks every quote, date and time against the source and
+   computes every date. A validated reading's item is then routed like any other source's (see
+   Routing); optional and conditional work, and what validation or code couldn't establish, goes to
+   Review.
 5. **Provider-independent.** No vendor SDK in the core, no default provider or model. Semantic
    extraction is off until the owner configures and validates a provider.
 6. **General fixes only.** No course codes, titles or URLs in the extractor. DSC 190 and DSC 180A
@@ -36,7 +39,7 @@ source ──fetch──▶ documents ──rules──▶ candidates ─┐
    │   versioned)                                   │  (reading     (Review or    (identity, dedup,
    └──────▶ semantic run (off) ─▶ validate ─▶ materialize   first)    apply)      change detection)
             (intelligence/)        (evidence,   (recurrence,
-                                    contract)    confidence ≤ 0.6)
+                                    contract)    confidence)
 ```
 
 | Stage | Code |
@@ -70,7 +73,28 @@ structure:
   is not a time.
 - One numbered item listed on two different days in a document goes to Review with both days.
 
-Items the rules see but can't date are `tbd` or `week_only`, and go to Review.
+Items the rules see but can't date are `tbd` or `week_only`, and go to Review. A stated occurrence of
+a series is as sure as any dated item (0.8, 0.9 with a time); one computed from a rule the source
+bounds (a count, an end date or week) is 0.8; an open-ended series is 0.45. An item whose own line
+calls it optional, extra credit or bonus is optional work.
+
+## Routing
+
+`routeCandidates` decides what becomes a task at once and what waits for the student, for every sync
+and, from the 1.2 apps (`route`), for files and pasted text. Review is for exceptions.
+
+- Structured platform data (Canvas, calendar files, Gradescope pages) is applied.
+- Other items with a day and a confidence at or above the student's setting ("Add without review",
+  default 80%) are applied, a validated reading's included. An update to a task the student already
+  has needs 60%; the engine turns an uncertain disagreement into a conflict.
+- Review: optional and conditional work (a task can't show that it is optional), items with only a
+  week or no date, items below the setting (a contradiction, a holiday, an open-ended series, a
+  relative or ambiguous date, a line that may not be a deadline), student forum posts that would
+  change something, a likely duplicate the student may keep apart, and a page naming another term.
+- What the student decided in a review (left out, rejected, discarded, still waiting) isn't asked
+  again, and the same words read in another zone aren't new.
+- The 1.0 and 1.1 apps don't ask for routing on uploads: their files and pasted text go to one review
+  whole, which they open.
 
 ## Semantic extraction (off)
 
@@ -115,9 +139,12 @@ answer cut off at the output limit is a failure, never a result, and is not aske
   conditional work under one name are different items.
 
 **Materialization** (`materialize.ts`). Validated obligations become candidates through the same
-recurrence and date code as the rules. Confidence is capped at 0.6, below every auto-import
-threshold; unresolved items are `tbd`; items on a holiday carry a warning, and a relative date
-that would fall on one is left open. A reading's own
+recurrence and date code as the rules. Confidence says what code established: 0.9 for a quoted day
+and time, 0.85 for a quoted day (kept date-only), 0.8 for a day worked out from a stated, bounded rule
+(never surer than the date it is counted from), 0.4 for a week, 0.3 for an open date. What validation
+flagged for review (optional, conditional, tentative, unresolved, outside the term, two dates), an
+open-ended series and a cancellation are at most 0.45, below every setting; unresolved items are
+`tbd`; items on a holiday carry a warning, and a relative date that would fall on one is left open. A reading's own
 duplicates (a series occurrence also listed by name, one item in two chunks) become one item that
 keeps the other's id.
 
@@ -131,8 +158,9 @@ reading decides what the sync or import applies; rule-based items are not added 
   conflicting numbers. Pairs are one to one, except that a reading item naming several deliverables
   the rules found apart ("submit the project and the proposal") stays several items.
 - When the two agree, or the rules know more (a stated time the reading didn't quote), the rule-based
-  item is used. When the reading adds a time, gives another day or calls the work optional, the
-  reading's item is used and goes to Review; another day or time names the rules' value.
+  item is used, as sure as the surer of the two. When the reading adds a time or a day the rules
+  didn't find, or calls the work optional, the reading's item is used. When the two disagree (another
+  day, another time, a cancellation), the reading's item goes to Review and names the rules' value.
 - Rule-based items the reading didn't confirm create nothing, and they are not evidence that a task
   was removed.
 - Without a successful reading (AI off, not yet run, failed or cut off), the rules are used alone.

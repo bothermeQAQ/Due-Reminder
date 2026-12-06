@@ -1,8 +1,11 @@
 /**
  * Validated obligations → Candidates for the ingest engine. All date arithmetic happens here, in
  * deterministic code: academic weeks, finals week, recurrence (core/recurrence.ts) and relative
- * dates. Semantic candidates never skip review: their confidence stays below the auto-import
- * threshold, so a person accepts them in the existing Review flow.
+ * dates. A candidate's confidence says what code could establish, as a rule-based one's does: a date
+ * its quote states, or one worked out from a stated, bounded rule, is added like any other source's;
+ * what validation flagged (optional, conditional, tentative, unresolved, outside the term, contradicted)
+ * and what code couldn't pin down (a week, an open-ended series, a holiday) stays below any auto-import
+ * threshold and goes to Review.
  */
 import { DateTime } from "luxon";
 import { finalsWindow, toIso, weekWindow, type DateContext } from "../core/dates";
@@ -26,8 +29,10 @@ export interface MaterializeContext {
   documents: SourceDocument[];
 }
 
-/** Semantic results are suggestions: always below any auto-import threshold. */
-export const SEMANTIC_MAX_CONFIDENCE = 0.6;
+/** The most a reading's item gets: a stated date and time it quotes. */
+export const SEMANTIC_MAX_CONFIDENCE = 0.9;
+/** Below any auto-import threshold a student can choose: the item goes to Review. */
+export const NEEDS_REVIEW = 0.45;
 
 function at(p: Point, zone: string, exam: boolean): { at: DateTime; allDay: boolean } {
   const day = DateTime.fromISO(p.date, { zone });
@@ -69,8 +74,11 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
     };
   };
   const confidence = (o: ValidatedObligation, status: DateStatus) => {
-    let c = status === "confirmed" ? 0.6 : status === "time_assumed" ? 0.55 : status === "derived" ? 0.5 : 0.35;
-    if (o.review) c -= 0.1;
+    // A stated day and time; a stated day (kept date-only); a day code worked out from a stated rule.
+    let c = status === "confirmed" ? 0.9 : status === "time_assumed" ? 0.85 : status === "derived" ? 0.8 : status === "week_only" ? 0.4 : 0.3;
+    if (o.review) c = Math.min(c, NEEDS_REVIEW);
+    // A reading that cancels a task the student has is confirmed by the student.
+    if (o.lifecycle === "cancelled" || o.change?.kind === "cancellation") c = Math.min(c, NEEDS_REVIEW);
     return Math.max(0.1, Math.min(SEMANTIC_MAX_CONFIDENCE, Number(c.toFixed(2))));
   };
   const push = (o: ValidatedObligation, c: Candidate) => {
@@ -137,7 +145,8 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
         const due = allDay && exam ? occ.at.startOf("day") : occ.at;
         const status: DateStatus = occ.basis === "explicit" ? (allDay ? "time_assumed" : "confirmed") : "derived";
         const w = [...warnings, ...occ.notes];
-        if (x.endFrom === "term") w.push("The source doesn't say when this series ends.");
+        const openEnded = x.endFrom === "term";
+        if (openEnded) w.push("The source doesn't say when this series ends.");
         push(o, {
           ...b,
           externalId: `${key(o)}:${occ.key}`,
@@ -150,7 +159,7 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
           dateStatus: status,
           seriesKey,
           intent: occ.state === "cancelled" ? "cancellation" : b.intent,
-          confidence: confidence(o, occ.state === "holiday" ? "tbd" : status),
+          confidence: openEnded ? Math.min(confidence(o, status), NEEDS_REVIEW) : confidence(o, occ.state === "holiday" ? "tbd" : status),
           warnings: w,
         });
       }
@@ -181,7 +190,8 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
           push(o, { ...one, dateStatus: "tbd", allDay: true, confidence: confidence(o, "tbd"), warnings: [...warnings, `Would fall on ${holiday}.`] });
           return;
         }
-        push(o, { ...one, dueAt: toIso(due.at), startAt: exam && !due.allDay ? toIso(due.at) : null, allDay: due.allDay, dateStatus: "derived", confidence: confidence(o, "derived"), warnings });
+        // No surer than the date it is counted from.
+        push(o, { ...one, dueAt: toIso(due.at), startAt: exam && !due.allDay ? toIso(due.at) : null, allDay: due.allDay, dateStatus: "derived", confidence: Math.min(confidence(o, "derived"), t.confidence), warnings });
       });
       continue;
     }

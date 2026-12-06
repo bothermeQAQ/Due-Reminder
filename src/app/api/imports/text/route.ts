@@ -12,6 +12,8 @@ const schema = z.object({
   courseName: z.string().max(200).nullish(),
   referenceDate: z.string().max(40).nullish(),
   termId: z.string().uuid().nullish(),
+  /** Apps from 1.2: add what code established at once, only exceptions to Review. */
+  route: z.boolean().optional(),
 });
 
 export const POST = authed(async ({ db, user, req }) => {

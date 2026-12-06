@@ -1,7 +1,9 @@
 /**
- * File / text imports → Import Review batches. Uploaded content is untrusted: type and size are
- * checked, parsing happens in memory, and nothing is stored except the extracted candidates
- * (with short evidence snippets) and a content hash for duplicate detection.
+ * File / text imports. An app that asks for it (`route`: web and iOS from 1.2) gets the sync rule: what
+ * code established is added at once and only exceptions go to Review (routeCandidates). Without it, as
+ * the 1.0 and 1.1 apps expect, every item goes to one Review batch. Uploaded content is untrusted: type
+ * and size are checked, parsing happens in memory, and nothing is stored except the extracted
+ * candidates (with short evidence snippets) and a content hash for duplicate detection.
  */
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
@@ -21,7 +23,7 @@ import { materialize } from "../intelligence/materialize";
 import { reconcileSemantic } from "../intelligence/merge";
 import { semanticStatus } from "../intelligence";
 import { runPrivateSemantic } from "../intelligence/service";
-import { createBatch, findPreviousImport } from "./imports";
+import { createBatch, findPreviousImport, routeCandidates } from "./imports";
 import { userContext } from "./context";
 
 export const UPLOAD_LIMITS = { pdf: 15 * 1024 * 1024, other: 5 * 1024 * 1024 };
@@ -29,8 +31,34 @@ const ALLOWED_EXT = /\.(pdf|ics|ical|eml|txt|md|markdown|html?|mhtml|csv|tsv)$/i
 
 export type UploadKind = FileKind;
 
+/** What an import did. `batchId` is the review, when something needs the student. */
+export interface ImportOutcome {
+  batchId: string | null;
+  warnings: string[];
+  found: number;
+  added: number;
+  updated: number;
+  toReview: number;
+}
+
+/**
+ * Routed: added at once, exceptions to a review. Otherwise every item goes to one review, which the
+ * 1.0 and 1.1 apps open whatever it holds.
+ */
+async function settle(db: DB, userId: string, candidates: Candidate[], route: boolean, batch: Parameters<typeof createBatch>[2], warnings: string[]): Promise<ImportOutcome> {
+  if (!route) {
+    const batchId = await createBatch(db, userId, { ...batch, candidates });
+    return { batchId, warnings, found: candidates.length, added: 0, updated: 0, toReview: candidates.length };
+  }
+  const { sourceType, label, ...rest } = batch;
+  const r = await routeCandidates(db, userId, candidates, { sourceType, label, bulk: true, batch: rest });
+  return { batchId: r.batchId, warnings, found: candidates.length, added: r.created, updated: r.updated, toReview: r.review };
+}
+
 export interface UploadInput {
   kind: UploadKind;
+  /** Add what code established and send only exceptions to Review (apps from 1.2). */
+  route?: boolean;
   fileName: string;
   bytes: Buffer;
   mime?: string;
@@ -54,7 +82,8 @@ function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
  * Semantic reading of a student's own file or text, when the server has it and the student turned it
  * on. Email text needs its own consent on top. The sample workspace never uses it. A complete reading
  * decides what is imported, under the rule-based identity where both found an item (merge.ts); the
- * rule-based result is the fallback. Every semantic item goes through Review.
+ * rule-based result is the fallback. Its items are routed like any other: what validation or code
+ * couldn't establish goes to Review (materialize.ts, merge.ts).
  */
 async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof userContext>>, content: string | TextBlock[], rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
   if (!semanticStatus().available || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
@@ -76,7 +105,10 @@ async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof 
   }
 }
 
-export async function importUpload(db: DB, user: User, input: UploadInput): Promise<{ batchId: string; warnings: string[]; duplicateOf: string | null }> {
+/** Not routed, as the 1.0 and 1.1 apps call it: always a review. */
+export async function importUpload(db: DB, user: User, input: UploadInput & { route?: false }): Promise<ImportOutcome & { batchId: string; duplicateOf: string | null }>;
+export async function importUpload(db: DB, user: User, input: UploadInput): Promise<ImportOutcome & { duplicateOf: string | null }>;
+export async function importUpload(db: DB, user: User, input: UploadInput): Promise<ImportOutcome & { duplicateOf: string | null }> {
   if (!ALLOWED_EXT.test(input.fileName)) throw new ApiError(415, "Unsupported file type. Choose a PDF, calendar, email, text, saved HTML, CSV or TSV file.");
   const isPdf = /\.pdf$/i.test(input.fileName) || input.bytes.subarray(0, 4).toString() === "%PDF";
   if (input.bytes.length > (isPdf ? UPLOAD_LIMITS.pdf : UPLOAD_LIMITS.other)) throw new ApiError(413, `File too large (max ${isPdf ? 15 : 5} MB).`);
@@ -86,7 +118,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
   const hash = documentHash(input.bytes);
   const prev = await findPreviousImport(db, user.id, hash);
   const warnings: string[] = [];
-  if (prev) warnings.push(`You already imported this exact file on ${prev.createdAt.toISOString().slice(0, 10)}. Items that are unchanged are marked as duplicates.`);
+  if (prev && !input.route) warnings.push(`You already imported this exact file on ${prev.createdAt.toISOString().slice(0, 10)}. Items that are unchanged are marked as duplicates.`);
   const reference = input.referenceDate ? DateTime.fromISO(input.referenceDate, { zone: ctx.courseTz }) : ctx.term ? DateTime.fromISO(ctx.term.startDate, { zone: ctx.courseTz }) : DateTime.now().setZone(ctx.courseTz);
   const override = input.courseCode || input.courseName ? { code: input.courseCode ?? null, name: input.courseName ?? null } : null;
   let candidates: Candidate[] = [];
@@ -144,13 +176,15 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     label = `Gradescope page: ${(r.meta?.courseTitle as string) || input.fileName}`;
     meta.gradescope = r.meta;
   }
-  if (candidates.length === 0) warnings.push("No deadlines were found in this file.");
-  const batchId = await createBatch(db, user.id, { sourceType, label, fileName: input.fileName, contentHash: hash, referenceDate: reference.toJSDate(), termId: ctx.termId, meta: { ...meta, warnings, duplicateOf: prev?.id ?? null }, candidates });
-  return { batchId, warnings, duplicateOf: prev?.id ?? null };
+  if (candidates.length === 0 && !input.route) warnings.push("No deadlines were found in this file.");
+  const out = await settle(db, user.id, candidates, !!input.route, { sourceType, label, fileName: input.fileName, contentHash: hash, referenceDate: reference.toJSDate(), termId: ctx.termId, meta: { ...meta, warnings, duplicateOf: prev?.id ?? null }, candidates: [] }, warnings);
+  return { ...out, duplicateOf: prev?.id ?? null };
 }
 
 export interface TextImportInput {
   kind: TextKind;
+  /** As UploadInput.route. */
+  route?: boolean;
   platform?: PostPlatform;
   text: string;
   courseCode?: string | null;
@@ -159,7 +193,10 @@ export interface TextImportInput {
   termId?: string | null;
 }
 
-export async function importText(db: DB, user: User, input: TextImportInput): Promise<{ batchId: string; warnings: string[] }> {
+/** Not routed, as the 1.0 and 1.1 apps call it: always a review. */
+export async function importText(db: DB, user: User, input: TextImportInput & { route?: false }): Promise<ImportOutcome & { batchId: string }>;
+export async function importText(db: DB, user: User, input: TextImportInput): Promise<ImportOutcome>;
+export async function importText(db: DB, user: User, input: TextImportInput): Promise<ImportOutcome> {
   if (input.text.length > 300_000) throw new ApiError(413, "Text too long (max 300k characters).");
   if (input.text.trim().length < 5) throw new ApiError(400, "Paste some text first.");
   const ctx = await userContext(db, user, input.termId);
@@ -224,7 +261,6 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     label = `Syllabus text${r.meta.courseCode ? `: ${r.meta.courseCode}` : ""}`;
     meta.detected = r.meta;
   }
-  if (candidates.length === 0) warnings.push("No deadlines were found in this text.");
-  const batchId = await createBatch(db, user.id, { sourceType, label, contentHash: hash, referenceDate: batchReference, termId: ctx.termId, meta: { ...meta, warnings }, candidates });
-  return { batchId, warnings };
+  if (candidates.length === 0 && !input.route) warnings.push("No deadlines were found in this text.");
+  return settle(db, user.id, candidates, !!input.route, { sourceType, label, contentHash: hash, referenceDate: batchReference, termId: ctx.termId, meta: { ...meta, warnings }, candidates: [] }, warnings);
 }

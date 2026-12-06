@@ -248,7 +248,7 @@ struct LinkSheet: View {
         }
     }
 
-    private struct Added: Decodable { let batchId: String?; let found: Int?; let added: Int?; let toReview: Int?; let error: String? }
+    private struct Added: Decodable { let batchId: String?; let found: Int?; let added: Int?; let updated: Int?; let toReview: Int?; let error: String? }
 
     private func add() async {
         busy = true
@@ -259,13 +259,8 @@ struct LinkSheet: View {
             if sheet { body["sheet"] = true }
             let r: Added = try await model.api.post("/api/integrations/web", body, timeout: APIClient.slow)
             await model.changed()
-            // Same wording as the web.
-            let added = r.added ?? 0, toReview = r.toReview ?? 0
-            let text: String
-            if let e = r.error { text = e }
-            else if (r.found ?? 0) == 0 && added == 0 && toReview == 0 { text = "Added. No deadlines found." }
-            else if added == 0 && toReview == 0 { text = "Added. Nothing new." }
-            else { text = [added > 0 ? "Added \(added) task\(added == 1 ? "" : "s")" : nil, toReview > 0 ? "\(toReview) to review" : nil].compactMap { $0 }.joined(separator: " · ") }
+            let added = r.added ?? 0
+            let text = r.error ?? ImportResult.text(found: r.found ?? 0, added: added, updated: r.updated ?? 0, toReview: r.toReview ?? 0, asSource: true)
             if let id = r.batchId {
                 if added > 0 { model.show(text) }
                 reviewBatch = id
@@ -274,7 +269,19 @@ struct LinkSheet: View {
     }
 }
 
-/// Import a file (syllabus PDF, .ics, .eml, CSV…) or paste text. Everything goes to Review first.
+/// What an import did, in the web's words (src/lib/import-result.ts).
+enum ImportResult {
+    /// `asSource`: a link was kept as a source, so it was added even with nothing new in it.
+    static func text(found: Int, added: Int, updated: Int, toReview: Int, asSource: Bool = false, warning: String? = nil) -> String {
+        let kept = asSource ? "Added. " : ""
+        let parts = [added > 0 ? "Added \(added) task\(added == 1 ? "" : "s")" : nil, updated > 0 ? "\(updated) updated" : nil, toReview > 0 ? "\(toReview) to review" : nil].compactMap { $0 }
+        let text = found == 0 ? "\(kept)No deadlines found." : parts.isEmpty ? "\(kept)Nothing new." : parts.joined(separator: " · ")
+        guard let warning, !warning.isEmpty else { return text }
+        return (text.hasSuffix(".") ? text : text + ".") + " " + warning
+    }
+}
+
+/// Import a file (syllabus PDF, .ics, .eml, CSV…) or paste text. What code established becomes tasks at once; only exceptions go to Review.
 struct ImportSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -375,23 +382,35 @@ struct ImportSheet: View {
         }
     }
 
-    private struct TextResult: Decodable { let batchId: String }
-    private struct UploadResult: Decodable { struct R: Decodable { let batchId: String }; let results: [R] }
+    private struct Outcome: Decodable { let batchId: String?; let found: Int?; let added: Int?; let updated: Int?; let toReview: Int?; let warnings: [String]? }
+    private struct UploadResult: Decodable { let results: [Outcome] }
+
+    /// Says what the imports did, and opens the review when there is exactly one.
+    private func finish(_ results: [Outcome]) {
+        func sum(_ k: KeyPath<Outcome, Int?>) -> Int { results.reduce(0) { $0 + ($1[keyPath: k] ?? 0) } }
+        let added = sum(\.added)
+        let text = ImportResult.text(found: sum(\.found), added: added, updated: sum(\.updated), toReview: sum(\.toReview), warning: results.compactMap { $0.warnings?.first }.first)
+        let reviews = results.compactMap(\.batchId)
+        if reviews.count == 1 {
+            if added > 0 { model.show(text) }
+            reviewBatch = reviews[0]
+        } else { model.show(text); dismiss() }
+    }
 
     private func submitText() async {
         busy = true
         error = nil
         defer { busy = false }
         do {
-            var body: [String: Any?] = ["kind": textKind, "text": text, "courseCode": course.isEmpty ? nil : course]
+            var body: [String: Any?] = ["kind": textKind, "text": text, "courseCode": course.isEmpty ? nil : course, "route": true]
             if textKind == "class_post" {
                 body["platform"] = platform
                 body["referenceDate"] = model.clock.dayKey(postedOn)
             }
-            let r: TextResult = try await model.api.post("/api/imports/text", body, timeout: APIClient.slow)
+            let r: Outcome = try await model.api.post("/api/imports/text", body, timeout: APIClient.slow)
             text = ""
             await model.changed()
-            reviewBatch = r.batchId
+            finish([r])
         } catch { self.error = model.handle(error) }
     }
 
@@ -419,12 +438,11 @@ struct ImportSheet: View {
                     return (url.lastPathComponent, data, type)
                 }
             }.value
-            var fields = ["kind": "auto"]
+            var fields = ["kind": "auto", "route": "1"]
             if !course.isEmpty { fields["courseCode"] = course }
             let r: UploadResult = try await model.api.upload("/api/imports/upload", files: files, fields: fields)
             await model.changed()
-            if r.results.count == 1 { reviewBatch = r.results[0].batchId }
-            else { model.show("\(r.results.count) imports ready to review"); dismiss() }
+            finish(r.results)
         } catch { self.error = model.handle(error) }
     }
 }

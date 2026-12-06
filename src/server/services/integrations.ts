@@ -230,7 +230,7 @@ export async function finishCanvasOAuth(db: DB, user: User, code: string, state:
   return row.id;
 }
 
-export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null; found: number; added: number; toReview: number; error: string | null }> {
+export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null; found: number; added: number; updated: number; toReview: number; error: string | null }> {
   let u: URL;
   try {
     u = new URL(url.trim());
@@ -255,6 +255,7 @@ export async function addWebSource(db: DB, user: User, url: string, course?: { c
     batchId: r.batchId ?? null,
     found: r.stats.found ?? 0,
     added: r.stats.created ?? 0,
+    updated: r.stats.updated ?? 0,
     toReview: r.stats.toReview ?? 0,
     error: r.status === "error" ? r.error ?? null : null,
   };

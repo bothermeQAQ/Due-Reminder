@@ -327,10 +327,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
             onBusy={setBusy}
             defaultKind="syllabus"
             compact
-            onImported={(ids) => {
-              setImported((l) => [...l, ...ids]);
-              toast(`Read ${ids.length} file${ids.length > 1 ? "s" : ""}`);
-            }}
+            onImported={(ids) => setImported((l) => [...l, ...ids])}
           /></fieldset>
           {imported.length > 0 && <p className="mt-3 text-small text-accent-text">{imported.length} {imported.length === 1 ? "import" : "imports"} to review</p>}
           <Nav onBack={back} onNext={next} disabled={busy} busy={busy} />

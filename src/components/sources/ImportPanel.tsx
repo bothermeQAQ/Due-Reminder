@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { POST_PLATFORMS, type FileKind, type ImportKind, type PostPlatform, type TextKind } from "@/lib/import-kinds";
 import { api, refreshAll } from "@/lib/api";
+import { importResultText, type ImportCounts } from "@/lib/import-result";
 import { Button, ErrorText, Field, Input, Segmented, Select, Textarea, cn, useToast } from "@/components/ui";
 
 const SAMPLES = [
@@ -20,8 +21,11 @@ const KIND_HELP: Partial<Record<FileKind, string>> = {
   gradescope: "Save your Gradescope course page with ⌘S or Ctrl+S as “Webpage, HTML only”.",
 };
 
-/** Upload or paste → extracted items → Review. Nothing becomes a task before the user confirms. */
-/** `samples`: offer the bundled sample files, for the demo workspace only. */
+/**
+ * Upload or paste: what code established becomes tasks at once, and only exceptions go to Review.
+ * `samples`: offer the bundled sample files, for the demo workspace only. `onImported` gets the reviews.
+ */
+type Outcome = ImportCounts & { batchId: string | null; warnings: string[] };
 export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact, samples = false, onImported, onBusy }: { defaultKind?: ImportKind; pasteFirst?: boolean; compact?: boolean; samples?: boolean; onBusy?: (busy: boolean) => void; onImported?: (batchIds: string[]) => void }) {
   const router = useRouter();
   const toast = useToast();
@@ -43,12 +47,13 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
   const [err, setErr] = useState<unknown>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  const done = (batchIds: string[], warnings: string[]) => {
+  const done = (results: Outcome[]) => {
     refreshAll();
-    if (warnings.length) toast(warnings[0]);
+    const sum = (k: "found" | "added" | "updated" | "toReview") => results.reduce((n, r) => n + (r[k] ?? 0), 0);
+    const batchIds = results.flatMap((r) => (r.batchId ? [r.batchId] : []));
+    toast(importResultText({ found: sum("found"), added: sum("added"), updated: sum("updated"), toReview: sum("toReview") }, false, results.flatMap((r) => r.warnings)[0]));
     if (onImported) return onImported(batchIds);
     if (batchIds.length === 1) router.push(`/review/${batchIds[0]}`);
-    else toast(`${batchIds.length} imports are ready to review`);
   };
 
   const upload = async (list: File[], fileKind = kind) => {
@@ -58,15 +63,13 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
       const fd = new FormData();
       list.forEach((f) => fd.append("files", f));
       fd.set("kind", fileKind);
+      fd.set("route", "1");
       if (courseCode) fd.set("courseCode", courseCode);
       if (refDate) fd.set("referenceDate", refDate);
-      const r = await api<{ results: Array<{ batchId: string; warnings: string[] }> }>("/api/imports/upload", { method: "POST", body: fd });
+      const r = await api<{ results: Outcome[] }>("/api/imports/upload", { method: "POST", body: fd });
       setFiles([]);
       if (input.current) input.current.value = "";
-      done(
-        r.results.map((x) => x.batchId),
-        r.results.flatMap((x) => x.warnings),
-      );
+      done(r.results);
     } catch (e) {
       setErr(e);
     } finally {
@@ -93,9 +96,9 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ batchId: string; warnings: string[] }>("/api/imports/text", { method: "POST", json: { kind: textKind, platform: isPost ? platform : undefined, text, courseCode: courseCode || null, referenceDate: refDate || null } });
+      const r = await api<Outcome>("/api/imports/text", { method: "POST", json: { kind: textKind, platform: isPost ? platform : undefined, text, courseCode: courseCode || null, referenceDate: refDate || null, route: true } });
       setText("");
-      done([r.batchId], r.warnings);
+      done([r]);
     } catch (e) {
       setErr(e);
     } finally {

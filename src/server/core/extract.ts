@@ -55,6 +55,8 @@ export interface ExtractContext extends DateContext {
   evidenceLocationBase?: Record<string, unknown>;
 }
 
+/** Words that make an item optional work: "Optional extra credit due …". */
+const OPTIONAL_WORK = /\b(optional|not required|extra[- ]credit|bonus)\b/i;
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
   "(?:(?:mid-?\\s?term|final)\\s+assessment|final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term\\s+(?:project|paper|report|presentation|essay)|mid-?\\s?term(?:\\s+\\d+)?(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset|ma)(?=\\s*#?\\d)|problem\\s+set|pset|(?:programming|participation)\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
@@ -612,6 +614,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         sourceLabel: ctx.sourceLabel,
         confidence: Math.max(0.1, Math.min(0.97, Number(confidence.toFixed(2)))),
         warnings: resolved?.warnings ?? [],
+        // Work its own line calls optional is the student's call, as a series' is.
+        ...(OPTIONAL_WORK.test(part.text) && { requirement: "optional" as const }),
         extractor: "rules",
       });
     }
@@ -728,7 +732,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         dateStatus: o.basis === "explicit" ? (o.hasTime ? "confirmed" : "time_assumed") : "derived",
         dateText: null,
         intent: o.state === "cancelled" ? "cancellation" : undefined,
-        confidence: o.state === "holiday" ? 0.4 : o.basis === "explicit" ? 0.75 : x.resolution === "resolved" ? 0.7 : 0.45,
+        // A stated occurrence is as sure as any dated item; one computed from a rule the source bounds (a
+        // count, an end date or week) is sure too. An open-ended series, or a day on a holiday, isn't.
+        confidence: o.state === "holiday" ? 0.4 : o.basis === "explicit" ? (o.hasTime ? 0.9 : 0.8) : x.resolution === "resolved" ? 0.8 : 0.45,
         warnings,
       });
     }
@@ -863,7 +869,7 @@ export function reconcileSeries(cands: Candidate[]): void {
       o.allDay = match.allDay;
     }
     if (o.dateStatus === "derived") o.dateStatus = o.allDay ? "time_assumed" : "confirmed";
-    o.confidence = Math.max(o.confidence, Math.min(match.confidence, 0.75));
+    o.confidence = Math.max(o.confidence, Math.min(match.confidence, 0.9));
     o.warnings = (o.warnings ?? []).filter((w) => !/recurring schedule/.test(w));
     o.evidence = `${match.evidence} · ${o.evidence}`.slice(0, 2000);
     // A student who imported the single mention keeps that task: it becomes this occurrence.

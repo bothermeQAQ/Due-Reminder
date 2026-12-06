@@ -24,7 +24,7 @@ These hold for every change to extraction, sync and ingest. How the engine works
 
 - Code does the date math. A model may only describe what a source says, quoting it; deterministic code validates that and computes every date, recurrence, time zone and holiday.
 - Never invent precision: no assumed 11:59 PM, no window collapsed to a day, no date for an item the source leaves open. What can't be resolved goes to Review.
-- Unvalidated model output never becomes trusted state. Semantic, optional and conditional items always go through Review, and a model never writes to the database.
+- Unvalidated model output never becomes trusted state, and a model never writes to the database. A validated reading's items are routed like any source's; optional and conditional work, and anything validation or code couldn't establish, goes to Review. Review is for exceptions.
 - No provider, model or vendor SDK in the core, and none chosen by default. Semantic extraction stays off until the owner configures and validates a provider. The test mock never runs in production, and mock or fixture results are never reported as model accuracy.
 - Fix the general case: no course codes, titles or URLs in the extractor. DSC 190 and DSC 180A are regression cases.
 - Share only public sources. Never merge different terms or uncertain course offerings, and never subscribe a student to anything.

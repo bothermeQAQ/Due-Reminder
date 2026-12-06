@@ -376,8 +376,10 @@ describe("DSC 190 downstream of a provider (simulated structured output)", () =>
     expect(oral).toMatchObject({ requirement: "conditional", dateStatus: "week_only" });
     expect(cands.filter((c) => c.title.startsWith("Assignment 0")).map((c) => c.dueAt)).toHaveLength(8);
     expect(cands.find((c) => c.title === "Final Project")).toMatchObject({ dateStatus: "time_assumed", lateDueAt: "2026-12-11T07:59:00Z", lateAllDay: true });
-    // Every semantic candidate goes through review.
-    expect(cands.every((c) => c.extractor === "semantic" && c.confidence <= 0.6)).toBe(true);
+    // What code established is added like any other source's; optional, conditional and undated work goes to Review.
+    expect(cands.every((c) => c.extractor === "semantic")).toBe(true);
+    expect([...quizzes, ...cands.filter((c) => c.title.startsWith("Assignment 0"))].every((c) => c.confidence >= 0.8)).toBe(true);
+    expect([...redemption, oral].every((c) => c.confidence <= 0.45)).toBe(true);
   });
 });
 
@@ -423,10 +425,20 @@ describe("a reading and the rule-based result for one source, reading first", ()
 
   it("sends a different day or optional work to Review under the rule-based identity", () => {
     const [moved] = reconcileSemantic([c("Quiz 3", "2026-10-16T23:00:00Z")], [s("Quiz 3", "2026-10-23T23:00:00Z")]).candidates;
-    expect(moved).toMatchObject({ externalId: "r:Quiz 3:2026-10-16T23:00:00Z", dueAt: "2026-10-23T23:00:00Z", confidence: 0.6 });
+    // The two disagree: Review, whatever the reading's confidence.
+    expect(moved).toMatchObject({ externalId: "r:Quiz 3:2026-10-16T23:00:00Z", dueAt: "2026-10-23T23:00:00Z", confidence: 0.45 });
     expect(moved.warnings).toContain("The source also gives Oct 16.");
     const [optional] = reconcileSemantic([c("Homework 11", "2026-11-17T06:59:00Z")], [s("Homework 11", "2026-11-17T06:59:00Z", { requirement: "optional" })]).candidates;
     expect(optional).toMatchObject({ requirement: "optional", extractor: "semantic", externalId: "r:Homework 11:2026-11-17T06:59:00Z" });
+  });
+
+  it("is as sure as the surer of two readings that agree, and keeps a time only the reading quotes", () => {
+    const [quiz] = reconcileSemantic([c("Quiz 1", "2026-10-02T23:00:00Z", { confidence: 0.75 })], [s("Quiz 1", "2026-10-02T23:00:00Z", { confidence: 0.9 })]).candidates;
+    expect(quiz).toMatchObject({ extractor: "rules", externalId: "r:Quiz 1:2026-10-02T23:00:00Z", confidence: 0.9 });
+    const rule = c("Final Project", "2026-12-10T07:59:00Z", { allDay: true, dateStatus: "time_assumed", confidence: 0.75 });
+    const [timed] = reconcileSemantic([rule], [s("Final Project", "2026-12-10T01:00:00Z", { confidence: 0.9 })]).candidates;
+    // Not a disagreement: the reading adds what the rules didn't read.
+    expect(timed).toMatchObject({ extractor: "semantic", externalId: "r:Final Project:2026-12-10T07:59:00Z", dueAt: "2026-12-10T01:00:00Z", confidence: 0.9 });
   });
 
   it("keeps deliverables apart that the reading reported as one", () => {

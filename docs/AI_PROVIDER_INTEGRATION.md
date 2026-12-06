@@ -18,8 +18,9 @@ It returns JSON in that contract, the token usage it reports, and the model it u
 
 It never computes a date, never writes to the database, never sees an account, and never acts:
 there are no tools or functions for it to call. Its output is validated against the source
-(`validate.ts`), dated by deterministic code (`materialize.ts`), capped at 0.6 confidence, and every
-item goes through Review.
+(`validate.ts`) and dated by deterministic code (`materialize.ts`). Its confidence says what that code
+established, and it is routed like any other source's: optional, conditional and unclear items go to
+Review ([DEADLINE_ENGINE.md](DEADLINE_ENGINE.md#routing)).
 
 **What is sent**, only for a student who turned on AI help in Settings: the text of syllabi they
 upload or paste, and of public course pages and repositories they follow. Emails they upload or

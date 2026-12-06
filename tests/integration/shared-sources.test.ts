@@ -252,19 +252,19 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
     expect(integ.nextSyncAt!.getTime()).toBeLessThanOrEqual(Date.now());
     expect(integ.nextSyncAt!.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000);
 
-    // The next sync suggests what only the semantic reading found, for review.
+    // The next sync adds what only the reading found: its quote checks out and code worked out the day.
     await runSync(db, integration.id, a.id, "auto");
-    const suggested = (await pendingItems(a.id)).find((c) => c.title === "Peer review");
-    expect(suggested).toMatchObject({ extractor: "semantic", dueAt: "2026-10-19T00:00:00Z" });
-    expect(suggested!.confidence).toBeLessThanOrEqual(0.6);
-    expect(await db.select().from(s.tasks).where(eq(s.tasks.userId, a.id))).toHaveLength(1);
+    const titles = async (id: string) => (await db.select().from(s.tasks).where(eq(s.tasks.userId, id))).map((t) => t.title).sort();
+    expect(await titles(a.id)).toEqual(["Homework 1", "Peer review"]);
+    const [peer] = await db.select().from(s.tasks).where(and(eq(s.tasks.userId, a.id), eq(s.tasks.title, "Peer review")));
+    expect(peer.dueAt?.toISOString()).toBe("2026-10-19T00:00:00.000Z");
+    expect(await pendingItems(a.id)).toEqual([]);
 
     // Another student with AI help on gets the stored reading at once; the provider isn't called again.
     const b = await aiOn();
     await addWebSource(db, b, COURSE);
-    // What the rules and the reading both state is added; what only the reading found waits for review.
-    expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, b.id))).map((t) => t.title)).toEqual(["Homework 1"]);
-    expect((await pendingItems(b.id)).map((c) => c.title)).toEqual(["Peer review"]);
+    expect(await titles(b.id)).toEqual(["Homework 1", "Peer review"]);
+    expect(await pendingItems(b.id)).toEqual([]);
     expect(mock.requests).toHaveLength(1);
     // A student who didn't turn AI help on gets the rule-based results only.
     const c = await createUser(db);
@@ -280,8 +280,6 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
     const { integration } = await addWebSource(db, a, COURSE);
     await processSemanticQueue(db, new Date(), { sleep: async () => {} });
     await runSync(db, integration.id, a.id, "manual");
-    const [review] = await db.select().from(s.importBatches).where(and(eq(s.importBatches.userId, a.id), eq(s.importBatches.status, "pending_review")));
-    await accept(a.id, review.id);
     const [peer] = await db.select().from(s.tasks).where(and(eq(s.tasks.userId, a.id), eq(s.tasks.title, "Peer review")));
     expect(peer).toBeDefined();
 
@@ -312,11 +310,11 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
     // The scripted reading has Homework 1 and the peer review, not the midterm.
     await processSemanticQueue(db, new Date(), { sleep: async () => {} });
     await runSync(db, integration.id, a.id, "manual");
-    expect(await tasks()).toEqual([["Homework 1", "active"], ["Midterm Exam", "active"]]);
+    // Homework 1, found by both, is one task; the midterm stays; the reading adds the peer review.
+    expect(await tasks()).toEqual([["Homework 1", "active"], ["Midterm Exam", "active"], ["Peer review", "active"]]);
     const live = await db.select().from(s.taskSources).where(and(eq(s.taskSources.userId, a.id), isNull(s.taskSources.removedAt)));
-    expect(live).toHaveLength(2);
-    // Homework 1, found by both, is one item; only the peer review waits for review.
-    expect((await pendingItems(a.id)).map((c) => c.title)).toEqual(["Peer review"]);
+    expect(live).toHaveLength(3);
+    expect(await pendingItems(a.id)).toEqual([]);
   });
 
   it("never reuses a failed reading, and tries it again only after a day", async () => {

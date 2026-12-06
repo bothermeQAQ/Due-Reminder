@@ -100,7 +100,7 @@ chrono-node finds date expressions; Due Reminder decides the year, timezone and 
 
 ## Deadline engine and semantic extraction
 
-Rule-based extraction runs on every source. Semantic extraction (`server/intelligence/`) is provider-independent and off: no provider is integrated, and it needs the owner's configuration and each student's opt-in (email a second one). A model only describes what a source says, with verbatim evidence; deterministic code validates it and computes every date, and its items always go through review. See [DEADLINE_ENGINE.md](DEADLINE_ENGINE.md) and [AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md).
+Rule-based extraction runs on every source. Semantic extraction (`server/intelligence/`) is provider-independent and off: no provider is integrated, and it needs the owner's configuration and each student's opt-in (email a second one). A model only describes what a source says, with verbatim evidence; deterministic code validates it and computes every date, and its items are routed like any other source's, with optional, conditional and unclear ones in Review. See [DEADLINE_ENGINE.md](DEADLINE_ENGINE.md) and [AI_PROVIDER_INTEGRATION.md](AI_PROVIDER_INTEGRATION.md).
 
 ## Demo mode
 

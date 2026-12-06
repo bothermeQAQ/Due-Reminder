@@ -73,7 +73,8 @@ false positive: lectures, holidays, review sessions, instructions.
 | Invented time | A time the source doesn't state, presented as stated |
 | Invented date | A specific day for an obligation the source leaves open |
 | Optional/conditional marked | Optional or conditional obligations found and marked as such |
-| Confident errors | Wrong or invented dates and times, unmarked optional work, and non-obligations, on items the app would trust (confidence ≥ 0.8 or structured, required, not semantic): on a later sync these apply without Review |
+| Confident errors | Wrong or invented dates and times, unmarked optional work, and non-obligations, on items the app would add without Review (required, and structured or with a day and confidence ≥ 0.8; a reading's item counts like any other) |
+| Added without Review | Share of produced items the app would add at once rather than ask about (missing in results saved before 1.2) |
 
 Matching: titles are normalized; item numbers must agree; an item with a number on one side only
 ("Midterm" vs "Midterm 1") matches within 3 days; aliases cover the source's own wording. A week

@@ -1,13 +1,18 @@
 /**
  * Import Review: extracted candidates wait here until the user confirms them.
  *
- * Routing rule for automatic syncs (`routeCandidates`), a course website or repository's first sync
- * included (only a page naming another term than the student's goes to Review whole):
+ * Routing rule (`routeCandidates`) for syncs, a course website or repository's first sync included
+ * (only a page naming another term than the student's goes to Review whole), and for files and pasted
+ * text from apps that ask for it. Review is for exceptions:
  *   - structured platform data (Canvas ICS/API, Gradescope page) → applied directly
- *   - unstructured items with confidence ≥ the user's threshold → applied directly
- *   - unstructured items that update an already-known task (≥ 0.6) → applied (the engine itself turns
- *     uncertain disagreements into conflicts)
- *   - everything else (new low-confidence items) → Import Review
+ *   - other items, a validated AI reading's included, with a day and confidence ≥ the user's threshold
+ *     → applied directly. Code sets the confidence from what it could establish, so what it couldn't
+ *     (only a week or no date, an open-ended series, a holiday, two readings that disagree, a date
+ *     relative to an unknown day) stays below it.
+ *   - items that update an already-known task (≥ 0.6) → applied (the engine itself turns uncertain
+ *     disagreements into conflicts)
+ *   - optional or conditional work, student posts that would change a deadline, a likely duplicate the
+ *     student may keep apart, and everything else → Import Review
  */
 import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
@@ -137,7 +142,15 @@ export async function routeCandidates(
   db: DB,
   userId: string,
   candidates: Candidate[],
-  opts: { integrationId?: string | null; sourceType: SourceType; label: string; bulk?: boolean; forceReview?: boolean },
+  opts: {
+    integrationId?: string | null;
+    sourceType: SourceType;
+    label: string;
+    bulk?: boolean;
+    forceReview?: boolean;
+    /** What the review records about a file or pasted text, when something goes to Review. */
+    batch?: { fileName?: string | null; contentHash?: string | null; referenceDate?: Date | null; termId?: string | null; meta?: Record<string, unknown> };
+  },
 ): Promise<{ applied: number; created: number; updated: number; conflicts: number; review: number; batchId: string | null }> {
   if (candidates.length === 0) return { applied: 0, created: 0, updated: 0, conflicts: 0, review: 0, batchId: null };
   const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
@@ -158,10 +171,12 @@ export async function routeCandidates(
       if ((c.sourceType === "web" || c.sourceType === "github" || c.sourceType === "schedule_table") && p.canSeparate) review.push(c);
       // Forum emails carry student posts too: a student's guess must never move a deadline on its own.
       else if (c.evidenceLocation?.forum && p.action !== "unchanged") review.push(c);
-      // A semantic reading, and optional or conditional work, is a suggestion until the student accepts it,
-      // whatever the auto-import threshold.
-      else if ((c.extractor === "semantic" || (c.requirement && c.requirement !== "required")) && p.action !== "unchanged") review.push(c);
-      else if (c.extractor === "structured" || c.confidence >= threshold) auto.push(c);
+      // Optional or conditional work is the student's call: a task can't show that it is optional.
+      else if (c.requirement && c.requirement !== "required" && p.action !== "unchanged") review.push(c);
+      else if (c.extractor === "structured") auto.push(c);
+      // Only a week, or no date: nothing to add until the student sets one.
+      else if ((c.dateStatus === "week_only" || c.dateStatus === "tbd") && p.action !== "unchanged") review.push(c);
+      else if (c.confidence >= threshold) auto.push(c);
       else if (known && (c.confidence >= 0.6 || p.action === "unchanged")) auto.push(c);
       else if (p.action === "skipped_no_match" || p.action === "invalid") return;
       else review.push(c);
@@ -169,7 +184,7 @@ export async function routeCandidates(
   }
   const res = auto.length ? await ingestCandidates(db, userId, auto, { integrationId: opts.integrationId, notify: true, bulk: opts.bulk }) : null;
   let batchId: string | null = null;
-  if (review.length) batchId = await createBatch(db, userId, { sourceType: opts.sourceType, label: opts.label, integrationId: opts.integrationId, candidates: review, referenceDate: new Date() });
+  if (review.length) batchId = await createBatch(db, userId, { referenceDate: new Date(), ...opts.batch, sourceType: opts.sourceType, label: opts.label, integrationId: opts.integrationId, candidates: review });
   return {
     applied: auto.length,
     created: res?.stats.created ?? 0,
