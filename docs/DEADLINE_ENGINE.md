@@ -13,7 +13,9 @@ API and jobs in general: [ARCHITECTURE.md](ARCHITECTURE.md). Connecting a langua
    a date. Date arithmetic, recurrence, holidays, time zones and DST are deterministic code.
 3. **No invented precision.** No time is assumed (a missing time is stored as end of day and marked
    `time_assumed`; a late deadline without a time is marked `lateAllDay`), a window stays a window, a
-   week stays a week, and an open date stays open.
+   week stays a week, and an open date stays open. Every copy of a deadline (each source's reading, a
+   history entry, a disputed value) keeps the same date-only mark, so none shows the end-of-day time
+   it is stored at.
 4. **Evidence or nothing.** Every semantic item quotes the source verbatim. Unvalidated model output
    never becomes trusted state: semantic, optional and conditional items always go through Review.
 5. **Provider-independent.** No vendor SDK in the core, no default provider or model. Semantic

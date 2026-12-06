@@ -57,7 +57,8 @@ export interface TaskDTO {
   /** Reminder offsets for this task (null = inherited from course/user defaults; [] = off). */
   reminderOffsets: number[] | null;
   /** Most recent deadline change in the last 7 days, for "moved from …" annotations. */
-  recentChange: { field: string; from: string | null; to: string | null; at: string; sourceType: string | null; kind: string } | null;
+  /** fromAllDay/toAllDay: the value is a date with no time. */
+  recentChange: { field: string; from: string | null; to: string | null; fromAllDay: boolean; toAllDay: boolean; at: string; sourceType: string | null; kind: string } | null;
   lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -74,6 +75,8 @@ export interface SourceDTO {
   evidenceAt: string | null;
   observedTitle: string | null;
   observedDueAt: string | null;
+  /** The source gave its due date with no time. */
+  observedAllDay: boolean;
   observedLateDueAt: string | null;
   /** The source gave its late deadline as a date with no time. */
   observedLateAllDay: boolean;
@@ -89,6 +92,9 @@ export interface ChangeDTO {
   field: string;
   oldValue: string | null;
   newValue: string | null;
+  /** For a deadline field: the value is a date with no time (shown without one). */
+  oldAllDay: boolean;
+  newAllDay: boolean;
   kind: string;
   sourceType: string | null;
   evidence: string | null;
@@ -99,9 +105,14 @@ export interface ConflictDTO {
   id: string;
   taskId: string;
   taskTitle?: string;
+  /** The task's own time zone, for a date with no time (in conflict lists). */
+  timezone?: string;
   field: string;
   currentValue: string | null;
   proposedValue: string | null;
+  /** For a deadline: the value is a date with no time. */
+  currentAllDay: boolean;
+  proposedAllDay: boolean;
   sourceType: string | null;
   evidence: string | null;
   reason: string;
@@ -347,7 +358,8 @@ export interface DashboardDTO {
   needsDate: TaskDTO[];
   /** Older past items with unknown status (never alerted). */
   past: TaskDTO[];
-  recentChanges: Array<ChangeDTO & { taskId: string; taskTitle: string; course: CourseRef | null }>;
+  /** timezone: the task's own zone, for a date with no time. */
+  recentChanges: Array<ChangeDTO & { taskId: string; taskTitle: string; timezone: string; course: CourseRef | null }>;
   conflicts: ConflictDTO[];
   pendingReviewItems: number;
   sources: Array<{ kind: string; name: string; status: IntegrationStatus; lastSyncedAt: string | null; detail: string }>;

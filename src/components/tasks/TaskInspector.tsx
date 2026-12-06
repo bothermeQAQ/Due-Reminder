@@ -121,7 +121,8 @@ const STATED_AT: Record<string, { label: string; allDay?: boolean }> = {
   email_text: { label: "Sent" },
 };
 
-function SourceItem({ s, tz }: { s: SourceDTO; tz: string }) {
+/** zone: the task's own time zone, where a date with no time is named. */
+function SourceItem({ s, tz, zone }: { s: SourceDTO; tz: string; zone: string }) {
   const page = typeof s.evidenceLocation?.page === "number" ? (s.evidenceLocation.page as number) : null;
   const subject = typeof s.evidenceLocation?.subject === "string" ? (s.evidenceLocation.subject as string) : null;
   const href = safeHref(s.sourceUrl);
@@ -140,8 +141,8 @@ function SourceItem({ s, tz }: { s: SourceDTO; tz: string }) {
       {s.sourceLabel && <p className="truncate text-meta text-ink-3">{s.sourceLabel}</p>}
       {s.observedDueAt && (
         <p className="mt-1 text-small text-ink-2 tnum">
-          Says due {fmtDate(s.observedDueAt, tz)}
-          {s.observedLateDueAt ? ` · late until ${fmtDate(s.observedLateDueAt, tz, { allDay: s.observedLateAllDay })}` : ""}
+          Says due {fmtDate(s.observedDueAt, s.observedAllDay ? zone : tz, { allDay: s.observedAllDay })}
+          {s.observedLateDueAt ? ` · late until ${fmtDate(s.observedLateDueAt, s.observedLateAllDay ? zone : tz, { allDay: s.observedLateAllDay })}` : ""}
         </p>
       )}
       {s.evidence && <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-2">{s.evidence}</blockquote>}
@@ -307,7 +308,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
               <Note key={c.id} tone="warn" className="mt-4">
                 <p className="font-medium">Sources disagree about the {FIELD_LABEL[c.field]?.toLowerCase() ?? c.field}.</p>
                 <p className="mt-1 text-ink-2">
-                  Now: <span className="tnum">{fmtChangeValue(c.field, c.currentValue, tz)}</span> · {SOURCE_NAMES[c.sourceType ?? ""] ?? "Another source"} says <span className="tnum">{fmtChangeValue(c.field, c.proposedValue, tz)}</span>
+                  Now: <span className="tnum">{fmtChangeValue(c.field, c.currentValue, tz, c.currentAllDay, t.timezone)}</span> · {SOURCE_NAMES[c.sourceType ?? ""] ?? "Another source"} says <span className="tnum">{fmtChangeValue(c.field, c.proposedValue, tz, c.proposedAllDay, t.timezone)}</span>
                 </p>
                 {c.evidence && <p className="mt-1 text-ink-3">“{c.evidence}”</p>}
                 <div className="mt-2 flex gap-2">
@@ -375,7 +376,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                       allDay={t.allDay}
                       allowClear
                       autoFocus={focusField === "date"}
-                      onCommit={(iso, allDay) => save({ dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay }, iso ? `Due ${fmtDate(iso, tz, { allDay })}` : "Date removed")}
+                      onCommit={(iso, allDay) => save({ dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay }, iso ? `Due ${fmtDate(iso, t.allDay && t.timezone ? t.timezone : tz, { allDay })}` : "Date removed")}
                     />
                     {t.dateStatus === "time_assumed" && t.allDay && <p className="mt-1 text-meta text-ink-3">No time given · treated as 11:59 PM</p>}
                     {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}
@@ -383,7 +384,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                 )}
                 {!exam && (
                   <Row label="Late until">
-                    <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}-${t.lateAllDay}`} label="Late deadline" value={t.lateDueAt} tz={tz} allDay={t.lateAllDay} allowClear onCommit={(iso, allDay) => save({ lateDueAt: iso, lateAllDay: allDay }, { lateDueAt: t.lateDueAt, lateAllDay: t.lateAllDay })} />
+                    <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}-${t.lateAllDay}`} label="Late deadline" value={t.lateDueAt} tz={t.lateAllDay && t.timezone ? t.timezone : tz} allDay={t.lateAllDay} allowClear onCommit={(iso, allDay) => save({ lateDueAt: iso, lateAllDay: allDay }, { lateDueAt: t.lateDueAt, lateAllDay: t.lateAllDay })} />
                   </Row>
                 )}
                 <Row label="Reminders">
@@ -441,7 +442,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
               <ul className="mt-1">
                 {t.sources.length === 0 && <li className="py-6 text-small text-ink-3">Added by you.</li>}
                 {t.sources.map((s) => (
-                  <SourceItem key={s.id} s={s} tz={tz} />
+                  <SourceItem key={s.id} s={s} tz={tz} zone={t.timezone} />
                 ))}
               </ul>
             )}
@@ -454,7 +455,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     <p className="text-ink">
                       <span className="font-medium">{FIELD_LABEL[c.field] ?? c.field}</span>{" "}
                       <span className="text-ink-2 tnum">
-                        {fmtChangeValue(c.field, c.oldValue, tz)} → {fmtChangeValue(c.field, c.newValue, tz)}
+                        {fmtChangeValue(c.field, c.oldValue, tz, c.oldAllDay, t.timezone)} → {fmtChangeValue(c.field, c.newValue, tz, c.newAllDay, t.timezone)}
                       </span>
                     </p>
                     <p className="text-meta text-ink-3">

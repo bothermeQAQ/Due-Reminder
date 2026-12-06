@@ -80,7 +80,7 @@ export async function loadTaskDTOs(db: DB, userId: string, where?: ReturnType<ty
   for (const c of recent) {
     // Only changes that moved an existing date (not the first time a date was set).
     if (rc.has(c.taskId) || (c.field === "due_at" && !c.oldValue)) continue;
-    rc.set(c.taskId, { field: c.field, from: c.oldValue, to: c.newValue, at: c.changedAt.toISOString(), sourceType: c.sourceType, kind: c.kind });
+    rc.set(c.taskId, { field: c.field, from: c.oldValue, to: c.newValue, fromAllDay: c.oldAllDay === true, toAllDay: c.newAllDay === true, at: c.changedAt.toISOString(), sourceType: c.sourceType, kind: c.kind });
   }
   return rows.map((r) => toTaskDTO(r.task, r.course, { sourceTypes: [...(st.get(r.task.id) ?? [])], pendingConflicts: cf.get(r.task.id) ?? 0, recentChange: rc.get(r.task.id) ?? null }));
 }
@@ -135,14 +135,33 @@ async function ownedTask(db: DB, userId: string, id: string): Promise<Task> {
   return t;
 }
 
-function conflictDTO(c: typeof taskConflicts.$inferSelect, title?: string): ConflictDTO {
+/** A change; oldAllDay/newAllDay mark a deadline value that is a date with no time. */
+export function changeDTO(c: typeof taskChanges.$inferSelect): ChangeDTO {
+  return {
+    id: c.id,
+    field: c.field,
+    oldValue: c.oldValue,
+    newValue: c.newValue,
+    oldAllDay: c.oldAllDay === true,
+    newAllDay: c.newAllDay === true,
+    kind: c.kind,
+    sourceType: c.sourceType,
+    evidence: c.evidence,
+    changedAt: c.changedAt.toISOString(),
+  };
+}
+
+function conflictDTO(c: typeof taskConflicts.$inferSelect, task?: { title: string; timezone: string }): ConflictDTO {
   return {
     id: c.id,
     taskId: c.taskId,
-    taskTitle: title,
+    taskTitle: task?.title,
+    timezone: task?.timezone,
     field: c.field,
     currentValue: c.currentValue,
     proposedValue: c.proposedValue,
+    currentAllDay: c.currentAllDay === true,
+    proposedAllDay: c.proposedAllDay === true,
     sourceType: c.sourceType,
     evidence: c.evidence,
     reason: c.reason,
@@ -171,6 +190,7 @@ export async function getTaskDetail(db: DB, userId: string, id: string): Promise
         evidenceAt: iso(s.evidenceAt),
         observedTitle: s.observedTitle,
         observedDueAt: iso(s.observedDueAt),
+        observedAllDay: s.observedAllDay === true,
         observedLateDueAt: iso(s.observedLateDueAt),
         observedLateAllDay: s.observedLateAllDay === true,
         confidence: s.confidence,
@@ -180,21 +200,19 @@ export async function getTaskDetail(db: DB, userId: string, id: string): Promise
         ownsDueDate: s.id === t.dueSourceId,
       }),
     ),
-    changes: changes.map(
-      (c): ChangeDTO => ({ id: c.id, field: c.field, oldValue: c.oldValue, newValue: c.newValue, kind: c.kind, sourceType: c.sourceType, evidence: c.evidence, changedAt: c.changedAt.toISOString() }),
-    ),
+    changes: changes.map(changeDTO),
     conflicts: conflicts.map((c) => conflictDTO(c)),
   };
 }
 
 export async function listPendingConflicts(db: DB, userId: string): Promise<ConflictDTO[]> {
   const rows = await db
-    .select({ c: taskConflicts, title: tasks.title })
+    .select({ c: taskConflicts, title: tasks.title, timezone: tasks.timezone })
     .from(taskConflicts)
     .innerJoin(tasks, eq(tasks.id, taskConflicts.taskId))
     .where(and(eq(taskConflicts.userId, userId), eq(taskConflicts.status, "pending"), isNull(tasks.deletedAt)))
     .orderBy(desc(taskConflicts.createdAt));
-  return rows.map((r) => conflictDTO(r.c, r.title));
+  return rows.map((r) => conflictDTO(r.c, r));
 }
 
 const isoOrNull = z.string().datetime({ offset: true }).nullable();
@@ -283,11 +301,12 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
   await assertCourse(db, userId, patch.courseId);
   const now = new Date();
   const set: Partial<Task> = { updatedAt: now };
-  const changes: Array<{ field: string; oldValue: string | null; newValue: string | null }> = [];
-  const track = (field: string, oldV: unknown, newV: unknown) => {
+  const changes: Array<{ field: string; oldValue: string | null; newValue: string | null; oldAllDay?: boolean | null; newAllDay?: boolean | null }> = [];
+  /** allDay: for a deadline, whether the old and new values are dates with no time. */
+  const track = (field: string, oldV: unknown, newV: unknown, allDay?: { old: boolean; new: boolean }) => {
     const o = oldV instanceof Date ? oldV.toISOString() : oldV == null ? null : String(oldV);
     const n = newV instanceof Date ? newV.toISOString() : newV == null ? null : String(newV);
-    if (o !== n) changes.push({ field, oldValue: o, newValue: n });
+    if (o !== n) changes.push({ field, oldValue: o, newValue: n, ...(allDay && { oldAllDay: o === null ? null : allDay.old, newAllDay: n === null ? null : allDay.new }) });
   };
   if (patch.title !== undefined) {
     track("title", t.title, patch.title);
@@ -302,7 +321,7 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
   if (patch.url !== undefined) set.url = patch.url;
   if (patch.dueAt !== undefined) {
     const nd = patch.dueAt ? new Date(patch.dueAt) : null;
-    track("due_at", t.dueAt, nd);
+    track("due_at", t.dueAt, nd, { old: t.allDay, new: patch.allDay ?? t.allDay });
     set.dueAt = nd;
     set.dueLockedByUser = true; // later automatic updates become conflicts instead of overwriting
     set.dateStatus = nd ? "confirmed" : patch.dateStatus ?? "tbd";
@@ -315,8 +334,8 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
     if (patch[k] !== undefined) {
       const nd = patch[k] ? new Date(patch[k]!) : null;
       if (k === "lateDueAt") {
-        track("late_due_at", t.lateDueAt, nd);
         set.lateAllDay = !!nd && !!patch.lateAllDay;
+        track("late_due_at", t.lateDueAt, nd, { old: t.lateAllDay, new: set.lateAllDay });
       }
       set[k] = nd;
     }
@@ -375,11 +394,13 @@ export async function resolveConflict(db: DB, userId: string, conflictId: string
     if (!accept) return;
     if (c.field === "due_at") {
       const nd = c.proposedValue ? new Date(c.proposedValue) : null;
-      await tx.update(tasks).set({ dueAt: nd, dueSourceId: c.sourceId, dateStatus: nd ? "confirmed" : t.dateStatus, dueLockedByUser: false, updatedAt: now }).where(eq(tasks.id, t.id));
+      // The source's date with its own precision: a date with no time stays one, a stated time stays stated.
+      const allDay = !!nd && c.proposedAllDay === true;
+      await tx.update(tasks).set({ dueAt: nd, allDay, dueSourceId: c.sourceId, dateStatus: nd ? (allDay ? "time_assumed" : "confirmed") : t.dateStatus, dueLockedByUser: false, updatedAt: now }).where(eq(tasks.id, t.id));
     } else if (c.field === "lifecycle") {
       await tx.update(tasks).set({ lifecycle: c.proposedValue ?? "active", updatedAt: now }).where(eq(tasks.id, t.id));
     }
-    await tx.insert(taskChanges).values({ userId, taskId: t.id, field: c.field, oldValue: c.currentValue, newValue: c.proposedValue, kind: "conflict_resolved", sourceType: c.sourceType, sourceId: c.sourceId, evidence: c.evidence, changedAt: now });
+    await tx.insert(taskChanges).values({ userId, taskId: t.id, field: c.field, oldValue: c.currentValue, newValue: c.proposedValue, oldAllDay: c.currentAllDay, newAllDay: c.proposedAllDay, kind: "conflict_resolved", sourceType: c.sourceType, sourceId: c.sourceId, evidence: c.evidence, changedAt: now });
     // Other pending conflicts on the same field are now stale.
     await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(and(eq(taskConflicts.taskId, t.id), eq(taskConflicts.field, c.field), eq(taskConflicts.status, "pending")));
   });

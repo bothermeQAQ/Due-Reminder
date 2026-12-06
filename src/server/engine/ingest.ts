@@ -60,6 +60,8 @@ export interface IngestOptions {
 
 export interface SourceDates {
   dueAt: string | null;
+  /** The due date had no time. */
+  allDay?: boolean;
   startAt: string | null;
   lateDueAt: string | null;
   /** The late deadline had no time. */
@@ -355,7 +357,7 @@ async function adoptPreviousSource(tx: DB, c: Candidate, state: State, opts: Ing
 async function keepReviewedDates(tx: DB, c: Candidate, said: SourceDates, taskId: string, state: State) {
   const source = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId));
   if (source && source.taskId === taskId) {
-    const patch = { observedDueAt: d(said.dueAt), observedLateDueAt: d(said.lateDueAt), observedLateAllDay: said.lateDueAt ? !!said.lateAllDay : null, observedReleaseAt: d(said.releaseAt), observedDateStatus: said.dateStatus };
+    const patch = { observedDueAt: d(said.dueAt), observedAllDay: said.dueAt ? !!said.allDay : null, observedLateDueAt: d(said.lateDueAt), observedLateAllDay: said.lateDueAt ? !!said.lateAllDay : null, observedReleaseAt: d(said.releaseAt), observedDateStatus: said.dateStatus };
     await tx.update(taskSources).set(patch).where(eq(taskSources.id, source.id));
     Object.assign(source, patch);
   }
@@ -387,6 +389,7 @@ async function insertSource(tx: DB, userId: string, taskId: string, c: Candidate
       observedTitle: c.title,
       // observed* are written by touchSource after the decision, so the first observation is "new".
       observedDueAt: null,
+      observedAllDay: null,
       observedLateDueAt: null,
       observedLateAllDay: null,
       observedReleaseAt: null,
@@ -408,6 +411,7 @@ async function touchSource(tx: DB, source: TaskSource, c: Candidate, now: Date) 
     removedAt: null,
     observedTitle: c.title,
     observedDueAt: d(c.dueAt),
+    observedAllDay: c.dueAt ? !!c.allDay : null,
     observedLateDueAt: d(c.lateDueAt),
     observedLateAllDay: c.lateDueAt ? !!c.lateAllDay : null,
     observedReleaseAt: d(c.releaseAt),
@@ -489,13 +493,19 @@ interface UpdateOutcome {
   cancelled?: boolean;
 }
 
-async function recordChange(tx: DB, userId: string, task: Task, field: string, oldV: string | null, newV: string | null, source: TaskSource, c: Candidate, now: Date) {
+/** A deadline value's precision: true for a date with no time. Only for deadline fields; null otherwise. */
+type Precision = { old: boolean | null; new: boolean | null };
+const NO_PRECISION: Precision = { old: null, new: null };
+
+async function recordChange(tx: DB, userId: string, task: Task, field: string, oldV: string | null, newV: string | null, source: TaskSource, c: Candidate, now: Date, precision = NO_PRECISION) {
   await tx.insert(taskChanges).values({
     userId,
     taskId: task.id,
     field,
     oldValue: oldV,
     newValue: newV,
+    oldAllDay: oldV === null ? null : precision.old,
+    newAllDay: newV === null ? null : precision.new,
     kind: "auto",
     sourceType: c.sourceType,
     sourceId: source.id,
@@ -504,13 +514,14 @@ async function recordChange(tx: DB, userId: string, task: Task, field: string, o
   });
 }
 
-async function addConflict(tx: DB, userId: string, task: Task, field: string, current: string | null, proposed: string | null, source: TaskSource, c: Candidate, reason: string, notify: boolean) {
+async function addConflict(tx: DB, userId: string, task: Task, field: string, current: string | null, proposed: string | null, source: TaskSource, c: Candidate, reason: string, notify: boolean, precision = NO_PRECISION) {
+  const allDay = { currentAllDay: current === null ? null : precision.old, proposedAllDay: proposed === null ? null : precision.new };
   const existing = await tx
     .select({ id: taskConflicts.id })
     .from(taskConflicts)
     .where(and(eq(taskConflicts.taskId, task.id), eq(taskConflicts.field, field), eq(taskConflicts.status, "pending"), eq(taskConflicts.sourceId, source.id)));
   if (existing.length) {
-    await tx.update(taskConflicts).set({ proposedValue: proposed, currentValue: current, evidence: c.evidence.slice(0, 1000), reason }).where(eq(taskConflicts.id, existing[0].id));
+    await tx.update(taskConflicts).set({ proposedValue: proposed, currentValue: current, ...allDay, evidence: c.evidence.slice(0, 1000), reason }).where(eq(taskConflicts.id, existing[0].id));
     return;
   }
   await tx.insert(taskConflicts).values({
@@ -519,6 +530,7 @@ async function addConflict(tx: DB, userId: string, task: Task, field: string, cu
     field,
     currentValue: current,
     proposedValue: proposed,
+    ...allDay,
     sourceId: source.id,
     sourceType: c.sourceType,
     evidence: c.evidence.slice(0, 1000),
@@ -529,7 +541,7 @@ async function addConflict(tx: DB, userId: string, task: Task, field: string, cu
       kind: "conflict",
       taskId: task.id,
       title: `Check deadline: ${task.title}`,
-      body: `${SOURCE_LABELS[c.sourceType]} says ${proposed ? fmtDue(new Date(proposed), task.timezone) : "something different"}, current is ${current ? fmtDue(new Date(current), task.timezone, task.allDay) : "unset"}. ${reason}.`,
+      body: `${SOURCE_LABELS[c.sourceType]} says ${proposed ? fmtDue(new Date(proposed), task.timezone, !!allDay.proposedAllDay) : "something different"}, current is ${current ? fmtDue(new Date(current), task.timezone, !!allDay.currentAllDay) : "unset"}. ${reason}.`,
       url: `/tasks?task=${task.id}`,
       dedupeKey: `conflict:${task.id}:${field}:${proposed}`,
     });
@@ -596,7 +608,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
       patch.lateDueAt = null;
       patch.lateAllDay = false;
     }
-    await recordChange(tx, userId, task, "due_at", old.toISOString(), null, source, c, now);
+    await recordChange(tx, userId, task, "due_at", old.toISOString(), null, source, c, now, { old: task.allDay, new: null });
     out.applied.push(`due date removed (was ${fmtDue(old, tz, task.allDay)})`);
     if (opts.notify && task.status !== "done") {
       await queueNotification(tx, userId, {
@@ -618,7 +630,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     if (c.startAt !== undefined) patch.startAt = d(c.startAt);
     if (c.endAt !== undefined) patch.endAt = d(c.endAt);
     patch.needsReview = c.confidence < 0.6;
-    await recordChange(tx, userId, task, "due_at", old?.toISOString() ?? null, incomingDue.toISOString(), source, c, now);
+    await recordChange(tx, userId, task, "due_at", old?.toISOString() ?? null, incomingDue.toISOString(), source, c, now, { old: task.allDay, new: patch.allDay });
     out.applied.push(old ? `due date ${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, tz, patch.allDay)}` : `due date set to ${fmtDue(incomingDue, tz, patch.allDay)}`);
     if (old && opts.notify && task.status !== "done") {
       const later = incomingDue > old;
@@ -632,7 +644,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
       });
     }
   } else if (decision.action === "conflict" && incomingDue) {
-    await addConflict(tx, userId, task, "due_at", task.dueAt?.toISOString() ?? null, incomingDue.toISOString(), source, c, decision.reason, !!opts.notify);
+    await addConflict(tx, userId, task, "due_at", task.dueAt?.toISOString() ?? null, incomingDue.toISOString(), source, c, decision.reason, !!opts.notify, { old: task.allDay, new: c.inheritTime && task.dueAt ? task.allDay : !!c.allDay });
     out.conflict = decision.reason;
   } else if (!task.dueAt && !incomingDue && (c.startAt || c.endAt) && !task.startAt && !task.endAt) {
     // Only a window is known on both sides — keep the window info.
@@ -657,7 +669,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     const inAuth = SOURCE_AUTHORITY[c.sourceType];
     const ownerAuth = owner ? SOURCE_AUTHORITY[owner.sourceType as SourceType] : 0;
     if (lateObsChanged && (!task.lateDueAt || inAuth >= ownerAuth || STRUCTURED_SOURCES.includes(c.sourceType))) {
-      await recordChange(tx, userId, task, "late_due_at", task.lateDueAt?.toISOString() ?? null, incomingLate.toISOString(), source, c, now);
+      await recordChange(tx, userId, task, "late_due_at", task.lateDueAt?.toISOString() ?? null, incomingLate.toISOString(), source, c, now, { old: task.lateAllDay, new: !!c.lateAllDay });
       out.applied.push(`late deadline → ${fmtDue(incomingLate, tz, !!c.lateAllDay)}`);
       patch.lateDueAt = incomingLate;
       patch.lateAllDay = !!c.lateAllDay;

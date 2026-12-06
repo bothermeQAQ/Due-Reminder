@@ -6,7 +6,7 @@ Checked on 2026-12-05 against the live service and Render's documentation. Nothi
 
 | Item | State | Effect |
 |---|---|---|
-| Deployed commit | 1.1 (`release/1.1`, 38fefcc), deployed 2026-12-05 | Has the 1.1 changes but not 1.2's; the database already has 1.2's tables (see [ACCOUNTS.md](ACCOUNTS.md#releasing-12)) |
+| Deployed commit | 1.1 (`release/1.1`, 37900dc), deployed 2026-12-06 | 1.1 with deadline precision (`0007_deadline_precision`), without 1.2; the database already has 1.2's tables (see [ACCOUNTS.md](ACCOUNTS.md#releasing-12)) |
 | Web service | Render **Free** (`srv-dc8vb2favr4c73cg5f8g`) | Sleeps after 15 min idle; the first request waits ~1 min; the in-process scheduler stops while asleep, so syncs, reminders and digests run late or not at all |
 | Database | Render **Free** Postgres (`dpg-dc8vb16q1p3s73dp3mjg-a`) | Expires **2027-01-02**; deleted 14 days later with all data; no backups or point-in-time recovery; `ipAllowList: []` (no outside connections) |
 | Email | No `SMTP_*` or `RESEND_*` variables | No reminders by email, no password reset, no verification. Free web services block SMTP ports, but Resend's HTTPS API is not blocked |

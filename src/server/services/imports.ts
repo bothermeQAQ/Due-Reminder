@@ -311,7 +311,7 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
     // date is theirs: a later real change at the source becomes a question, not an overwrite.
     const lateAllDay = patch.lateDueAt !== undefined ? !!patch.lateDueAt && !!patch.lateAllDay : !!c.lateAllDay;
     if (DATE_FIELDS.some((k) => patch[k] !== undefined && !sameValue(patch[k], c[k])) || (!!c.lateDueAt && lateAllDay !== !!c.lateAllDay)) {
-      c.sourceDates ??= { dueAt: c.dueAt ?? null, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, lateAllDay: !!c.lateAllDay, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
+      c.sourceDates ??= { dueAt: c.dueAt ?? null, allDay: !!c.allDay, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, lateAllDay: !!c.lateAllDay, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
     }
     if (patch.title !== undefined && patch.title !== c.title) {
       c.originalTitle ??= c.title;

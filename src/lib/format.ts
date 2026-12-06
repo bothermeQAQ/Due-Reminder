@@ -94,9 +94,13 @@ export function isoToLocalInput(iso: string | null | undefined, tz: string): str
   return d ? d.toFormat("yyyy-LL-dd'T'HH:mm") : "";
 }
 
-export function fmtChangeValue(field: string, v: string | null, tz: string) {
+/**
+ * A changed or disputed value. A deadline that is a date with no time (allDay) is named by its day in
+ * `zone`, the task's own, and never with the end-of-day time it is stored at.
+ */
+export function fmtChangeValue(field: string, v: string | null, tz: string, allDay = false, zone?: string | null) {
   if (v === null) return "none";
-  if (field.endsWith("_at") || /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDate(v, tz);
+  if (field.endsWith("_at") || /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDate(v, allDay && zone ? zone : tz, { allDay });
   return v.replace(/_/g, " ");
 }
 

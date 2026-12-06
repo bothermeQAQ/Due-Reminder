@@ -82,7 +82,7 @@ export const TaskRow = memo(function TaskRow({
                 e.stopPropagation();
                 actions.open(t, "history");
               }}>
-                <ChangeLine before={fmtChangeValue(change.field, change.from, tz)} after={fmtChangeValue(change.field, change.to, tz)} />
+                <ChangeLine before={fmtChangeValue(change.field, change.from, tz, change.fromAllDay, t.timezone)} after={fmtChangeValue(change.field, change.to, tz, change.toAllDay, t.timezone)} />
               </button>
             ) : <span className={NOTE_TONE[note.tone]}>{note.text}</span>}
           </div>

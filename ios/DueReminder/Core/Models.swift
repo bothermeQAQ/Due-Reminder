@@ -14,6 +14,9 @@ struct RecentChange: Codable, Hashable {
     let field: String
     let from: String?
     let to: String?
+    /// The value is a date with no time. Servers before this build leave these out.
+    let fromAllDay: Bool?
+    let toAllDay: Bool?
     let at: String
     let sourceType: String?
     let kind: String
@@ -92,6 +95,8 @@ struct SourceItem: Codable, Hashable, Identifiable {
     let evidenceAt: String?
     let observedTitle: String?
     let observedDueAt: String?
+    /// The source gave its due date with no time. Servers before this build leave it out.
+    let observedAllDay: Bool?
     let observedLateDueAt: String?
     /// The source gave its late deadline as a date with no time. Servers before 1.2 leave it out.
     let observedLateAllDay: Bool?
@@ -107,6 +112,9 @@ struct ChangeItem: Codable, Hashable, Identifiable {
     let field: String
     let oldValue: String?
     let newValue: String?
+    /// For a deadline: the value is a date with no time. Servers before this build leave these out.
+    let oldAllDay: Bool?
+    let newAllDay: Bool?
     let kind: String
     let sourceType: String?
     let evidence: String?
@@ -120,6 +128,9 @@ struct ConflictItem: Codable, Hashable, Identifiable {
     let field: String
     let currentValue: String?
     let proposedValue: String?
+    /// For a deadline: the value is a date with no time. Servers before this build leave these out.
+    let currentAllDay: Bool?
+    let proposedAllDay: Bool?
     let sourceType: String?
     let evidence: String?
     let reason: String
@@ -149,6 +160,10 @@ struct DashboardChange: Decodable, Hashable, Identifiable {
     let field: String
     let oldValue: String?
     let newValue: String?
+    /// For a deadline: the value is a date with no time, named by its day in the task's `timezone`.
+    let oldAllDay: Bool?
+    let newAllDay: Bool?
+    let timezone: String?
     let kind: String
     let sourceType: String?
     let changedAt: String

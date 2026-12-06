@@ -73,6 +73,13 @@ struct Clock {
         let year = cal.component(.year, from: d) != cal.component(.year, from: now) ? ", yyyy" : ""
         return allDay ? format(d, "EEE MMM d\(year)") : format(d, "EEE MMM d\(year), h:mm a")
     }
+
+    /// A deadline value: a date with no time is named by its day in `zone` (the task's), never by the
+    /// end-of-day time it is stored at; a stated time is shown here.
+    func deadline(_ d: Date, allDay: Bool, zone: String?, now: Date = Date()) -> String {
+        guard allDay else { return full(d, now: now) }
+        return (zone.flatMap { TimeZone(identifier: $0) }.map { Clock($0) } ?? self).full(d, allDay: true, now: now)
+    }
 }
 
 extension TaskItem {
@@ -178,7 +185,7 @@ extension TaskItem {
             return ("Overdue", .danger)
         }
         if let rc = recentChange, rc.field == "due_at", let from = ISO.date(rc.from) {
-            return ("Moved from \(clock.format(from, "EEE MMM d"))", .warn)
+            return ("Moved from \(clock.format(ownDay(from, allDay: rc.fromAllDay == true, in: clock), "EEE MMM d"))", .warn)
         }
         if !isComplete, let late = lateDate(in: clock), let at = eventTime, at > now { return ("Late OK until \(clock.format(late, "EEE MMM d"))", .plain) }
         if dateStatus == "week_only" { return ("Day not announced", .plain) }

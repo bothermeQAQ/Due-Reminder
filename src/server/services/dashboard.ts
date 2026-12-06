@@ -6,7 +6,7 @@ import { weekOfDate } from "../core/terms";
 import { userContext } from "./context";
 import { getCatalog } from "./catalog";
 import { pendingReviewCount } from "./imports";
-import { courseRef, listPendingConflicts, loadTaskDTOs } from "./tasks";
+import { changeDTO, courseRef, listPendingConflicts, loadTaskDTOs } from "./tasks";
 import { eventTime, isComplete, isExamLike, isOpen, isOverdue, isStalePast } from "@/lib/task-rules";
 import { eventDateTime, eventIso } from "@/lib/tasks";
 import type { DashboardDTO, TaskDTO } from "@/lib/types";
@@ -55,7 +55,7 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
     .orderBy(taskChanges.taskId, taskChanges.field, desc(taskChanges.changedAt), desc(taskChanges.id))
     .as("latest_changes");
   const changes = await db
-    .select({ c: taskChanges, title: tasks.title, course: courses })
+    .select({ c: taskChanges, title: tasks.title, timezone: tasks.timezone, course: courses })
     .from(latest)
     .innerJoin(taskChanges, eq(taskChanges.id, latest.id))
     .innerJoin(tasks, eq(tasks.id, taskChanges.taskId))
@@ -63,16 +63,10 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
     .orderBy(desc(taskChanges.changedAt))
     .limit(10);
   const recentChanges = changes.map((r) => ({
-    id: r.c.id,
-    field: r.c.field,
-    oldValue: r.c.oldValue,
-    newValue: r.c.newValue,
-    kind: r.c.kind,
-    sourceType: r.c.sourceType,
-    evidence: r.c.evidence,
-    changedAt: r.c.changedAt.toISOString(),
+    ...changeDTO(r.c),
     taskId: r.c.taskId,
     taskTitle: r.title,
+    timezone: r.timezone,
     course: courseRef(r.course),
   }));
   const catalog = await getCatalog(db, user);

@@ -1,6 +1,6 @@
 {
-  "id": "3f890205-72fe-4423-9ff2-bcf48609eec2",
-  "prevId": "220b988e-831a-463a-97de-ae09b2ac6ac3",
+  "id": "e2712a49-5642-40b2-81e6-bb1c130baae0",
+  "prevId": "4ca4dead-b2b1-4291-9850-24a5ddefd891",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2479,6 +2479,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "old_all_day": {
+          "name": "old_all_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "new_all_day": {
+          "name": "new_all_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -2622,6 +2634,18 @@
         "proposed_value": {
           "name": "proposed_value",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_all_day": {
+          "name": "current_all_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposed_all_day": {
+          "name": "proposed_all_day",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
@@ -2820,6 +2844,12 @@
         "observed_due_at": {
           "name": "observed_due_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_all_day": {
+          "name": "observed_all_day",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },

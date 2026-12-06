@@ -28,7 +28,25 @@ function when(c: ImportItemDTO["candidate"], tz: string) {
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
-type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "lateAllDay" | "allDay">>;
+type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "lateAllDay" | "allDay" | "dateStatus">>;
+
+/** A deadline as a day and an optional time, so a date with no time is never shown or saved with one. */
+type DayTime = { day: string; time: string };
+const toDayTime = (iso: string | null | undefined, tz: string, allDay?: boolean): DayTime => {
+  const v = isoToLocalInput(iso, tz);
+  return { day: v.slice(0, 10), time: allDay ? "" : v.slice(11) };
+};
+const fromDayTime = (v: DayTime, tz: string) => (v.day ? localInputToIso(`${v.day}T${v.time || "23:59"}`, tz) : null);
+const sameDayTime = (a: DayTime, b: DayTime) => a.day === b.day && a.time === b.time;
+
+function DayTimeInput({ id, label, disabled, value, onChange }: { id: string; label: string; disabled: boolean; value: DayTime; onChange: (v: DayTime) => void }) {
+  return (
+    <div className="flex gap-2">
+      <Input disabled={disabled} id={id} type="date" className="min-w-0 flex-1" value={value.day} onChange={(e) => onChange({ day: e.target.value, time: e.target.value ? value.time : "" })} />
+      <Input disabled={disabled || !value.day} aria-label={`${label} time`} type="time" className="w-36 flex-none" value={value.time} onChange={(e) => onChange({ ...value, time: e.target.value })} />
+    </div>
+  );
+}
 
 function EditItem({ item, tz, busy, onSave, onClose }: {
   item: ImportItemDTO;
@@ -41,8 +59,10 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
   const [title, setTitle] = useState(c.title);
   const [type, setType] = useState<TaskType>(c.type);
   const [courseCode, setCourseCode] = useState(c.courseCode ?? "");
-  const [due, setDue] = useState(isoToLocalInput(c.dueAt, tz));
-  const [late, setLate] = useState(isoToLocalInput(c.lateDueAt, tz));
+  const due0 = toDayTime(c.dueAt, tz, c.allDay);
+  const late0 = toDayTime(c.lateDueAt, tz, c.lateAllDay);
+  const [due, setDue] = useState(due0);
+  const [late, setLate] = useState(late0);
   const [err, setErr] = useState<unknown>(null);
   return (
     <form
@@ -52,8 +72,8 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
         setErr(null);
         void onSave({
           title, type, courseCode: courseCode || null,
-          ...(due === isoToLocalInput(c.dueAt, tz) ? {} : { dueAt: localInputToIso(due, tz), allDay: false }),
-          ...(late === isoToLocalInput(c.lateDueAt, tz) ? {} : { lateDueAt: localInputToIso(late, tz), lateAllDay: false }),
+          ...(sameDayTime(due, due0) ? {} : { dueAt: fromDayTime(due, tz), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
+          ...(sameDayTime(late, late0) ? {} : { lateDueAt: fromDayTime(late, tz), lateAllDay: !!late.day && !late.time }),
         }, setErr);
       }}
     >
@@ -75,11 +95,11 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
           )}
         </Field>
         <Field label="Course code">{(id) => <Input disabled={busy} id={id} maxLength={60} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}</Field>
-        <Field label="Due" hint={tz.replace(/_/g, " ")}>
-          {(id) => <Input disabled={busy} id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />}
+        <Field label="Due" hint={tz.replace(/_/g, " ")} className="col-span-2">
+          {(id) => <DayTimeInput id={id} label="Due" disabled={busy} value={due} onChange={setDue} />}
         </Field>
-        <Field label="Late deadline" hint="Optional">
-          {(id) => <Input disabled={busy} id={id} type="datetime-local" value={late} onChange={(e) => setLate(e.target.value)} />}
+        <Field label="Late deadline" hint="Optional" className="col-span-2">
+          {(id) => <DayTimeInput id={id} label="Late deadline" disabled={busy} value={late} onChange={setLate} />}
         </Field>
       </div>
       <ErrorText error={err} />
