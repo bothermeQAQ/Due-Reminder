@@ -351,6 +351,7 @@ struct ImportItem: Decodable, Hashable, Identifiable {
         let courseName: String?
         let dueAt: String?
         let startAt: String?
+        let endAt: String?
         let allDay: Bool
         /// The source's time zone: a date with no time is named by its day there.
         let timezone: String?

@@ -613,8 +613,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         sourceUrl: ctx.sourceUrl ?? null,
         sourceLabel: ctx.sourceLabel,
         confidence: Math.max(0.1, Math.min(0.97, Number(confidence.toFixed(2)))),
-        warnings: resolved?.warnings ?? [],
-        // Work its own line calls optional is the student's call, as a series' is.
+        // Work its own line calls optional is the student's call, as a series' is. Review says why it's there,
+        // as it does for a reading's optional item.
+        warnings: OPTIONAL_WORK.test(part.text) ? ["Optional.", ...(resolved?.warnings ?? [])] : resolved?.warnings ?? [],
         ...(OPTIONAL_WORK.test(part.text) && { requirement: "optional" as const }),
         extractor: "rules",
       });

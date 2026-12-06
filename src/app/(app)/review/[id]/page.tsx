@@ -23,11 +23,16 @@ const ACTION: Record<string, { label: string; tone: string }> = {
 /** A date with no time is named by its day where the source is; a stated time is shown where the student is. */
 const zoneOf = (c: ImportItemDTO["candidate"], tz: string, allDay: boolean) => (allDay && c.timezone ? c.timezone : tz);
 
+/** An exam's stated time, else the deadline, else the day or the week the source gives: never a time it doesn't state. */
 function when(c: ImportItemDTO["candidate"], tz: string) {
-  const exam = ["exam", "midterm", "final", "quiz"].includes(c.type) && c.startAt;
-  if (exam) return `${fmtDate(c.startAt, tz)}${c.endAt ? `–${DateTime.fromISO(c.endAt, { zone: tz }).toFormat("h:mm a")}` : ""}`;
+  const exam = ["exam", "midterm", "final", "quiz"].includes(c.type);
+  if (exam && c.startAt && !c.allDay) return `${fmtDate(c.startAt, tz)}${c.endAt ? `–${DateTime.fromISO(c.endAt, { zone: tz }).toFormat("h:mm a")}` : ""}`;
   if (c.dueAt) return `Due ${fmtDate(c.dueAt, zoneOf(c, tz, c.allDay), { allDay: c.allDay })}${c.allDay ? " (no time given)" : ""}`;
-  if (c.startAt && c.endAt) return `${c.dateText ?? "Window"}: ${fmtDate(c.startAt, zoneOf(c, tz, true), { allDay: true })} – ${fmtDate(c.endAt, zoneOf(c, tz, true), { allDay: true })}`;
+  if (c.startAt) {
+    const first = fmtDate(c.startAt, zoneOf(c, tz, true), { allDay: true });
+    const last = c.endAt ? fmtDate(c.endAt, zoneOf(c, tz, true), { allDay: true }) : first;
+    return first === last ? `${first} (no time given)` : `${c.dateText ?? "Window"}: ${first} – ${last}`;
+  }
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 

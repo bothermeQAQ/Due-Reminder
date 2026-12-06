@@ -198,9 +198,22 @@ struct ReviewBatchView: View {
         let clock = model.clock
         let on = item.decision == "accepted"
         let action = item.previewAction.flatMap { Self.actions[$0] }
+        // As the web says it (review/[id]/page.tsx): an exam's stated time, else the deadline, else the day
+        // or the week the source gives. Never a time or a day it doesn't state.
         let when: String = {
-            guard let d = ISO.date(c.startAt ?? c.dueAt) else { return c.dateText ?? "No date yet" }
-            return clock.deadline(d, allDay: c.allDay, zone: c.timezone)
+            if ["exam", "midterm", "final", "quiz"].contains(c.type), !c.allDay, let start = ISO.date(c.startAt) {
+                return clock.full(start) + (ISO.date(c.endAt).map { "–" + clock.time($0) } ?? "")
+            }
+            if let due = ISO.date(c.dueAt) {
+                return "Due " + clock.deadline(due, allDay: c.allDay, zone: c.timezone) + (c.allDay ? " (no time given)" : "")
+            }
+            if let start = ISO.date(c.startAt) {
+                let days = c.timezone.flatMap { TimeZone(identifier: $0) }.map { Clock($0) } ?? clock
+                let first = days.full(start, allDay: true)
+                let last = ISO.date(c.endAt).map { days.full($0, allDay: true) } ?? first
+                return first == last ? "\(first) (no time given)" : "\(c.dateText ?? "Window"): \(first) – \(last)"
+            }
+            return c.dateText ?? "No date yet"
         }()
         return Button { Task { await decide(item, on ? "rejected" : "accepted") } } label: {
             HStack(alignment: .top, spacing: 12) {
@@ -210,7 +223,7 @@ struct ReviewBatchView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(c.title).font(.drBody.weight(.medium)).foregroundStyle(on ? DR.ink : DR.ink3)
                     Text([c.courseCode, c.type.capitalized].compactMap { $0 }.joined(separator: " · ")).font(.drMeta).foregroundStyle(DR.ink3)
-                    Text("Due \(when)").font(.drSmall).foregroundStyle(DR.ink2).monospacedDigit()
+                    Text(when).font(.drSmall).foregroundStyle(DR.ink2).monospacedDigit()
                     Text(c.evidence).font(.drSmall).foregroundStyle(DR.ink2).lineLimit(4)
                         .padding(.leading, 10)
                         .overlay(alignment: .leading) { Rectangle().fill(DR.lineStrong.opacity(0.6)).frame(width: 2) }

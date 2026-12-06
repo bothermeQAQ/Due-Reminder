@@ -50,6 +50,8 @@ describe("a pasted syllabus", () => {
     // Only a week, and optional work: the student's call.
     const review = (await getBatch(db, u.id, r.batchId!)).items!.map((i) => i.candidate);
     expect(review.map((c) => [c.title, c.dateStatus]).sort()).toEqual([["Assignment", "confirmed"], ["Project Proposal", "week_only"]]);
+    // Review says why the dated one waits.
+    expect(review.find((c) => c.title === "Assignment")?.warnings).toEqual(["Optional."]);
     // Importing it again adds nothing and asks nothing again.
     const again = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS, route: true });
     expect(again).toMatchObject({ found: 4, added: 0, toReview: 0, batchId: null });
