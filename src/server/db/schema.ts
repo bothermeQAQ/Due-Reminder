@@ -453,7 +453,7 @@ export const taskChanges = pgTable(
     /** For a deadline field: the old or new value is a date with no time. */
     oldAllDay: boolean("old_all_day"),
     newAllDay: boolean("new_all_day"),
-    /** auto | user | conflict_resolved */
+    /** auto | user | conflict_resolved | reread (the same words read in another zone: not shown as a move) */
     kind: text("kind").notNull().default("auto"),
     sourceType: text("source_type"),
     sourceId: uuid("source_id"),

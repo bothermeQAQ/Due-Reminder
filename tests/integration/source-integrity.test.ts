@@ -39,6 +39,8 @@ const page = (body: string) => startMockServer((_req, res) => {
 describe("a date corrected in import review", () => {
   it("survives later syncs of the unchanged page, and a real change becomes a question", async () => {
     const u = await createUser(db);
+    // "Never — always ask me": the page's item waits in Review, where the student corrects it.
+    await updateSettings(db, u, { autoImportThreshold: 1 });
     let html = "<h1>CSE 100</h1><p>Homework 1 due December 12, 2026 at 5pm.</p>";
     srv = await startMockServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });
@@ -67,6 +69,7 @@ describe("a date corrected in import review", () => {
 
   it("an accepted item that wasn't edited still follows the page", async () => {
     const u = await createUser(db);
+    await updateSettings(db, u, { autoImportThreshold: 1 });
     let html = "<h1>CSE 100</h1><p>Homework 1 due December 12, 2026 at 5pm.</p>";
     srv = await startMockServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });
@@ -189,9 +192,7 @@ describe("a sync that outlived its lease", () => {
       res.end(`<p>Homework 1 due December ${captured}, 2026 at 5pm.</p>`);
     });
     const { integration, batchId } = await addWebSource(db, user, `${srv.url}/course`);
-    const [item] = (await getBatch(db, user.id, batchId!)).items!;
-    await updateItem(db, user.id, batchId!, item.id, { decision: "accepted" });
-    await commitBatch(db, user.id, batchId!);
+    expect(batchId).toBeNull();
     const readDue = async () => (await db.select().from(s.tasks).where(eq(s.tasks.userId, user.id)))[0].dueAt!.toISOString();
 
     day = "13";
@@ -229,8 +230,7 @@ describe("scheduling after an interruption or a reset", () => {
     const [r] = await db.select().from(s.integrations).where(eq(s.integrations.id, i.id));
     expect(r.nextSyncAt).toBeInstanceOf(Date);
     expect(await runDueSyncs(db)).toBe(1);
-    const batches = await db.select().from(s.importBatches).where(eq(s.importBatches.userId, u.id));
-    expect(batches).toHaveLength(1);
+    expect(await db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).toHaveLength(1);
   });
 
   it("leaves it for a manual sync when the student chose manual-only syncing", async () => {
@@ -299,8 +299,7 @@ describe("manual-only syncing and resets", () => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end("<p>Homework 1 due December 12, 2026 at 5pm.</p><p>Homework 2 due December 14, 2026 at 5pm.</p>");
     });
-    const { integration, batchId } = await addWebSource(db, user, `${srv.url}/course`);
-    await commitBatch(db, user.id, batchId!);
+    const { integration } = await addWebSource(db, user, `${srv.url}/course`);
     expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, user.id))).length).toBe(2);
 
     slow = true;
@@ -312,7 +311,8 @@ describe("manual-only syncing and resets", () => {
     expect(await db.select().from(s.tasks).where(eq(s.tasks.userId, user.id))).toHaveLength(0);
     const [i] = await db.select().from(s.integrations).where(eq(s.integrations.id, integration.id));
     expect(i.cursor).toEqual({});
-    expect(i.config.reviewed).toBe(false);
+    // The page is read again like a new source: what it states clearly comes back on the next sync.
+    expect(i.config.reviewed).toBe(true);
     expect(i.status).toBe("connected");
   });
 });

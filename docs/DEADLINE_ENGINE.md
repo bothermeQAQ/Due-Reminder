@@ -15,7 +15,10 @@ API and jobs in general: [ARCHITECTURE.md](ARCHITECTURE.md). Connecting a langua
    `time_assumed`; a late deadline without a time is marked `lateAllDay`), a window stays a window, a
    week stays a week, and an open date stays open. Every copy of a deadline (each source's reading, a
    history entry, a disputed value) keeps the same date-only mark, so none shows the end-of-day time
-   it is stored at.
+   it is stored at. A course's own words with no zone (a website, a syllabus, an announcement, an
+   email) are read in the term's zone, which a school's term carries, else the student's, as Canvas
+   date-only items are. A deadline read again in another zone at the same day and time moves
+   without an alert or a "moved" note.
 4. **Evidence or nothing.** Every semantic item quotes the source verbatim. Unvalidated model output
    never becomes trusted state: semantic, optional and conditional items always go through Review.
 5. **Provider-independent.** No vendor SDK in the core, no default provider or model. Semantic

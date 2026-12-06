@@ -9,7 +9,7 @@ import { startMockServer } from "../helpers/mock-server";
 import * as s from "../../src/server/db/schema";
 import { googleSheetCsvUrl, isScheduleSheetUrl } from "../../src/server/adapters/web";
 import { addWebSource, runSync } from "../../src/server/services/integrations";
-import { commitBatch, getBatch } from "../../src/server/services/imports";
+import { getBatch } from "../../src/server/services/imports";
 import { getCatalog } from "../../src/server/services/catalog";
 import type { DB } from "../../src/server/db/client";
 
@@ -45,19 +45,17 @@ describe("Google Sheets links", () => {
 });
 
 describe("a linked schedule sheet", () => {
-  it("reviews the first read, then applies edits, adds new rows and holds unclear ones", async () => {
+  it("adds the rows it reads clearly, then applies edits, adds new rows and holds unclear ones", async () => {
     const u = await createUser(db);
     let csv = "Title,Due date,Time\nLab 1,2027-01-15,17:00\nLab 2,2027-01-22,17:00";
     srv = await startMockServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/csv; charset=utf-8" });
       res.end(csv);
     });
-    const { integration, batchId } = await addWebSource(db, u, `${srv.url}/schedule.csv`, { code: "BIO 101" }, { sheet: true });
+    const { integration, batchId, added } = await addWebSource(db, u, `${srv.url}/schedule.csv`, { code: "BIO 101" }, { sheet: true });
     expect(integration.config.sheet).toBe(true);
-    const first = await getBatch(db, u.id, batchId!);
-    expect(first.items?.map((i) => i.candidate.title)).toEqual(["Lab 1", "Lab 2"]);
-    expect(await db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).toHaveLength(0);
-    await commitBatch(db, u.id, batchId!);
+    expect([batchId, added]).toEqual([null, 2]);
+    expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, u.id))).map((t) => t.title).sort()).toEqual(["Lab 1", "Lab 2"]);
     const catalog = await getCatalog(db, u);
     expect(catalog.find((c) => c.kind === "spreadsheet")?.connections.map((c) => c.id)).toEqual([integration.id]);
     expect(catalog.find((c) => c.kind === "web")?.connections).toEqual([]);

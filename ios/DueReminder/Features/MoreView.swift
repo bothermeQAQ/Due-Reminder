@@ -200,7 +200,7 @@ struct ReviewBatchView: View {
         let action = item.previewAction.flatMap { Self.actions[$0] }
         let when: String = {
             guard let d = ISO.date(c.startAt ?? c.dueAt) else { return c.dateText ?? "No date yet" }
-            return clock.full(d, allDay: c.allDay)
+            return clock.deadline(d, allDay: c.allDay, zone: c.timezone)
         }()
         return Button { Task { await decide(item, on ? "rejected" : "accepted") } } label: {
             HStack(alignment: .top, spacing: 12) {

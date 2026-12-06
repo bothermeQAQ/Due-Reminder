@@ -1,5 +1,5 @@
 /** Task queries and user actions. Every query is scoped by userId (data isolation boundary). */
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, type Course, type Task } from "../db/schema";
@@ -71,7 +71,7 @@ export async function loadTaskDTOs(db: DB, userId: string, where?: ReturnType<ty
   const recent = await db
     .select()
     .from(taskChanges)
-    .where(and(eq(taskChanges.userId, userId), inArray(taskChanges.taskId, ids), inArray(taskChanges.field, ["due_at", "lifecycle"]), gt(taskChanges.changedAt, new Date(Date.now() - 7 * 86_400_000))))
+    .where(and(eq(taskChanges.userId, userId), inArray(taskChanges.taskId, ids), inArray(taskChanges.field, ["due_at", "lifecycle"]), ne(taskChanges.kind, "reread"), gt(taskChanges.changedAt, new Date(Date.now() - 7 * 86_400_000))))
     .orderBy(desc(taskChanges.changedAt));
   const st = new Map<string, Set<string>>();
   for (const s of srcs) st.set(s.taskId, (st.get(s.taskId) ?? new Set()).add(s.sourceType));

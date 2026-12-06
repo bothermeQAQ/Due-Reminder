@@ -42,6 +42,7 @@ import { ensureRun, materializeRun, toSourceDocuments } from "../intelligence/se
 const MASS_REMOVAL = { minItems: 5, share: 0.25, confirmations: 3, minHours: 6 };
 import { queueNotification } from "../notifications/queue";
 import type { AdapterResult, Candidate } from "../core/types";
+import { detectTermName } from "../core/terms";
 import { routeCandidates } from "./imports";
 import { userContext } from "./context";
 import type { IntegrationDTO } from "@/lib/types";
@@ -229,7 +230,7 @@ export async function finishCanvasOAuth(db: DB, user: User, code: string, state:
   return row.id;
 }
 
-export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null }> {
+export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null; found: number; added: number; toReview: number; error: string | null }> {
   let u: URL;
   try {
     u = new URL(url.trim());
@@ -249,7 +250,14 @@ export async function addWebSource(db: DB, user: User, url: string, course?: { c
     .values({ userId: user.id, kind: "web", label: label.slice(0, 100), status: "connected", config: { url: u.toString(), course: course ?? null, reviewed: false, ...(sheet ? { sheet: true } : {}) }, autoSync: !user.isDemo, nextSyncAt: null })
     .returning();
   const r = await runSync(db, row.id, user.id, "connect");
-  return { integration: (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!, batchId: r.batchId ?? null };
+  return {
+    integration: (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!,
+    batchId: r.batchId ?? null,
+    found: r.stats.found ?? 0,
+    added: r.stats.created ?? 0,
+    toReview: r.stats.toReview ?? 0,
+    error: r.status === "error" ? r.error ?? null : null,
+  };
 }
 
 export async function updateIntegration(db: DB, userId: string, id: string, patch: { label?: string; autoSync?: boolean; gmailFilters?: GmailFilters; includeAllEvents?: boolean; course?: { code?: string | null; name?: string | null } }) {
@@ -348,7 +356,7 @@ export async function runSync(db: DB, integrationId: string, userId: string, tri
         lockedUntil: null,
         cursor: out.cursor ?? leased.cursor,
         secretEnc: out.secretEnc ?? leased.secretEnc,
-        ...(out.config ? { config: out.config } : {}),
+        ...(out.config ? { config: out.config } : out.configPatch ? { config: sql`${integrations.config} || ${JSON.stringify(out.configPatch)}::jsonb` } : {}),
         updatedAt: new Date(),
       })
       .where(ours)
@@ -396,6 +404,8 @@ interface KindOutput {
   secretEnc?: string;
   /** Written only when set, so a sync never overwrites a change the student made while it ran. */
   config?: Record<string, unknown>;
+  /** Keys merged into the stored config, leaving the rest as it is now. */
+  configPatch?: Record<string, unknown>;
 }
 
 /**
@@ -521,7 +531,7 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     const prev = (integ.cursor.hashes as Record<string, string> | undefined) ?? {};
     const changedDocs = src.docs.filter((d) => prev[d.viewUrl] !== d.contentHash).length;
     const sourceType = src.kind === "github" ? "github" : "web";
-    const r = extractFromDocuments(src.docs, { timezone: ctx.tz, term: ctx.term, course, sourceType }, { repoName: src.repoName });
+    const r = extractFromDocuments(src.docs, { timezone: ctx.courseTz, term: ctx.term, course, sourceType }, { repoName: src.repoName });
     r.warnings.push(...src.warnings);
     if (publicSourceId && src.version) await linkOffering(db, publicSourceId, r.detected, ctx.settings.school ?? null);
     // The page now describes another term (a course site reused next quarter): its items are not this
@@ -529,6 +539,13 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
     const termBefore = (integ.cursor.detected as { termName?: string | null } | undefined)?.termName ?? null;
     const rollover = !!(termBefore && r.detected.termName && termBefore !== r.detected.termName);
     if (rollover) r.warnings.unshift(`This page now shows ${r.detected.termName}.`);
+    // A page first added while it names another term than the student's is reviewed before anything is applied.
+    const studentTerm = ctx.term ? detectTermName(ctx.term.name) : null;
+    const otherTerm = firstSync && !!(r.detected.termName && studentTerm && r.detected.termName !== studentTerm);
+    if (otherTerm) r.warnings.unshift(`This page shows ${r.detected.termName}.`);
+    // Waiting for the student since a sync that saw another term.
+    const held = !firstSync && !integ.config.reviewed;
+    const forceReview = rollover || otherTerm || held;
     const semantic = await semanticForSubscriber(db, user, ctx, {
       publicSourceId,
       integrationId: integ.id,
@@ -556,12 +573,15 @@ async function syncByKind(db: DB, user: User, integ: Integration, ctx: Awaited<R
       // Items an earlier semantic reading found stay until a reading of the current content says otherwise.
       if (!semantic.current) r.snapshotIds.push(...(await trackedSemanticIds(db, user.id, integ.id)));
     }
-    const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: false, forceReview: !integ.config.reviewed || rollover, lease });
+    // Like any other source, a page's items are routed from its first sync: what the rules read with
+    // confidence is added, and only what needs the student goes to Review.
+    const out = await applyResult(db, user, integ, r, `${integ.label}${trigger === "connect" ? "" : " (update)"}`, { bulk: firstSync, forceReview, lease });
+    const reviewed = !(rollover || otherTerm || held);
     return {
       ...out,
       stats: { ...out.stats, pages: src.docs.length, changedPages: changedDocs, ...(src.reused ? { reused: 1 } : {}) },
       cursor: { ...(out.cursor ?? integ.cursor), hashes, detected: r.detected },
-      ...(rollover && integ.config.reviewed ? { config: { ...integ.config, reviewed: false } } : {}),
+      ...(reviewed !== !!integ.config.reviewed ? { configPatch: { reviewed } } : {}),
     };
   }
   throw new ConfigError(`Unknown integration kind ${integ.kind}`);
@@ -583,7 +603,7 @@ async function semanticForSubscriber(
   if (!p.publicSourceId || !p.version || user.isDemo || !ctx.settings.allowAiProcessing) return none;
   const config = semanticConfig();
   if (!semanticStatus(config).available) return none;
-  const run = await ensureRun(db, { scope: "public", requestedByIntegrationId: p.integrationId, sourceId: p.publicSourceId, sourceVersionId: p.version.id, contentHash: p.version.contentHash, context: { timezone: ctx.tz, term: ctx.term, courseCode: p.courseCode } }, config);
+  const run = await ensureRun(db, { scope: "public", requestedByIntegrationId: p.integrationId, sourceId: p.publicSourceId, sourceVersionId: p.version.id, contentHash: p.version.contentHash, context: { timezone: ctx.courseTz, term: ctx.term, courseCode: p.courseCode } }, config);
   if (run.status !== "succeeded") return none;
   return { candidates: materializeRun(run, toSourceDocuments(p.docs), { sourceType: p.sourceType, externalIdPrefix: p.prefix, course: p.course, sourceLabel: p.label }), current: true };
 }
@@ -644,7 +664,7 @@ async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<Re
       const ex = extractFromEmail(parsed, {
         sourceType: "gmail",
         messageKey: `gmail:${m.id}`,
-        timezone: ctx.tz,
+        timezone: ctx.courseTz,
         term: ctx.term,
         monitoredCourses: filters.courses.length ? filters.courses : undefined,
         sourceUrl: gmailWebLink(parsed.messageId, m.id),

@@ -65,7 +65,8 @@ export async function deleteAllTaskData(db: DB, userId: string) {
   await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
     // Connections stay, but start over: Gmail re-reads its look-back window (its "read up to" point and
-    // read list are gone), and websites go through review again (the old review decisions are gone).
+    // read list are gone), and websites read their items again like a new source (the old review
+    // decisions are gone).
     // This runs first and takes each connection's row lock: a sync writing right now finishes before
     // the deletion (so its tasks are deleted too), and one still fetching loses its lease and writes
     // nothing, instead of bringing back tasks or its old "read up to" point afterwards.
@@ -78,7 +79,6 @@ export async function deleteAllTaskData(db: DB, userId: string) {
         .update(s.integrations)
         .set({
           cursor: {},
-          config: c.kind === "web" ? { ...c.config, reviewed: false } : c.config,
           status: c.status === "syncing" ? (c.lastSyncStatus === "error" ? "error" : "connected") : c.status,
           lockedUntil: null,
           nextSyncAt: c.autoSync && automatic ? new Date() : null,

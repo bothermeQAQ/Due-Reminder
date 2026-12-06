@@ -1,14 +1,15 @@
 /**
  * Import Review: extracted candidates wait here until the user confirms them.
  *
- * Routing rule for automatic syncs (`routeCandidates`):
+ * Routing rule for automatic syncs (`routeCandidates`), a course website or repository's first sync
+ * included (only a page naming another term than the student's goes to Review whole):
  *   - structured platform data (Canvas ICS/API, Gradescope page) → applied directly
  *   - unstructured items with confidence ≥ the user's threshold → applied directly
  *   - unstructured items that update an already-known task (≥ 0.6) → applied (the engine itself turns
  *     uncertain disagreements into conflicts)
  *   - everything else (new low-confidence items) → Import Review
  */
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import type { DB } from "../db/client";
@@ -105,17 +106,25 @@ export async function createBatch(
 }
 
 /** Identity of a review item: the same source item with the same date and title. A changed date or title is new content. */
-function reviewKey(c: Pick<Candidate, "sourceType" | "externalId" | "dueAt" | "startAt" | "title">): string {
-  return [c.sourceType, c.externalId, c.dueAt ?? c.startAt ?? "", c.title.trim().toLowerCase()].join("|");
+function reviewKey(c: Pick<Candidate, "sourceType" | "externalId" | "dueAt" | "startAt" | "title" | "timezone">): string {
+  // The day and time as the source states them: the same words read in another zone are not new.
+  const at = c.dueAt ?? c.startAt ?? "";
+  const local = at && c.timezone ? DateTime.fromISO(at, { zone: c.timezone }) : null;
+  return [c.sourceType, c.externalId, local?.isValid ? local.toFormat("yyyy-MM-dd'T'HH:mm") : at, c.title.trim().toLowerCase()].join("|");
 }
 
 /**
  * Items that must not be queued again: anything still waiting in an open review, anything the user
- * rejected, and everything in a review the user discarded. Without this, every background sync of a
- * web page re-queued the same rejected items (audit C3).
+ * rejected, anything they left out when they added the rest, and everything in a review the user
+ * discarded. Without this, every background sync of a web page re-queued the same rejected items
+ * (audit C3), and items left unticked came back after every sync.
  */
 async function alreadyReviewedKeys(db: DB, userId: string, integrationId: string | null): Promise<Set<string>> {
-  const decided = or(eq(importBatches.status, "discarded"), eq(importItems.decision, "rejected"));
+  const decided = or(
+    eq(importBatches.status, "discarded"),
+    eq(importItems.decision, "rejected"),
+    and(eq(importBatches.status, "committed"), ne(importItems.decision, "accepted")),
+  );
   const rows = await db
     .select({ c: importItems.candidate })
     .from(importItems)
@@ -194,6 +203,7 @@ function itemDTO(i: ImportItem): ImportItemDTO {
       lateAllDay: !!c.lateDueAt && !!c.lateAllDay,
       releaseAt: c.releaseAt ?? null,
       allDay: c.allDay ?? false,
+      timezone: c.timezone ?? null,
       dateStatus: c.dateStatus,
       dateText: c.dateText ?? null,
       evidence: c.evidence,

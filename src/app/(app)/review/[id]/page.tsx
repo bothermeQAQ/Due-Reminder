@@ -20,11 +20,14 @@ const ACTION: Record<string, { label: string; tone: string }> = {
   invalid: { label: "Not usable", tone: "text-danger" },
 };
 
+/** A date with no time is named by its day where the source is; a stated time is shown where the student is. */
+const zoneOf = (c: ImportItemDTO["candidate"], tz: string, allDay: boolean) => (allDay && c.timezone ? c.timezone : tz);
+
 function when(c: ImportItemDTO["candidate"], tz: string) {
   const exam = ["exam", "midterm", "final", "quiz"].includes(c.type) && c.startAt;
   if (exam) return `${fmtDate(c.startAt, tz)}${c.endAt ? `–${DateTime.fromISO(c.endAt, { zone: tz }).toFormat("h:mm a")}` : ""}`;
-  if (c.dueAt) return `Due ${fmtDate(c.dueAt, tz, { allDay: c.allDay })}${c.allDay ? " (no time given)" : ""}`;
-  if (c.startAt && c.endAt) return `${c.dateText ?? "Window"}: ${fmtDate(c.startAt, tz, { allDay: true })} – ${fmtDate(c.endAt, tz, { allDay: true })}`;
+  if (c.dueAt) return `Due ${fmtDate(c.dueAt, zoneOf(c, tz, c.allDay), { allDay: c.allDay })}${c.allDay ? " (no time given)" : ""}`;
+  if (c.startAt && c.endAt) return `${c.dateText ?? "Window"}: ${fmtDate(c.startAt, zoneOf(c, tz, true), { allDay: true })} – ${fmtDate(c.endAt, zoneOf(c, tz, true), { allDay: true })}`;
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
@@ -59,8 +62,10 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
   const [title, setTitle] = useState(c.title);
   const [type, setType] = useState<TaskType>(c.type);
   const [courseCode, setCourseCode] = useState(c.courseCode ?? "");
-  const due0 = toDayTime(c.dueAt, tz, c.allDay);
-  const late0 = toDayTime(c.lateDueAt, tz, c.lateAllDay);
+  const dueZone = zoneOf(c, tz, c.allDay);
+  const lateZone = zoneOf(c, tz, c.lateAllDay);
+  const due0 = toDayTime(c.dueAt, dueZone, c.allDay);
+  const late0 = toDayTime(c.lateDueAt, lateZone, c.lateAllDay);
   const [due, setDue] = useState(due0);
   const [late, setLate] = useState(late0);
   const [err, setErr] = useState<unknown>(null);
@@ -72,8 +77,8 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
         setErr(null);
         void onSave({
           title, type, courseCode: courseCode || null,
-          ...(sameDayTime(due, due0) ? {} : { dueAt: fromDayTime(due, tz), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
-          ...(sameDayTime(late, late0) ? {} : { lateDueAt: fromDayTime(late, tz), lateAllDay: !!late.day && !late.time }),
+          ...(sameDayTime(due, due0) ? {} : { dueAt: fromDayTime(due, dueZone), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
+          ...(sameDayTime(late, late0) ? {} : { lateDueAt: fromDayTime(late, lateZone), lateAllDay: !!late.day && !late.time }),
         }, setErr);
       }}
     >
@@ -95,7 +100,7 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
           )}
         </Field>
         <Field label="Course code">{(id) => <Input disabled={busy} id={id} maxLength={60} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}</Field>
-        <Field label="Due" hint={tz.replace(/_/g, " ")} className="col-span-2">
+        <Field label="Due" hint={dueZone.replace(/_/g, " ")} className="col-span-2">
           {(id) => <DayTimeInput id={id} label="Due" disabled={busy} value={due} onChange={setDue} />}
         </Field>
         <Field label="Late deadline" hint="Optional" className="col-span-2">
@@ -242,7 +247,7 @@ export default function BatchPage() {
                   </div>
                   <p className={cn("mt-0.5 text-small tnum", vague ? "text-warn" : "text-ink-2")}>
                     {when(c, tz)}
-                    {c.lateDueAt && ` · late until ${fmtDate(c.lateDueAt, tz, { allDay: c.lateAllDay })}`}
+                    {c.lateDueAt && ` · late until ${fmtDate(c.lateDueAt, zoneOf(c, tz, c.lateAllDay), { allDay: c.lateAllDay })}`}
                   </p>
                   <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-3">
                     {c.evidence.length > 280 ? `${c.evidence.slice(0, 280)}…` : c.evidence}

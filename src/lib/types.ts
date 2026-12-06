@@ -259,6 +259,8 @@ export interface ImportItemDTO {
     lateAllDay: boolean;
     releaseAt: string | null;
     allDay: boolean;
+    /** The source's time zone: a date with no time is named by its day there. */
+    timezone: string | null;
     dateStatus: DateStatus;
     dateText: string | null;
     evidence: string;

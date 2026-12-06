@@ -131,6 +131,9 @@ function toMatchable(t: Task, sources: TaskSource[]): MatchableTask {
 const d = (s: string | null | undefined) => (s ? new Date(s) : null);
 const sameInstant = (a: Date | null | undefined, b: Date | null | undefined) =>
   (!a && !b) || (!!a && !!b && Math.abs(a.getTime() - b.getTime()) < 60_000);
+/** The same day and time on the clock, each read in its own zone. */
+const sameWallTime = (a: Date, aZone: string, b: Date, bZone: string) =>
+  DateTime.fromJSDate(a, { zone: aZone }).toFormat("yyyy-MM-dd HH:mm") === DateTime.fromJSDate(b, { zone: bZone }).toFormat("yyyy-MM-dd HH:mm");
 
 export function fmtDue(dt: Date | null, tz: string, allDay = false): string {
   if (!dt) return "no date";
@@ -497,7 +500,7 @@ interface UpdateOutcome {
 type Precision = { old: boolean | null; new: boolean | null };
 const NO_PRECISION: Precision = { old: null, new: null };
 
-async function recordChange(tx: DB, userId: string, task: Task, field: string, oldV: string | null, newV: string | null, source: TaskSource, c: Candidate, now: Date, precision = NO_PRECISION) {
+async function recordChange(tx: DB, userId: string, task: Task, field: string, oldV: string | null, newV: string | null, source: TaskSource, c: Candidate, now: Date, precision = NO_PRECISION, kind: "auto" | "reread" = "auto") {
   await tx.insert(taskChanges).values({
     userId,
     taskId: task.id,
@@ -506,7 +509,7 @@ async function recordChange(tx: DB, userId: string, task: Task, field: string, o
     newValue: newV,
     oldAllDay: oldV === null ? null : precision.old,
     newAllDay: newV === null ? null : precision.new,
-    kind: "auto",
+    kind,
     sourceType: c.sourceType,
     sourceId: source.id,
     evidence: c.evidence.slice(0, 1000),
@@ -630,15 +633,22 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     if (c.startAt !== undefined) patch.startAt = d(c.startAt);
     if (c.endAt !== undefined) patch.endAt = d(c.endAt);
     patch.needsReview = c.confidence < 0.6;
-    await recordChange(tx, userId, task, "due_at", old?.toISOString() ?? null, incomingDue.toISOString(), source, c, now, { old: task.allDay, new: patch.allDay });
-    out.applied.push(old ? `due date ${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, tz, patch.allDay)}` : `due date set to ${fmtDue(incomingDue, tz, patch.allDay)}`);
-    if (old && opts.notify && task.status !== "done") {
+    // The same day and time read in another zone (the course's rather than the student's): the source
+    // didn't change, only how its words were read, so the deadline moves without an alert. A date with
+    // no time is named by its day in the zone it was read in, so the task takes that zone.
+    const zone = c.timezone && c.timezone !== tz && DateTime.now().setZone(c.timezone).isValid ? c.timezone : tz;
+    const reread = !!old && zone !== tz && !c.inheritTime && sameWallTime(old, tz, incomingDue, zone);
+    if (zone !== tz && (reread || patch.allDay)) patch.timezone = zone;
+    const newTz = patch.timezone ?? tz;
+    await recordChange(tx, userId, task, "due_at", old?.toISOString() ?? null, incomingDue.toISOString(), source, c, now, { old: task.allDay, new: patch.allDay }, reread ? "reread" : "auto");
+    out.applied.push(old ? `due date ${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, newTz, patch.allDay)}` : `due date set to ${fmtDue(incomingDue, newTz, patch.allDay)}`);
+    if (old && opts.notify && task.status !== "done" && !reread) {
       const later = incomingDue > old;
       await queueNotification(tx, userId, {
         kind: "change",
         taskId: task.id,
         title: `${later ? "Deadline extended" : "Deadline moved"}: ${task.title}`,
-        body: `${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, tz, patch.allDay)} (${SOURCE_LABELS[c.sourceType]})`,
+        body: `${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, newTz, patch.allDay)} (${SOURCE_LABELS[c.sourceType]})`,
         url: `/tasks?task=${task.id}`,
         dedupeKey: `change:${task.id}:${incomingDue.toISOString()}`,
       });

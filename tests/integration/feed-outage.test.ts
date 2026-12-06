@@ -6,7 +6,6 @@ import { startMockServer } from "../helpers/mock-server";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
 import { addWebSource, runSync } from "../../src/server/services/integrations";
-import { commitBatch } from "../../src/server/services/imports";
 import { encryptJson } from "../../src/server/security/crypto";
 
 let db: DB;
@@ -134,9 +133,8 @@ describe("course website outage", () => {
   it("retains reviewed deadlines when a maintenance page returns HTTP 200", async () => {
     const user = await createUser(db);
     const url = `${srv.url}/course`;
-    const { integration, batchId } = await addWebSource(db, user, url);
-    expect(batchId).toBeTruthy();
-    await commitBatch(db, user.id, batchId!);
+    const { integration, added } = await addWebSource(db, user, url);
+    expect(added).toBe(1);
     const [task] = await db.select().from(s.tasks).where(eq(s.tasks.userId, user.id));
     expect(task.lifecycle).toBe("active");
 
@@ -152,7 +150,7 @@ describe("course website outage", () => {
       expect(evidence.removedAt).toBeNull();
 
       const firstRead = await addWebSource(db, await createUser(db), url);
-      expect(firstRead.batchId).toBeNull();
+      expect(firstRead).toMatchObject({ batchId: null, found: 0, added: 0 });
       expect(firstRead.integration.lastError).toContain("No deadlines found");
       expect(firstRead.integration.lastError).not.toContain("Previously imported");
     } finally {

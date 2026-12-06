@@ -62,12 +62,12 @@ async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof 
   const documents = [{ id: "D1", url: null, title: args.isEmail ? "Email" : "Syllabus", blocks }];
   const hash = documentHash(Buffer.from(JSON.stringify([args.isEmail ? "email" : "syllabus", blocks])));
   try {
-    const extraction = await runPrivateSemantic(db, user.id, documents, { timezone: ctx.tz, term: ctx.term, courseCode: args.course?.code ?? undefined, reference: DateTime.now().setZone(ctx.tz).toISODate()! }, hash, { email: args.isEmail });
+    const extraction = await runPrivateSemantic(db, user.id, documents, { timezone: ctx.courseTz, term: ctx.term, courseCode: args.course?.code ?? undefined, reference: DateTime.now().setZone(ctx.courseTz).toISODate()! }, hash, { email: args.isEmail });
     if (!extraction) {
       warnings.push("AI help wasn't available for this import.");
       return rules;
     }
-    const semantic = materialize(extraction.obligations, { timezone: ctx.tz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label, documents });
+    const semantic = materialize(extraction.obligations, { timezone: ctx.courseTz, term: ctx.term, sourceType: args.sourceType, externalIdPrefix: args.prefix, course: args.course, sourceLabel: args.label, documents });
     return semantic.length ? reconcileSemantic(rules, semantic).candidates : rules;
   } catch (e) {
     console.error("semantic extraction failed", e instanceof Error ? e.name : "UnknownError");
@@ -87,7 +87,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
   const prev = await findPreviousImport(db, user.id, hash);
   const warnings: string[] = [];
   if (prev) warnings.push(`You already imported this exact file on ${prev.createdAt.toISOString().slice(0, 10)}. Items that are unchanged are marked as duplicates.`);
-  const reference = input.referenceDate ? DateTime.fromISO(input.referenceDate, { zone: ctx.tz }) : ctx.term ? DateTime.fromISO(ctx.term.startDate, { zone: ctx.tz }) : DateTime.now().setZone(ctx.tz);
+  const reference = input.referenceDate ? DateTime.fromISO(input.referenceDate, { zone: ctx.courseTz }) : ctx.term ? DateTime.fromISO(ctx.term.startDate, { zone: ctx.courseTz }) : DateTime.now().setZone(ctx.courseTz);
   const override = input.courseCode || input.courseName ? { code: input.courseCode ?? null, name: input.courseName ?? null } : null;
   let candidates: Candidate[] = [];
   let sourceType: SourceType = "syllabus_pdf";
@@ -98,7 +98,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
     sourceType = "schedule_table";
     label = `Schedule: ${input.fileName}`;
     if (!reference.isValid) throw new ApiError(400, "Choose a valid reference date.");
-    const table = parseScheduleTable(input.bytes.toString("utf8"), { reference, timezone: ctx.tz, term: ctx.term }, label, input.courseCode ?? input.courseName);
+    const table = parseScheduleTable(input.bytes.toString("utf8"), { reference, timezone: ctx.courseTz, term: ctx.term }, label, input.courseCode ?? input.courseName);
     candidates = table.candidates;
     warnings.push(...table.warnings);
   } else if (kind === "syllabus") {
@@ -115,7 +115,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
       blocks = /^\s*</.test(text) ? htmlToBlocks(text).blocks : blocksFromPlainText(text, undefined, { mergeWrapped: true });
       sourceType = "syllabus_text";
     }
-    const r = extractSyllabus(blocks, { reference, timezone: ctx.tz, term: ctx.term, sourceType: sourceType as "syllabus_pdf" | "syllabus_text", fileLabel: input.fileName, courseOverride: override });
+    const r = extractSyllabus(blocks, { reference, timezone: ctx.courseTz, term: ctx.term, sourceType: sourceType as "syllabus_pdf" | "syllabus_text", fileLabel: input.fileName, courseOverride: override });
     warnings.push(...r.warnings);
     meta.detected = r.meta;
     candidates = await maybeSemantic(db, user, ctx, blocks, r.candidates, { sourceType, prefix: `syllabus:${(r.meta.courseCode ?? input.fileName).toLowerCase()}`, course: r.candidates[0]?.course, label: `Syllabus: ${input.fileName}` }, warnings);
@@ -130,7 +130,7 @@ export async function importUpload(db: DB, user: User, input: UploadInput): Prom
   } else if (kind === "email") {
     const e = await parseRawEmail(input.bytes);
     const key = `eml:${e.messageId ?? hash.slice(0, 16)}`;
-    const r = extractFromEmail(e, { sourceType: "email_file", messageKey: key, timezone: ctx.tz, term: ctx.term });
+    const r = extractFromEmail(e, { sourceType: "email_file", messageKey: key, timezone: ctx.courseTz, term: ctx.term });
     warnings.push(...r.warnings);
     candidates = await maybeSemantic(db, user, ctx, `${e.subject}\n${cleanEmailBody(e.text, e.html, ctx.tz).latest}`, r.candidates, { sourceType: "email_file", prefix: key, label: `Email: ${e.subject}`, isEmail: true }, warnings);
     sourceType = "email_file";
@@ -172,7 +172,7 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
   const meta: Record<string, unknown> = { kind: input.kind };
   let batchReference = new Date();
   if (input.kind === "class_post") {
-    const reference = DateTime.fromISO(input.referenceDate ?? "", { zone: ctx.tz });
+    const reference = DateTime.fromISO(input.referenceDate ?? "", { zone: ctx.courseTz });
     if (!reference.isValid) throw new ApiError(400, "Choose the day the announcement was posted.");
     const platform = input.platform ?? "Other class forum";
     if (!POST_PLATFORMS.includes(platform)) throw new ApiError(400, "Choose a class forum.");
@@ -181,7 +181,7 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     const code = input.courseCode?.trim() || findCourseCodes(input.text)[0];
     const scope = documentHash(JSON.stringify([platform, code, input.courseName, reference.toISODate(), hash]));
     const result = extractDeadlines(blocksFromPlainText(input.text, undefined, { mergeWrapped: true }), {
-      reference, timezone: ctx.tz, term: ctx.term, sourceType, mode: "message",
+      reference, timezone: ctx.courseTz, term: ctx.term, sourceType, mode: "message",
       course: { code, name: input.courseName }, externalIdPrefix: `post:${scope}`, sourceLabel: label,
       evidenceAt: reference.toUTC().toISO(), evidenceLocationBase: { platform, postedOn: reference.toISODate() },
     });
@@ -192,15 +192,15 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
   } else if (input.kind === "spreadsheet") {
     sourceType = "schedule_table";
     label = "Pasted schedule";
-    const reference = DateTime.fromISO(input.referenceDate || ctx.term?.startDate || DateTime.now().setZone(ctx.tz).toISODate()!, { zone: ctx.tz });
+    const reference = DateTime.fromISO(input.referenceDate || ctx.term?.startDate || DateTime.now().setZone(ctx.courseTz).toISODate()!, { zone: ctx.courseTz });
     if (!reference.isValid) throw new ApiError(400, "Choose a valid reference date.");
-    const table = parseScheduleTable(input.text, { reference, timezone: ctx.tz, term: ctx.term }, label, input.courseCode ?? input.courseName);
+    const table = parseScheduleTable(input.text, { reference, timezone: ctx.courseTz, term: ctx.term }, label, input.courseCode ?? input.courseName);
     candidates = table.candidates;
     warnings.push(...table.warnings);
     batchReference = reference.toJSDate();
   } else if (input.kind === "email") {
     const e = parsePastedEmail(input.text, input.referenceDate ? new Date(input.referenceDate) : new Date());
-    const r = extractFromEmail(e, { sourceType: "email_text", messageKey: `text:${hash.slice(0, 16)}`, timezone: ctx.tz, term: ctx.term });
+    const r = extractFromEmail(e, { sourceType: "email_text", messageKey: `text:${hash.slice(0, 16)}`, timezone: ctx.courseTz, term: ctx.term });
     warnings.push(...r.warnings);
     candidates = await maybeSemantic(db, user, ctx, `${e.subject}\n${cleanEmailBody(e.text, e.html, ctx.tz).latest}`, r.candidates, { sourceType: "email_text", prefix: `text:${hash.slice(0, 16)}`, label: "Pasted email", isEmail: true }, warnings);
     if (override) candidates = candidates.map((c) => ({ ...c, course: { ...c.course, ...override } }));
@@ -215,9 +215,9 @@ export async function importText(db: DB, user: User, input: TextImportInput): Pr
     sourceType = "gradescope_import";
     label = `Gradescope (pasted): ${input.courseName ?? input.courseCode ?? "course"}`;
   } else {
-    const reference = input.referenceDate ? DateTime.fromISO(input.referenceDate, { zone: ctx.tz }) : ctx.term ? DateTime.fromISO(ctx.term.startDate, { zone: ctx.tz }) : DateTime.now().setZone(ctx.tz);
+    const reference = input.referenceDate ? DateTime.fromISO(input.referenceDate, { zone: ctx.courseTz }) : ctx.term ? DateTime.fromISO(ctx.term.startDate, { zone: ctx.courseTz }) : DateTime.now().setZone(ctx.courseTz);
     const blocks = blocksFromPlainText(input.text, undefined, { mergeWrapped: true });
-    const r = extractSyllabus(blocks, { reference, timezone: ctx.tz, term: ctx.term, sourceType: "syllabus_text", fileLabel: "pasted text", courseOverride: override });
+    const r = extractSyllabus(blocks, { reference, timezone: ctx.courseTz, term: ctx.term, sourceType: "syllabus_text", fileLabel: "pasted text", courseOverride: override });
     warnings.push(...r.warnings);
     candidates = await maybeSemantic(db, user, ctx, input.text, r.candidates, { sourceType: "syllabus_text", prefix: `syllabus:${(r.meta.courseCode ?? "pasted").toLowerCase()}`, course: r.candidates[0]?.course, label: "Pasted syllabus" }, warnings);
     sourceType = "syllabus_text";

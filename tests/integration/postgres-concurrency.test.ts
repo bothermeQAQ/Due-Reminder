@@ -202,8 +202,8 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
     let day = "12";
     const page = await slowPage(() => `<p>Homework 1 due December ${day}, 2026 at 5pm.</p>`);
     try {
-      const { integration, batchId } = await addWebSource(a.db, u, `${page.srv.url}/course`);
-      await commitBatch(a.db, u.id, batchId!);
+      const { integration, added } = await addWebSource(a.db, u, `${page.srv.url}/course`);
+      expect(added).toBeGreaterThan(0);
       const due = async () => (await a.db.select().from(s.tasks).where(eq(s.tasks.userId, u.id)))[0].dueAt!.toISOString();
 
       day = "13";
@@ -227,8 +227,8 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
     await a.db.insert(s.userSettings).values({ userId: u.id });
     const page = await slowPage(() => "<p>Homework 1 due December 12, 2026 at 5pm.</p><p>Homework 2 due December 14, 2026 at 5pm.</p>");
     try {
-      const { integration, batchId } = await addWebSource(a.db, u, `${page.srv.url}/course`);
-      await commitBatch(a.db, u.id, batchId!);
+      const { integration, added } = await addWebSource(a.db, u, `${page.srv.url}/course`);
+      expect(added).toBeGreaterThan(0);
       const held = page.holdNext();
       const inFlight = runSync(a.db, integration.id, u.id, "manual");
       await held.arrived;

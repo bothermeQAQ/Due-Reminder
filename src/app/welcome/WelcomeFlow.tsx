@@ -332,7 +332,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
               toast(`Read ${ids.length} file${ids.length > 1 ? "s" : ""}`);
             }}
           /></fieldset>
-          {imported.length > 0 && <p className="mt-3 text-small text-accent-text">{imported.length} to review</p>}
+          {imported.length > 0 && <p className="mt-3 text-small text-accent-text">{imported.length} {imported.length === 1 ? "import" : "imports"} to review</p>}
           <Nav onBack={back} onNext={next} disabled={busy} busy={busy} />
         </>
       )}

@@ -352,6 +352,8 @@ struct ImportItem: Decodable, Hashable, Identifiable {
         let dueAt: String?
         let startAt: String?
         let allDay: Bool
+        /// The source's time zone: a date with no time is named by its day there.
+        let timezone: String?
         let dateStatus: String
         let dateText: String?
         let evidence: String

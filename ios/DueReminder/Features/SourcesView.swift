@@ -248,7 +248,7 @@ struct LinkSheet: View {
         }
     }
 
-    private struct Added: Decodable { let batchId: String? }
+    private struct Added: Decodable { let batchId: String?; let found: Int?; let added: Int?; let toReview: Int?; let error: String? }
 
     private func add() async {
         busy = true
@@ -259,7 +259,17 @@ struct LinkSheet: View {
             if sheet { body["sheet"] = true }
             let r: Added = try await model.api.post("/api/integrations/web", body, timeout: APIClient.slow)
             await model.changed()
-            if let id = r.batchId { reviewBatch = id } else { model.show("Added. No deadlines found."); dismiss() }
+            // Same wording as the web.
+            let added = r.added ?? 0, toReview = r.toReview ?? 0
+            let text: String
+            if let e = r.error { text = e }
+            else if (r.found ?? 0) == 0 && added == 0 && toReview == 0 { text = "Added. No deadlines found." }
+            else if added == 0 && toReview == 0 { text = "Added. Nothing new." }
+            else { text = [added > 0 ? "Added \(added) task\(added == 1 ? "" : "s")" : nil, toReview > 0 ? "\(toReview) to review" : nil].compactMap { $0 }.joined(separator: " · ") }
+            if let id = r.batchId {
+                if added > 0 { model.show(text) }
+                reviewBatch = id
+            } else { model.show(text); dismiss() }
         } catch { self.error = model.handle(error) }
     }
 }

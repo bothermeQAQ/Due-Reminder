@@ -142,8 +142,8 @@ describe("a public page followed by several students", () => {
   it("goes back to Review when the page moves on to another term, and changes nothing until then", async () => {
     pages.set(COURSE, web(COURSE, FALL.slice(0, 2)));
     const u = await createUser(db);
-    const { integration, batchId } = await addWebSource(db, u, COURSE);
-    await accept(u.id, batchId!);
+    // What the page states clearly is added on the first sync.
+    const { integration } = await addWebSource(db, u, COURSE);
     const [hw] = await db.select().from(s.tasks).where(eq(s.tasks.userId, u.id));
     expect(hw.dueAt?.toISOString()).toBe("2026-10-17T06:59:00.000Z");
 
@@ -233,13 +233,12 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
   it("is queued, runs once in the background, and is reused for every student who allows it", async () => {
     pages.set(COURSE, web(COURSE, FALL));
     const a = await aiOn();
-    const { integration, batchId } = await addWebSource(db, a, COURSE);
+    const { integration } = await addWebSource(db, a, COURSE);
     // The sync itself never waits on the provider.
     expect(mock.requests).toHaveLength(0);
     const [queued] = await db.select().from(s.extractionRuns);
     expect(queued).toMatchObject({ scope: "public", status: "pending", extractor: "semantic", provider: "mock", model: "mock-model", userId: null });
     expect(queued.sourceVersionId).not.toBeNull();
-    await accept(a.id, batchId!);
 
     const before = new Date();
     expect(await processSemanticQueue(db, new Date(), { sleep: async () => {} })).toBe(1);
@@ -263,20 +262,22 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
     // Another student with AI help on gets the stored reading at once; the provider isn't called again.
     const b = await aiOn();
     await addWebSource(db, b, COURSE);
-    expect((await pendingItems(b.id)).map((c) => c.title).sort()).toEqual(["Homework 1", "Peer review"]);
+    // What the rules and the reading both state is added; what only the reading found waits for review.
+    expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, b.id))).map((t) => t.title)).toEqual(["Homework 1"]);
+    expect((await pendingItems(b.id)).map((c) => c.title)).toEqual(["Peer review"]);
     expect(mock.requests).toHaveLength(1);
     // A student who didn't turn AI help on gets the rule-based results only.
     const c = await createUser(db);
     await addWebSource(db, c, COURSE);
-    expect((await pendingItems(c.id)).map((x) => x.title)).toEqual(["Homework 1"]);
+    expect((await db.select().from(s.tasks).where(eq(s.tasks.userId, c.id))).map((t) => t.title)).toEqual(["Homework 1"]);
+    expect(await pendingItems(c.id)).toEqual([]);
     expect(mock.requests).toHaveLength(1);
   });
 
   it("keeps items from an earlier reading while the current content waits for its own", async () => {
     pages.set(COURSE, web(COURSE, FALL));
     const a = await aiOn();
-    const { integration, batchId } = await addWebSource(db, a, COURSE);
-    await accept(a.id, batchId!);
+    const { integration } = await addWebSource(db, a, COURSE);
     await processSemanticQueue(db, new Date(), { sleep: async () => {} });
     await runSync(db, integration.id, a.id, "manual");
     const [review] = await db.select().from(s.importBatches).where(and(eq(s.importBatches.userId, a.id), eq(s.importBatches.status, "pending_review")));
@@ -304,8 +305,7 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
   it("leads the sync once it succeeds, and never removes a task only the rules found", async () => {
     pages.set(COURSE, web(COURSE, [...FALL, "The midterm exam is Thursday, October 22, 2026 at 7:00 PM."]));
     const a = await aiOn();
-    const { integration, batchId } = await addWebSource(db, a, COURSE);
-    await accept(a.id, batchId!);
+    const { integration } = await addWebSource(db, a, COURSE);
     const tasks = async () => (await db.select().from(s.tasks).where(eq(s.tasks.userId, a.id))).map((t) => [t.title, t.lifecycle]).sort();
     expect(await tasks()).toEqual([["Homework 1", "active"], ["Midterm Exam", "active"]]);
 
