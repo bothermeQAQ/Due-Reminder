@@ -2,7 +2,11 @@
 
 Due Reminder brings academic deadlines into one list with the source evidence and a review step for imports.
 
-**V2.1 local beta.** Try the fictional demo from the landing page. See [verification and professor preview](docs/V2_STATUS.md), [public-course coverage](docs/COVERAGE.md), [real account setup](docs/REAL_ACCOUNT_SETUP.md) and [reminder delivery](docs/REMINDERS.md).
+- **Web app:** https://due-reminder.onrender.com (free hosting: the first load after an idle period can take up to a minute)
+- **Project page:** https://bothermeqaq.github.io/Due-Reminder/
+- **iPhone and iPad:** [Due Reminder: Class Deadlines](https://apps.apple.com/us/app/due-reminder-class-deadlines/id6842716182) on the App Store
+
+See also [public-course coverage](docs/COVERAGE.md), [real account setup](docs/REAL_ACCOUNT_SETUP.md) and [reminder delivery](docs/REMINDERS.md).
 
 ![Today in a fictional demo account](public/screenshots/landing/today-light.png)
 
@@ -54,7 +58,7 @@ Optional local email testing: run `npm run mail-sink`. Then set `SMTP_HOST=127.0
 
 ## iPhone app
 
-`ios/` holds a native SwiftUI app that uses the same server and account: Today, Upcoming, Calendar, Tasks,
+[On the App Store](https://apps.apple.com/us/app/due-reminder-class-deadlines/id6842716182) for iOS and iPadOS 17 or later. `ios/` holds the native SwiftUI app. It uses the same server and account: Today, Upcoming, Calendar, Tasks,
 Review, Sources, Notifications and Settings, with reminders scheduled on the phone so they arrive with the
 app closed. Open `ios/DueReminder.xcodeproj` in Xcode 26 and run it on a simulator while the web app runs on
 this Mac. See [ios/README.md](ios/README.md).
@@ -62,7 +66,7 @@ this Mac. See [ios/README.md](ios/README.md).
 ## Tests
 
 ```bash
-npm test                # 114 unit + integration tests (PGlite Postgres, mock Canvas/Google servers, real SMTP)
+npm test                # unit + integration tests (PGlite Postgres, mock Canvas/Google servers, real SMTP)
 npm run test:e2e        # Playwright browser tests (desktop + mobile) against a running app
 npm run typecheck && npm run lint
 ```
@@ -89,7 +93,7 @@ Regenerate with `PLAYWRIGHT_CHROMIUM_PATH=… npx tsx scripts/screenshots.ts` wh
 
 ## Tech
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Zod · Luxon + chrono-node · ical.js · unpdf/pdf.js + tesseract · mailparser · Nodemailer · web-push · Vitest + PGlite · Playwright. Semantic extraction is provider-independent and off; no AI provider is integrated ([docs/AI_PROVIDER_INTEGRATION.md](docs/AI_PROVIDER_INTEGRATION.md)).
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Zod · Luxon + chrono-node · ical.js · unpdf/pdf.js + tesseract · mailparser · Nodemailer · web-push · Vitest + PGlite · Playwright. Optional AI extraction goes through a provider adapter (Google Gemini). It is off unless the server configures it and the student opts in, and its items always go to Review ([docs/AI_PROVIDER_INTEGRATION.md](docs/AI_PROVIDER_INTEGRATION.md)).
 
 ## License
 
