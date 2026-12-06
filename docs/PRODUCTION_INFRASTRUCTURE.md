@@ -1,4 +1,4 @@
-# Production infrastructure (V1.2)
+# Production infrastructure (2.0)
 
 Checked on 2026-12-05 against the live service and Render's documentation. Nothing here has been changed in production; every step below needs the owner's go-ahead.
 
@@ -6,13 +6,13 @@ Checked on 2026-12-05 against the live service and Render's documentation. Nothi
 
 | Item | State | Effect |
 |---|---|---|
-| Deployed commit | 1.1 (`release/1.1`, 37900dc), deployed 2026-12-06 | 1.1 with deadline precision (`0007_deadline_precision`), without 1.2; the database already has 1.2's tables (see [ACCOUNTS.md](ACCOUNTS.md#releasing-12)) |
+| Deployed commit | 1.1 (`release/1.1`, 37900dc), deployed 2026-12-06 | 1.1 with deadline precision (`0007_deadline_precision`), without 2.0; the database already has 2.0's tables (see [ACCOUNTS.md](ACCOUNTS.md#releasing-20)) |
 | Web service | Render **Free** (`srv-dc8vb2favr4c73cg5f8g`) | Sleeps after 15 min idle; the first request waits ~1 min; the in-process scheduler stops while asleep, so syncs, reminders and digests run late or not at all |
 | Database | Render **Free** Postgres (`dpg-dc8vb16q1p3s73dp3mjg-a`) | Expires **2027-01-02**; deleted 14 days later with all data; no backups or point-in-time recovery; `ipAllowList: []` (no outside connections) |
 | Email | No `SMTP_*` or `RESEND_*` variables | No reminders by email, no password reset, no verification. Free web services block SMTP ports, but Resend's HTTPS API is not blocked |
 | Domain | `due-reminder.onrender.com` only | Email providers can't verify a sender on `onrender.com`; a domain the owner controls is required for email |
-| Google / Apple sign-in, Canvas OAuth | Not configured | V1.2 hides these until configured; setup in [ACCOUNTS.md](ACCOUNTS.md) and [CANVAS_OAUTH.md](CANVAS_OAUTH.md) |
-| AI | Gemini variables present | Unchanged by V1.2 |
+| Google / Apple sign-in, Canvas OAuth | Not configured | 2.0 hides these until configured; setup in [ACCOUNTS.md](ACCOUNTS.md) and [CANVAS_OAUTH.md](CANVAS_OAUTH.md) |
+| AI | Gemini variables present | Unchanged by 2.0 |
 
 ## Recommendation: the smallest reliable setup
 
@@ -58,7 +58,7 @@ After the upgrade, update `render.yaml` (`plan: starter`, database `plan: basic-
 
 ## Email (Resend)
 
-Resend's HTTPS API works on every Render plan. V1.2 sends through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set, otherwise through SMTP if configured, otherwise not at all (features that need email say so or stay hidden).
+Resend's HTTPS API works on every Render plan. 2.0 sends through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set, otherwise through SMTP if configured, otherwise not at all (features that need email say so or stay hidden).
 
 Owner steps, in order:
 

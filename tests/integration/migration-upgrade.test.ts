@@ -214,7 +214,7 @@ describe("migration from the previous release", () => {
     ["1.0", "0005_release_consent"],
     ["1.1", "0006_ai_consent_choice"],
     ["corrected 1.1", "0007_deadline_precision"],
-  ])("upgrades the released %s database to V1.2 accounts without changing anyone's data", async (version, released) => {
+  ])("upgrades the released %s database to 2.0 accounts without changing anyone's data", async (version, released) => {
     cpSync("drizzle", join(dir, version), { recursive: true });
     const journalPath = join(dir, version, "meta", "_journal.json");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };

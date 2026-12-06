@@ -2,6 +2,8 @@
 
 A deadline manager for university students: a Next.js web app (`src/`) and a native SwiftUI iPhone and iPad app (`ios/`) on the same JSON API. Design rules live in `docs/DESIGN_SYSTEM.md`.
 
+This branch, `dev/2.0`, holds 2.0: accounts, sign-in and Canvas OAuth. It is not scheduled and is never merged into `main` or a release branch. Versions and branches: `docs/RELEASES.md`.
+
 ## Interface copy
 
 These rules apply to every screen, component, sheet, dialog, empty state and onboarding step, on iOS and web, for new features and redesigns alike. The full standard is section 8 of `docs/DESIGN_SYSTEM.md`.

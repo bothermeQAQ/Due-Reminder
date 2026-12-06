@@ -1,4 +1,4 @@
-# Accounts and sign-in (V1.2)
+# Accounts and sign-in (2.0)
 
 How students sign in, how methods link, and what the owner sets up. Code: `src/server/services/sign-in.ts`, `src/server/auth/providers.ts`, `src/server/services/account-email.ts`; iOS: `ios/DueReminder/Core/ProviderAuth.swift`.
 
@@ -40,12 +40,13 @@ Google and Apple ask only for identity: Google `openid email profile`, Apple `na
 
 Nothing the 1.0 or 1.1 app calls changed shape. `/api/auth/me` gained fields (`emailVerified`, `hasPassword`); existing accounts keep their passwords and sessions. Migration `0007_auth_identities` only adds tables and columns (tested on populated 1.0 and 1.1 databases).
 
-## Releasing 1.2
+## Releasing 2.0
 
-- 1.1 is the `release/1.1` branch: 1.0 plus the Gemini consent changes and deadline precision, without this work. `main` is 1.2 and includes 1.1. The app is 1.2 (8); 1.1 is build 7.
-- Drizzle runs only migrations newer than the last one a database ran. 1.1 adds `0006_ai_consent_choice` and `0007_deadline_precision`; 1.2 adds `0008_auth_identities` after them. A migration added to 1.1 later goes to `main` with the same file and timestamp, and 1.2's must stay newer.
-- The production database ran 1.2's sign-in migration early: commit 3cd4b6c, deployed on 2026-12-05 at 22:49 UTC, applied it as `0006_auth_identities` (1796505415149) and then `0007_ai_consent_choice` (1796510612588). Commit 37900dc, deployed on 2026-12-06 at 06:53 UTC, then applied `0007_deadline_precision` (1796538828229). `0008_auth_identities` is the same SQL made safe to repeat, so 1.2 runs it there again without changing anything. The next migration on `main` must be newer than `0008_auth_identities`.
-- Deploy and configure the server before submitting the 1.2 app.
+- This work is 2.0, on the `dev/2.0` branch. It is not scheduled. 1.2 (`main`) ships without it, and nothing from this branch goes into a 1.x release. Branches and build numbers: [RELEASES.md](RELEASES.md).
+- Before 2.0 ships: merge `main` into `dev/2.0`, renumber `0008_auth_identities` after `main`'s newest migration, and give the app the next free build number.
+- Drizzle runs only migrations newer than the last one a database ran. 1.1 adds `0006_ai_consent_choice` and `0007_deadline_precision`; 2.0 adds `0008_auth_identities` after them. A migration added to 1.1 or 1.2 goes to `dev/2.0` with the same file and timestamp, and 2.0's must stay newer.
+- The production database ran 2.0's sign-in migration early: commit 3cd4b6c, deployed on 2026-12-05 at 22:49 UTC, applied it as `0006_auth_identities` (1796505415149) and then `0007_ai_consent_choice` (1796510612588). Commit 37900dc, deployed on 2026-12-06 at 06:53 UTC, then applied `0007_deadline_precision` (1796538828229). `0008_auth_identities` is the same SQL made safe to repeat, so 2.0 runs it there again without changing anything.
+- Deploy and configure the server before submitting the 2.0 app.
 - App Store draft. What's New: "Sign in with Apple or Google, and manage your sign-in methods in Settings. Verify your email and reset a forgotten password by email." (keep the email sentence only once Resend is live). Add to the review notes: "Sign in with Apple and Continue with Google are on the sign-in screen; More → Settings → Sign-in lists, adds and removes methods."
 
 ## Owner setup
