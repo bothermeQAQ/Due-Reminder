@@ -105,7 +105,7 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   }
   if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
   if ((patch.allowAiProcessing || patch.allowAiForGmail) && (user.isDemo || patch.aiConsentNotice !== "gemini-v1" || !semanticStatus().available)) {
-    throw new ApiError(400, "Open Privacy and data in the latest app to allow Google Gemini extraction.");
+    throw new ApiError(400, "Open Privacy and data in the latest app to turn on AI.");
   }
   if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
     throw new ApiError(400, "Enable AI processing first.");

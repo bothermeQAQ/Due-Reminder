@@ -168,7 +168,7 @@ async function consumeState(db: DB, userId: string, state: string, providerPrefi
 
 export async function startGmailOAuth(db: DB, user: User): Promise<string> {
   const cfg = googleOAuthConfig();
-  if (!cfg) throw new ApiError(400, "Gmail isn't configured on this server yet (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET). See docs/SETUP.md.", "configuration_required");
+  if (!cfg) throw new ApiError(400, "Gmail isn't available yet.", "configuration_required");
   const { verifier, challenge } = pkcePair();
   const state = await createState(db, user.id, "gmail", verifier);
   return gmailAuthorizeUrl(cfg, state, challenge);
@@ -619,7 +619,7 @@ async function trackedSemanticIds(db: DB, userId: string, integrationId: string)
 
 async function syncGmail(db: DB, user: User, integ: Integration, ctx: Awaited<ReturnType<typeof userContext>>, firstSync: boolean, lease: Date): Promise<KindOutput> {
   const cfg = googleOAuthConfig();
-  if (!cfg) throw new ConfigError("Gmail OAuth is not configured on this server.");
+  if (!cfg) throw new ConfigError("Gmail isn't available right now.");
   let tokens = decryptJson<GmailTokens>(integ.secretEnc);
   if (!tokens) throw new GmailAuthError("Gmail authorization missing — reconnect Gmail.");
   let newSecret: string | undefined;

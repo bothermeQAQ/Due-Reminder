@@ -205,7 +205,7 @@ struct SettingsView: View {
     @ViewBuilder private func privacy(_ s: Settings) -> some View {
         Section {
             if s.capabilities.aiConfigured == true || s.allowAiProcessing == true {
-                Toggle("Allow Google Gemini extraction", isOn: binding(s.allowAiProcessing ?? false, "allowAiProcessing"))
+                Toggle("Use AI to find deadlines", isOn: binding(s.allowAiProcessing ?? false, "allowAiProcessing"))
                 Toggle("Include email I paste or upload", isOn: binding(s.allowAiForGmail ?? false, "allowAiForGmail"))
                     .disabled(s.allowAiProcessing != true)
             }
@@ -215,7 +215,7 @@ struct SettingsView: View {
         } header: {
             Text("Privacy and data")
         } footer: {
-            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true { Text("To find deadlines, Google Gemini receives syllabus and public course page text, course and term details, and your time zone. Email subject and text require the separate email permission.") }
+            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true { Text("A third-party AI service receives syllabus and public course page text, course and term details, and your time zone. Email subject and text require the separate email permission.") }
         }
     }
 

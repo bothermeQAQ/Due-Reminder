@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Asked once, before any AI processing. The provider is named in the privacy policy, not here.
 struct GeminiConsent<Content: View>: View {
     @Environment(AppModel.self) private var model
     let settings: Settings
@@ -20,10 +21,11 @@ struct GeminiConsent<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Use AI to find deadlines?").font(.drTitle).accessibilityAddTraits(.isHeader)
-                    Text("With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to Google Gemini to suggest deadlines for you to review.")
+                    Text("With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service to find deadlines.")
                     Text("Email requires separate permission. You can change your choice in Settings.").font(.drSmall)
+                    Link("Privacy policy", destination: model.serverURL.appending(path: "privacy")).font(.drSmall)
                     if let error { Text(error).foregroundStyle(DR.danger) }
-                    Button("Allow Google Gemini") { Task { await choose(true) } }.buttonStyle(.dr(.primary, full: true))
+                    Button("Allow AI") { Task { await choose(true) } }.buttonStyle(.dr(.primary, full: true))
                     Button("Continue without AI") { Task { await choose(false) } }.buttonStyle(.dr(.secondary, full: true))
                 }
                 .disabled(saving)

@@ -5,6 +5,7 @@ import { Button, ErrorText } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { SettingsDTO } from "@/lib/types";
 
+/** Asked once, before any AI processing. The provider is named in the privacy policy, not here. */
 export function GeminiConsent({ settings, children }: { settings: SettingsDTO; children: ReactNode }) {
   const [answered, setAnswered] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,11 +24,11 @@ export function GeminiConsent({ settings, children }: { settings: SettingsDTO; c
   }
   return <main className="mx-auto max-w-lg space-y-5 px-6 py-12">
     <h1 className="text-[30px] font-semibold">Use AI to find deadlines?</h1>
-    <p>With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to Google Gemini to suggest deadlines for you to review.</p>
-    <p className="text-small text-ink-2">Email requires separate permission. You can change your choice in Settings.</p>
+    <p>With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service to find deadlines.</p>
+    <p className="text-small text-ink-2">Email requires separate permission. You can change your choice in Settings. <a className="underline" href="/privacy">Privacy policy</a></p>
     <ErrorText error={error} />
     <div className="flex flex-wrap gap-3">
-      <Button variant="primary" disabled={busy} onClick={() => choose(true)}>Allow Google Gemini</Button>
+      <Button variant="primary" disabled={busy} onClick={() => choose(true)}>Allow AI</Button>
       <Button disabled={busy} onClick={() => choose(false)}>Continue without AI</Button>
     </div>
   </main>;

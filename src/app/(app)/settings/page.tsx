@@ -446,15 +446,15 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
             <Switch
               checked={s.allowAiProcessing}
               onChange={(v) => save(v ? { allowAiProcessing: true, aiConsentNotice: "gemini-v1" } : { allowAiProcessing: false, allowAiForGmail: false })}
-              label="Allow Google Gemini extraction"
-              description="To find deadlines, Google Gemini receives syllabus and public course page text, course and term details, and your time zone."
+              label="Use AI to find deadlines"
+              description="A third-party AI service receives syllabus and public course page text, course and term details, and your time zone."
             />
             {s.allowAiProcessing && (
               <Switch
                 checked={s.allowAiForGmail}
                 onChange={(v) => save({ allowAiForGmail: v, aiConsentNotice: "gemini-v1" })}
                 label="Include email I paste or upload"
-                description="Google Gemini receives the subject and text to find deadlines."
+                description="The AI service receives the subject and text."
               />
             )}
           </>

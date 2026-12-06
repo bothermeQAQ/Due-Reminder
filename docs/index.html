@@ -117,8 +117,8 @@
     <ol class="steps">
       <li>Open <a href="https://due-reminder.onrender.com">due-reminder.onrender.com</a> and sign in, or create an account. In setup, pick your school and term, or choose <em>Skip setup</em>.</li>
       <li>Go to <b>Sources</b> and find <b>Course websites and GitHub</b>. Paste <code>https://github.com/dsc-courses/dsc190-tools-2026-fa</code> and choose <b>Add</b>.</li>
-      <li><b>Review</b> opens with 18 items: eight assignments, eight weekly quizzes, and the final project, which appears twice because two pages mention it. Review suggests merging the two. Each item quotes the line it came from. The final project's page gives a date but no time, so it shows <i>Due Wed Dec 9 (no time given)</i>.</li>
-      <li>Choose <b>Add to my tasks</b>. The deadlines appear in Today, Upcoming and Calendar, and the repository is checked again for changes.</li>
+      <li>The eight assignments and eight weekly quizzes appear in Today, Upcoming and Calendar right away, in the course's time zone. The final project's page gives a date but no time, so it waits in <b>Review</b> as <i>Due Wed Dec 9 (no time given)</i>, with the line it came from.</li>
+      <li>Add it from <b>Review</b>. The repository is checked again for changes.</li>
     </ol>
     <figure>
       <img src="assets/github-review.png" width="1440" height="900" loading="lazy" alt="Review for the DSC 190 GitHub repository: assignments with due dates and quoted source lines, and the Final Project with its late deadline and a note that no time was given.">
@@ -147,7 +147,7 @@
     </figure>
 
     <h3>2. Check what was found</h3>
-    <p>Every import goes to <b>Review</b> first. Each item shows the date it would get, the text it came from and how sure the extractor is. A missing time, a week instead of a date, or a likely duplicate is pointed out, and uncertain items start unchecked. Edit anything before adding it. Nothing reaches your list until you add it.</p>
+    <p>What a source states clearly is added right away. Only what needs you goes to <b>Review</b>: a week instead of a date, optional work, a likely duplicate, or a date the extractor isn't sure of. Each item shows the date it would get, the text it came from and how sure the extractor is, and you can edit it before adding it.</p>
     <figure>
       <img src="assets/review.png" width="1440" height="900" loading="lazy" alt="Review of a sample syllabus PDF: items with dates, quoted lines, confidence, and a project proposal left unchecked because it only has a week.">
       <figcaption>A sample syllabus in Review. The project proposal has only a week, so it isn't added unless you choose it.</figcaption>
@@ -191,7 +191,7 @@
     <ul>
       <li><b>Stack:</b> Next.js 16, React 19 and TypeScript, PostgreSQL with Drizzle ORM, SwiftUI for iOS. The server runs in Docker on Render.</li>
       <li><b>Pipeline:</b> a reader for each source produces candidate deadlines with their quoted text. A deterministic date engine resolves them, handling time zones, daylight saving time, academic terms, "Week 5", recurring schedules and holidays. Then the same assignment is matched across sources and every change is recorded.</li>
-      <li><b>Code does the date math.</b> Optional AI extraction (Google Gemini) runs only for students who turn it on. It can only quote and describe what a source says. Code checks it against the source and computes the dates, and everything it suggests goes through Review. Without it, the rule-based extractor does all the work.</li>
+      <li><b>Code does the date math.</b> Optional AI extraction runs only for students who turn it on. It can only quote and describe what a source says. Code checks every quote and date against the source and computes the dates, and what it can't confirm goes to Review. Without it, the rule-based extractor does all the work.</li>
       <li><b>Privacy:</b> access is read-only, feed links and tokens are encrypted at rest, and fetching is protected against server-side request forgery. There are no ads or analytics. You can export or delete your data at any time.</li>
     </ul>
 

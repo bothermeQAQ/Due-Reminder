@@ -93,7 +93,7 @@ Regenerate with `PLAYWRIGHT_CHROMIUM_PATH=… npx tsx scripts/screenshots.ts` wh
 
 ## Tech
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Zod · Luxon + chrono-node · ical.js · unpdf/pdf.js + tesseract · mailparser · Nodemailer · web-push · Vitest + PGlite · Playwright. Semantic extraction is provider-independent and off; no AI provider is integrated ([docs/AI_PROVIDER_INTEGRATION.md](docs/AI_PROVIDER_INTEGRATION.md)).
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Zod · Luxon + chrono-node · ical.js · unpdf/pdf.js + tesseract · mailparser · Nodemailer · web-push · Vitest + PGlite · Playwright. Optional AI extraction goes through a provider adapter. It is off unless the server configures it and the student opts in; code validates every item and computes every date, and what it can't confirm goes to Review ([docs/AI_PROVIDER_INTEGRATION.md](docs/AI_PROVIDER_INTEGRATION.md)).
 
 ## License
 

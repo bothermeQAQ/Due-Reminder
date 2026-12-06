@@ -309,7 +309,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
     try {
       if (d.channel === "email") {
         if (!emailConfigured()) {
-          await mark("skipped", "Email is not configured on this server.");
+          await mark("skipped", "Email isn't available.");
           skipped++;
           continue;
         }
@@ -318,7 +318,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
         sent++;
       } else if (d.channel === "push") {
         if (!pushConfigured()) {
-          await mark("skipped", "Web Push is not configured on this server.");
+          await mark("skipped", "Browser notifications aren't available.");
           skipped++;
           continue;
         }

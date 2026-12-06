@@ -42,7 +42,7 @@ export async function sendEmail(
   opts: { button?: string; footer?: string } = {},
 ): Promise<{ messageId: string }> {
   const t = getTransport();
-  if (!t) throw new Error("Email is not configured on this server (SMTP_* variables).");
+  if (!t) throw new Error("Email isn't available.");
   const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const href = link ? (link.startsWith("http") ? link : `${appUrl}${link}`) : appUrl;
   const footer = opts.footer ?? "You receive this because email reminders are on in Due Reminder → Settings → Notifications.";
@@ -75,7 +75,7 @@ export function supportedPushEndpoint(raw: string): boolean {
 let vapidSet = false;
 export async function sendPush(sub: { endpoint: string; p256dh: string; auth: string }, payload: { title: string; body: string; url?: string | null; tag?: string }): Promise<"sent" | "gone"> {
   if (!supportedPushEndpoint(sub.endpoint)) throw new Error("Unsupported browser push service.");
-  if (!pushConfigured()) throw new Error("Web Push is not configured (VAPID keys).");
+  if (!pushConfigured()) throw new Error("Browser notifications aren't available.");
   if (!vapidSet) {
     webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:admin@localhost", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
     vapidSet = true;

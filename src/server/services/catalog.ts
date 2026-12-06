@@ -56,7 +56,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
           name: "Sign in with Canvas (OAuth2)",
           description: "Requires a developer key issued by your school's Canvas admins.",
           available: oauthCanvas.length > 0 && !demo,
-          unavailableReason: oauthCanvas.length ? undefined : "Awaiting approval: no institution developer key configured (CANVAS_OAUTH_CONFIG).",
+          unavailableReason: oauthCanvas.length ? undefined : "Not available for any school yet.",
           verification: oauthCanvas.length ? "Implemented" : "Awaiting approval",
         },
       ],
@@ -91,7 +91,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
           ? `Read-only access to ${gmail[0].config.email ?? "your mailbox"} — only messages matching your filters are read.`
           : "Read-only (gmail.readonly). Only messages matching your senders/courses/labels/time range are fetched.",
       methods: [
-        { id: "gmail_oauth", name: "Connect Gmail (OAuth 2.0)", description: "Google consent screen; you can revoke any time. In Google “Testing” mode the authorization expires after 7 days.", available: !!gmailCfg && !demo, unavailableReason: demo ? "Not available in the sample workspace." : gmailCfg ? undefined : "Configuration required (see docs/SETUP.md)", verification: gmailCfg ? "Implemented · Integration tested (mock Gmail API)" : "Implemented · Awaiting credentials" },
+        { id: "gmail_oauth", name: "Connect Gmail (OAuth 2.0)", description: "Google consent screen; you can revoke any time. In Google “Testing” mode the authorization expires after 7 days.", available: !!gmailCfg && !demo, unavailableReason: demo ? "Not available in the sample workspace." : gmailCfg ? undefined : "Not available yet.", verification: gmailCfg ? "Implemented · Integration tested (mock Gmail API)" : "Implemented · Awaiting credentials" },
         { id: "eml_upload", name: "Upload .eml files", description: "Gmail → ⋮ → Download message. Parsed with the same engine.", available: true, verification: "Implemented · Unit tested with real-format .eml files" },
         { id: "email_paste", name: "Paste email text", description: "Include the Date: line so relative dates (\"next Friday\") resolve correctly.", available: true, verification: "Implemented · Unit tested" },
       ],
