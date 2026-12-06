@@ -354,6 +354,8 @@ export const tasks = pgTable(
     endAt: ts("end_at"),
     lateDueAt: ts("late_due_at"),
     allDay: boolean("all_day").notNull().default(false),
+    /** The late deadline's source gave a date but no time; lateDueAt is the end of that day. */
+    lateAllDay: boolean("late_all_day").notNull().default(false),
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
     dateStatus: text("date_status").notNull().default("confirmed"),
     /** Human text for dates that could not be resolved ("Week 5", "TBD"). */
@@ -418,6 +420,8 @@ export const taskSources = pgTable(
     observedTitle: text("observed_title"),
     observedDueAt: ts("observed_due_at"),
     observedLateDueAt: ts("observed_late_due_at"),
+    /** The source gave its late deadline as a date with no time. Null: no late deadline, or read before this was recorded. */
+    observedLateAllDay: boolean("observed_late_all_day"),
     observedReleaseAt: ts("observed_release_at"),
     observedDateStatus: text("observed_date_status"),
     confidence: real("confidence").notNull().default(1),

@@ -43,9 +43,12 @@ describe("migration from the previous release", () => {
       insert into task_sources (task_id, user_id, source_type, external_id, integration_id, confidence)
         values ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000001', 'github', 'gh:dsc-courses/dsc190-tools-2026-fa:quiz', '00000000-0000-4000-8000-0000000000e1', 0.7);
     `);
+    // Columns added after this release are checked on their own below.
+    const later = new Set(["late_all_day", "observed_late_all_day"]);
+    const existing = (rows: Array<Record<string, unknown>>) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !later.has(k))));
     const snapshot = async () => ({
-      tasks: (await client.query("select * from tasks order by id")).rows,
-      sources: (await client.query("select * from task_sources order by id")).rows,
+      tasks: existing((await client.query<Record<string, unknown>>("select * from tasks order by id")).rows),
+      sources: existing((await client.query<Record<string, unknown>>("select * from task_sources order by id")).rows),
       courses: (await client.query("select * from courses order by id")).rows,
       integrations: (await client.query("select id, user_id, kind, label, status, config, cursor, auto_sync from integrations order by id")).rows,
       terms: (await client.query("select id, user_id, name, start_date, end_date, week1_start, finals_start, finals_end, timezone from terms order by id")).rows,
@@ -55,6 +58,9 @@ describe("migration from the previous release", () => {
     await migrate(db as never, { migrationsFolder: join(dir, "all") });
 
     expect(await snapshot()).toEqual(before);
+    // An existing late deadline is not marked date-only: nothing is inferred from the stored time.
+    expect((await client.query("select late_all_day from tasks")).rows).toEqual([{ late_all_day: false }]);
+    expect((await client.query("select observed_late_all_day from task_sources")).rows).toEqual([{ observed_late_all_day: null }]);
     expect((await client.query("select allow_ai_processing, allow_ai_for_gmail from user_settings")).rows).toEqual([{ allow_ai_processing: false, allow_ai_for_gmail: false }]);
     const added = await client.query<{ public_source_id: string | null; holidays: unknown }>("select i.public_source_id, t.holidays from integrations i, terms t");
     expect(added.rows).toEqual([{ public_source_id: null, holidays: null }]);
@@ -66,6 +72,16 @@ describe("migration from the previous release", () => {
     await migrate(db as never, { migrationsFolder: join(dir, "all") });
     expect(await snapshot()).toEqual(before);
     await client.close();
+  });
+
+  // Production ran 1.2's two account migrations in the other order, the later one stamped 1796510612588
+  // (docs/ACCOUNTS.md). Drizzle skips anything older than a database's newest migration, so every migration
+  // after them must be newer.
+  it("stamps every later migration after the newest one production ran", () => {
+    const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: Array<{ tag: string; when: number }> };
+    const after = journal.entries.slice(journal.entries.findIndex((e) => e.tag === "0007_auth_identities") + 1);
+    expect(after.map((e) => e.tag)).toContain("0008_late_all_day");
+    for (const e of after) expect(e.when).toBeGreaterThan(1796510612588);
   });
 
   // Drizzle applies only migrations newer than the last one a database ran, so 1.2's migration must sort

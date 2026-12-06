@@ -74,7 +74,7 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
     }
     const lines = [
       `${TYPE_LABEL[t.type] ?? "Task"}${courseName ? ` · ${courseName}` : code ? ` · ${code}` : ""}`,
-      t.lateDueAt ? `Late submissions until ${DateTime.fromJSDate(t.lateDueAt, { zone: u.timezone }).toFormat("ccc LLL d, h:mm a")}` : null,
+      t.lateDueAt ? `Late submissions until ${DateTime.fromJSDate(t.lateDueAt, { zone: t.lateAllDay ? t.timezone || u.timezone : u.timezone }).toFormat(t.lateAllDay ? "ccc LLL d" : "ccc LLL d, h:mm a")}` : null,
       t.dateStatus === "time_assumed" ? "The source didn't give a time." : null,
       t.url ? `Source: ${t.url}` : null,
       `Open in Due Reminder: ${appUrl}/tasks?task=${t.id}`,

@@ -118,6 +118,7 @@ export function parseGradescopeText(text: string, opts: { timezone: string; cour
       releaseAt: release ? toIso(release.at) : null,
       dueAt: due ? toIso(due.at) : null,
       lateDueAt: lateD ? toIso(lateD.at) : null,
+      ...(lateD && !lateD.hasTime && { lateAllDay: true }),
       allDay: due ? !due.hasTime : true,
       timezone: opts.timezone,
       dateStatus: due ? (due.hasTime ? "confirmed" : "time_assumed") : "tbd",

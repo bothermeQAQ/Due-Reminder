@@ -213,6 +213,8 @@ interface Resolved {
   startAt: DateTime | null;
   endAt: DateTime | null;
   lateDueAt: DateTime | null;
+  /** The late deadline has a date but no stated time. */
+  lateAllDay?: boolean;
   releaseAt: DateTime | null;
   allDay: boolean;
   status: DateStatus;
@@ -302,7 +304,10 @@ function resolveDates(
     }
     if (!due) return null;
     const r = baseFromDate(due, isExam, warnings);
-    if (late) r.lateDueAt = late.hasTime ? late.at : endOfDayLocal(late.at);
+    if (late) {
+      r.lateDueAt = late.hasTime ? late.at : endOfDayLocal(late.at);
+      r.lateAllDay = !late.hasTime;
+    }
     if (release) r.releaseAt = release.hasTime ? release.at : release.at.startOf("day");
     for (const d of dates) warnings.push(...d.warnings);
     return r;
@@ -591,6 +596,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         startAt: toIso(resolved?.startAt),
         endAt: toIso(resolved?.endAt),
         lateDueAt: toIso(resolved?.lateDueAt),
+        ...(resolved?.lateAllDay && { lateAllDay: true }),
         releaseAt: toIso(resolved?.releaseAt),
         allDay: resolved?.allDay ?? true,
         timezone: ctx.timezone,

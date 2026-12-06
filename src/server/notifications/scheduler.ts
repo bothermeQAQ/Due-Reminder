@@ -122,13 +122,17 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     // A date-only deadline is named by its own calendar day (its import zone), not shifted by travel.
     const when = t.allDay && t.timezone ? DateTime.fromJSDate(eventAt, { zone: t.timezone }) : DateTime.fromJSDate(eventAt, { zone: r.timezone });
     const whenText = t.allDay ? when.toFormat("ccc LLL d") + " (time not specified)" : when.toFormat("ccc LLL d, h:mm a ZZZZ");
+    // A date-only late deadline, like a date-only due date, is named by its own day and no time.
+    const lateText = t.lateDueAt
+      ? DateTime.fromJSDate(t.lateDueAt, { zone: t.lateAllDay && t.timezone ? t.timezone : r.timezone }).toFormat(t.lateAllDay ? "ccc LLL d" : "ccc LLL d, h:mm a")
+      : null;
     const off = activeOffset(eventAt, now, t.reminderOffsets ?? r.courseOffsets ?? r.offsets ?? []);
     if (off !== null) {
       const created = await queueNotification(db, t.userId, {
         kind: "reminder",
         taskId: t.id,
         title: `${isExam ? "Starts" : "Due"} in ${humanUntil(eventAt.getTime() - now.getTime())}: ${t.title}${where}`,
-        body: `${isExam ? "Starts" : "Due"} ${whenText}${t.lateDueAt ? ` · late deadline ${DateTime.fromJSDate(t.lateDueAt, { zone: r.timezone }).toFormat("ccc LLL d, h:mm a")}` : ""}. (${humanOffset(off)} reminder)`,
+        body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}. (${humanOffset(off)} reminder)`,
         url: `/tasks?task=${t.id}`,
         dedupeKey: reminderKey(t.id, off, eventAt),
       });
@@ -141,7 +145,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
         taskId: t.id,
         title: `Overdue: ${t.title}${where}`,
         body: lateOpen
-          ? `Was due ${whenText}. Late submissions accepted until ${DateTime.fromJSDate(t.lateDueAt!, { zone: r.timezone }).toFormat("ccc LLL d, h:mm a")}.`
+          ? `Was due ${whenText}. Late submissions accepted until ${lateText}.`
           : `Was due ${whenText}. Mark it done if you've submitted it.`,
         url: `/tasks?task=${t.id}`,
         dedupeKey: overdueKey(t.id, t.dueAt),

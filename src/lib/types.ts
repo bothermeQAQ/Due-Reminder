@@ -39,6 +39,8 @@ export interface TaskDTO {
   dueAt: string | null;
   endAt: string | null;
   lateDueAt: string | null;
+  /** The late deadline is a date with no time; lateDueAt is the end of that day. */
+  lateAllDay: boolean;
   allDay: boolean;
   timezone: string;
   dateStatus: DateStatus;
@@ -73,6 +75,8 @@ export interface SourceDTO {
   observedTitle: string | null;
   observedDueAt: string | null;
   observedLateDueAt: string | null;
+  /** The source gave its late deadline as a date with no time. */
+  observedLateAllDay: boolean;
   confidence: number;
   firstSeenAt: string;
   lastSeenAt: string;
@@ -241,6 +245,7 @@ export interface ImportItemDTO {
     startAt: string | null;
     endAt: string | null;
     lateDueAt: string | null;
+    lateAllDay: boolean;
     releaseAt: string | null;
     allDay: boolean;
     dateStatus: DateStatus;

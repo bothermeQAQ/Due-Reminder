@@ -28,6 +28,7 @@ export function toTaskDTO(t: Task, course: Course | null | undefined, extra: { s
     dueAt: iso(t.dueAt),
     endAt: iso(t.endAt),
     lateDueAt: iso(t.lateDueAt),
+    lateAllDay: t.lateAllDay,
     allDay: t.allDay,
     timezone: t.timezone,
     dateStatus: t.dateStatus as TaskDTO["dateStatus"],
@@ -171,6 +172,7 @@ export async function getTaskDetail(db: DB, userId: string, id: string): Promise
         observedTitle: s.observedTitle,
         observedDueAt: iso(s.observedDueAt),
         observedLateDueAt: iso(s.observedLateDueAt),
+        observedLateAllDay: s.observedLateAllDay === true,
         confidence: s.confidence,
         firstSeenAt: s.firstSeenAt.toISOString(),
         lastSeenAt: s.lastSeenAt.toISOString(),
@@ -208,6 +210,8 @@ export const taskInputSchema = z.object({
   startAt: isoOrNull.optional(),
   endAt: isoOrNull.optional(),
   lateDueAt: isoOrNull.optional(),
+  /** With lateDueAt: the late deadline is a date with no time (lateDueAt is the end of that day). */
+  lateAllDay: z.boolean().optional(),
   releaseAt: isoOrNull.optional(),
   allDay: z.boolean().optional(),
   dateStatus: z.enum(DATE_STATUSES).optional(),
@@ -247,6 +251,7 @@ export async function createManualTask(db: DB, userId: string, input: z.infer<ty
         startAt: input.startAt ? new Date(input.startAt) : null,
         endAt: input.endAt ? new Date(input.endAt) : null,
         lateDueAt: input.lateDueAt ? new Date(input.lateDueAt) : null,
+        lateAllDay: !!input.lateDueAt && !!input.lateAllDay,
         releaseAt: input.releaseAt ? new Date(input.releaseAt) : null,
         allDay: input.allDay ?? false,
         timezone: tz,
@@ -309,7 +314,10 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
   for (const k of ["startAt", "endAt", "lateDueAt", "releaseAt"] as const) {
     if (patch[k] !== undefined) {
       const nd = patch[k] ? new Date(patch[k]!) : null;
-      if (k === "lateDueAt") track("late_due_at", t.lateDueAt, nd);
+      if (k === "lateDueAt") {
+        track("late_due_at", t.lateDueAt, nd);
+        set.lateAllDay = !!nd && !!patch.lateAllDay;
+      }
       set[k] = nd;
     }
   }

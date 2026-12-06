@@ -37,6 +37,10 @@ type ReviewCandidate = Candidate & { edited?: boolean; originalTitle?: string; m
 
 const sameValue = (a: string | null | undefined, b: string | null | undefined) =>
   (!a && !b) || (!!a && !!b && Math.abs(Date.parse(a) - Date.parse(b)) < 60_000);
+/** The student changed a date, or only whether the late deadline has a time. */
+type ReviewDates = { [K in (typeof DATE_FIELDS)[number]]?: string | null } & { lateAllDay?: boolean };
+const datesDiffer = (a: ReviewDates, b: ReviewDates) =>
+  DATE_FIELDS.some((k) => !sameValue(a[k], b[k])) || (!!a.lateDueAt && !!a.lateAllDay !== !!b.lateAllDay);
 
 function previewNote(p: IngestItemResult, committed = false): string | null {
   const target = p.matchedTitle ?? p.title;
@@ -187,6 +191,7 @@ function itemDTO(i: ImportItem): ImportItemDTO {
       startAt: c.startAt ?? null,
       endAt: c.endAt ?? null,
       lateDueAt: c.lateDueAt ?? null,
+      lateAllDay: !!c.lateDueAt && !!c.lateAllDay,
       releaseAt: c.releaseAt ?? null,
       allDay: c.allDay ?? false,
       dateStatus: c.dateStatus,
@@ -277,6 +282,7 @@ export const itemPatchSchema = z.object({
   courseName: z.string().trim().max(200).nullable().optional(),
   dueAt: isoN.optional(),
   lateDueAt: isoN.optional(),
+  lateAllDay: z.boolean().optional(),
   startAt: isoN.optional(),
   endAt: isoN.optional(),
   allDay: z.boolean().optional(),
@@ -303,8 +309,9 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
     // Remember what the source itself said before the first date edit. The source is recorded as
     // having said that (so an unchanged page doesn't "change" the date back), and the student's
     // date is theirs: a later real change at the source becomes a question, not an overwrite.
-    if (DATE_FIELDS.some((k) => patch[k] !== undefined && !sameValue(patch[k], c[k]))) {
-      c.sourceDates ??= { dueAt: c.dueAt ?? null, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
+    const lateAllDay = patch.lateDueAt !== undefined ? !!patch.lateDueAt && !!patch.lateAllDay : !!c.lateAllDay;
+    if (DATE_FIELDS.some((k) => patch[k] !== undefined && !sameValue(patch[k], c[k])) || (!!c.lateDueAt && lateAllDay !== !!c.lateAllDay)) {
+      c.sourceDates ??= { dueAt: c.dueAt ?? null, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, lateAllDay: !!c.lateAllDay, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
     }
     if (patch.title !== undefined && patch.title !== c.title) {
       c.originalTitle ??= c.title;
@@ -318,6 +325,8 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
         edited = true;
       }
     }
+    // A late deadline the student enters has the time they entered.
+    if (patch.lateDueAt !== undefined) c.lateAllDay = lateAllDay;
     if (patch.courseCode !== undefined || patch.courseName !== undefined) {
       c.course = { ...(c.course ?? {}), ...(patch.courseCode !== undefined && { code: patch.courseCode }), ...(patch.courseName !== undefined && { name: patch.courseName }) };
       edited = true;
@@ -357,7 +366,7 @@ function prepareReview(accepted: ImportItem[]) {
     // The user reviewed it: it is now a confirmed statement.
     const { edited, mergeInto, originalTitle, sourceDates: original, ...rest } = c;
     if (originalTitle) originalTitles[idx] = originalTitle;
-    if (original && DATE_FIELDS.some((k) => !sameValue(original[k], rest[k]))) sourceDates[idx] = original;
+    if (original && datesDiffer(original, rest)) sourceDates[idx] = original;
     void mergeInto;
     return { ...rest, confidence: Math.max(rest.confidence, edited ? 0.95 : 0.85), extractor: rest.extractor } as Candidate;
   });

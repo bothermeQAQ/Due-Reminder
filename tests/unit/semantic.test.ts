@@ -375,7 +375,7 @@ describe("DSC 190 downstream of a provider (simulated structured output)", () =>
     const oral = cands.find((c) => c.title.startsWith("Oral exam"))!;
     expect(oral).toMatchObject({ requirement: "conditional", dateStatus: "week_only" });
     expect(cands.filter((c) => c.title.startsWith("Assignment 0")).map((c) => c.dueAt)).toHaveLength(8);
-    expect(cands.find((c) => c.title === "Final Project")).toMatchObject({ dateStatus: "time_assumed", lateDueAt: "2026-12-11T07:59:00Z" });
+    expect(cands.find((c) => c.title === "Final Project")).toMatchObject({ dateStatus: "time_assumed", lateDueAt: "2026-12-11T07:59:00Z", lateAllDay: true });
     // Every semantic candidate goes through review.
     expect(cands.every((c) => c.extractor === "semantic" && c.confidence <= 0.6)).toBe(true);
   });

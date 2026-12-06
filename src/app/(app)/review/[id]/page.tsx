@@ -28,7 +28,7 @@ function when(c: ImportItemDTO["candidate"], tz: string) {
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
-type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "allDay">>;
+type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "lateAllDay" | "allDay">>;
 
 function EditItem({ item, tz, busy, onSave, onClose }: {
   item: ImportItemDTO;
@@ -53,7 +53,7 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
         void onSave({
           title, type, courseCode: courseCode || null,
           ...(due === isoToLocalInput(c.dueAt, tz) ? {} : { dueAt: localInputToIso(due, tz), allDay: false }),
-          ...(late === isoToLocalInput(c.lateDueAt, tz) ? {} : { lateDueAt: localInputToIso(late, tz) }),
+          ...(late === isoToLocalInput(c.lateDueAt, tz) ? {} : { lateDueAt: localInputToIso(late, tz), lateAllDay: false }),
         }, setErr);
       }}
     >
@@ -222,7 +222,7 @@ export default function BatchPage() {
                   </div>
                   <p className={cn("mt-0.5 text-small tnum", vague ? "text-warn" : "text-ink-2")}>
                     {when(c, tz)}
-                    {c.lateDueAt && ` · late until ${fmtDate(c.lateDueAt, tz)}`}
+                    {c.lateDueAt && ` · late until ${fmtDate(c.lateDueAt, tz, { allDay: c.lateAllDay })}`}
                   </p>
                   <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-3">
                     {c.evidence.length > 280 ? `${c.evidence.slice(0, 280)}…` : c.evidence}

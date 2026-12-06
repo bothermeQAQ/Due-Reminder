@@ -102,6 +102,16 @@ extension TaskItem {
     /// Date-only items keep the calendar day they were given, even when the account's zone differs.
     func eventDate(in clock: Clock) -> Date? {
         guard let iso = eventISO, let d = ISO.date(iso) else { return nil }
+        return ownDay(d, allDay: allDay, in: clock)
+    }
+
+    /// The late deadline; a date-only one keeps its calendar day, like `eventDate`.
+    func lateDate(in clock: Clock) -> Date? {
+        guard let d = ISO.date(lateDueAt) else { return nil }
+        return ownDay(d, allDay: lateAllDay == true, in: clock)
+    }
+
+    private func ownDay(_ d: Date, allDay: Bool, in clock: Clock) -> Date {
         if allDay, timezone != clock.tz.identifier, let own = TimeZone(identifier: timezone) {
             var ownCal = Calendar(identifier: .gregorian)
             ownCal.timeZone = own
@@ -164,13 +174,13 @@ extension TaskItem {
         if lifecycle == "removed_at_source" { return ("Removed at the source", .plain) }
         if pendingConflicts > 0 { return ("Sources disagree", .warn) }
         if !isComplete, isOverdue(now), eventTime != nil {
-            if let late = ISO.date(lateDueAt), late > now { return ("Late until \(clock.format(late, "EEE h:mm a"))", .danger) }
+            if let late = ISO.date(lateDueAt), late > now { return ("Late until \(clock.format(lateDate(in: clock) ?? late, lateAllDay == true ? "EEE" : "EEE h:mm a"))", .danger) }
             return ("Overdue", .danger)
         }
         if let rc = recentChange, rc.field == "due_at", let from = ISO.date(rc.from) {
             return ("Moved from \(clock.format(from, "EEE MMM d"))", .warn)
         }
-        if !isComplete, let late = ISO.date(lateDueAt), let at = eventTime, at > now { return ("Late OK until \(clock.format(late, "EEE MMM d"))", .plain) }
+        if !isComplete, let late = lateDate(in: clock), let at = eventTime, at > now { return ("Late OK until \(clock.format(late, "EEE MMM d"))", .plain) }
         if dateStatus == "week_only" { return ("Day not announced", .plain) }
         if dateStatus == "derived" { return ("Date inferred", .plain) }
         return nil

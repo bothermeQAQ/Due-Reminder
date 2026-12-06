@@ -62,6 +62,8 @@ export interface SourceDates {
   dueAt: string | null;
   startAt: string | null;
   lateDueAt: string | null;
+  /** The late deadline had no time. */
+  lateAllDay?: boolean;
   releaseAt: string | null;
   dateStatus: string;
 }
@@ -353,7 +355,7 @@ async function adoptPreviousSource(tx: DB, c: Candidate, state: State, opts: Ing
 async function keepReviewedDates(tx: DB, c: Candidate, said: SourceDates, taskId: string, state: State) {
   const source = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId));
   if (source && source.taskId === taskId) {
-    const patch = { observedDueAt: d(said.dueAt), observedLateDueAt: d(said.lateDueAt), observedReleaseAt: d(said.releaseAt), observedDateStatus: said.dateStatus };
+    const patch = { observedDueAt: d(said.dueAt), observedLateDueAt: d(said.lateDueAt), observedLateAllDay: said.lateDueAt ? !!said.lateAllDay : null, observedReleaseAt: d(said.releaseAt), observedDateStatus: said.dateStatus };
     await tx.update(taskSources).set(patch).where(eq(taskSources.id, source.id));
     Object.assign(source, patch);
   }
@@ -386,6 +388,7 @@ async function insertSource(tx: DB, userId: string, taskId: string, c: Candidate
       // observed* are written by touchSource after the decision, so the first observation is "new".
       observedDueAt: null,
       observedLateDueAt: null,
+      observedLateAllDay: null,
       observedReleaseAt: null,
       observedDateStatus: null,
       confidence: c.confidence,
@@ -406,6 +409,7 @@ async function touchSource(tx: DB, source: TaskSource, c: Candidate, now: Date) 
     observedTitle: c.title,
     observedDueAt: d(c.dueAt),
     observedLateDueAt: d(c.lateDueAt),
+    observedLateAllDay: c.lateDueAt ? !!c.lateAllDay : null,
     observedReleaseAt: d(c.releaseAt),
     observedDateStatus: c.dateStatus,
     evidence: c.evidence,
@@ -436,6 +440,7 @@ async function createTask(tx: DB, userId: string, c: Candidate, title: string, c
       dueAt: d(c.dueAt),
       endAt: d(c.endAt),
       lateDueAt: d(c.lateDueAt),
+      lateAllDay: !!c.lateDueAt && !!c.lateAllDay,
       allDay: c.allDay ?? false,
       timezone: c.timezone ?? state.timezone,
       dateStatus: c.dateStatus,
@@ -587,7 +592,10 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     patch.dueAt = null;
     patch.dateStatus = "tbd";
     patch.dateText = c.dateText ?? null;
-    if (!c.lateDueAt && source.observedLateDueAt) patch.lateDueAt = null;
+    if (!c.lateDueAt && source.observedLateDueAt) {
+      patch.lateDueAt = null;
+      patch.lateAllDay = false;
+    }
     await recordChange(tx, userId, task, "due_at", old.toISOString(), null, source, c, now);
     out.applied.push(`due date removed (was ${fmtDue(old, tz, task.allDay)})`);
     if (opts.notify && task.status !== "done") {
@@ -650,8 +658,22 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     const ownerAuth = owner ? SOURCE_AUTHORITY[owner.sourceType as SourceType] : 0;
     if (lateObsChanged && (!task.lateDueAt || inAuth >= ownerAuth || STRUCTURED_SOURCES.includes(c.sourceType))) {
       await recordChange(tx, userId, task, "late_due_at", task.lateDueAt?.toISOString() ?? null, incomingLate.toISOString(), source, c, now);
-      out.applied.push(`late deadline → ${fmtDue(incomingLate, tz)}`);
+      out.applied.push(`late deadline → ${fmtDue(incomingLate, tz, !!c.lateAllDay)}`);
       patch.lateDueAt = incomingLate;
+      patch.lateAllDay = !!c.lateAllDay;
+    }
+  } else if (
+    incomingLate && !!c.lateAllDay !== task.lateAllDay
+    // Like a moved late deadline, only when what this source says changed: a student's own choice stays.
+    && (!knownSource || !sameInstant(source.observedLateDueAt, incomingLate) || source.observedLateAllDay !== !!c.lateAllDay)
+    && !(await lateEditedByStudent(tx, task.id))
+  ) {
+    // The same late deadline, stated with a different precision. A stated time confirms a date-only late
+    // deadline; a date with no time stops showing a time no source states.
+    const timedElsewhere = sources.some((s) => s.id !== source.id && !s.removedAt && sameInstant(s.observedLateDueAt, incomingLate) && s.observedLateAllDay !== true);
+    if (!c.lateAllDay || !timedElsewhere) {
+      patch.lateAllDay = !!c.lateAllDay;
+      out.applied.push(c.lateAllDay ? `late deadline has no stated time: ${fmtDue(incomingLate, tz, true)}` : `late deadline time confirmed: ${fmtDue(incomingLate, tz)}`);
     }
   }
 
@@ -689,6 +711,13 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   patch.lastSyncedAt = now;
   await saveTask(tx, task, patch, now);
   return out;
+}
+
+/** The student set or cleared this task's late deadline themselves. */
+async function lateEditedByStudent(tx: DB, taskId: string): Promise<boolean> {
+  const [row] = await tx.select({ id: taskChanges.id }).from(taskChanges)
+    .where(and(eq(taskChanges.taskId, taskId), eq(taskChanges.field, "late_due_at"), eq(taskChanges.kind, "user"))).limit(1);
+  return !!row;
 }
 
 async function saveTask(tx: DB, task: Task, patch: Partial<Task>, now: Date) {

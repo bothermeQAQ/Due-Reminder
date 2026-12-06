@@ -141,7 +141,7 @@ function SourceItem({ s, tz }: { s: SourceDTO; tz: string }) {
       {s.observedDueAt && (
         <p className="mt-1 text-small text-ink-2 tnum">
           Says due {fmtDate(s.observedDueAt, tz)}
-          {s.observedLateDueAt ? ` · late until ${fmtDate(s.observedLateDueAt, tz)}` : ""}
+          {s.observedLateDueAt ? ` · late until ${fmtDate(s.observedLateDueAt, tz, { allDay: s.observedLateAllDay })}` : ""}
         </p>
       )}
       {s.evidence && <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-2">{s.evidence}</blockquote>}
@@ -383,7 +383,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                 )}
                 {!exam && (
                   <Row label="Late until">
-                    <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}`} label="Late deadline" value={t.lateDueAt} tz={tz} allDay={false} allowClear onCommit={(iso) => save({ lateDueAt: iso }, { lateDueAt: t.lateDueAt })} />
+                    <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}-${t.lateAllDay}`} label="Late deadline" value={t.lateDueAt} tz={tz} allDay={t.lateAllDay} allowClear onCommit={(iso, allDay) => save({ lateDueAt: iso, lateAllDay: allDay }, { lateDueAt: t.lateDueAt, lateAllDay: t.lateAllDay })} />
                   </Row>
                 )}
                 <Row label="Reminders">

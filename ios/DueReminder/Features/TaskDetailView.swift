@@ -159,7 +159,7 @@ struct TaskDetailView: View {
                 .buttonStyle(.plain)
             }
             if editingDate { DateEditor(task: t) { editingDate = false } }
-            if let late = ISO.date(t.lateDueAt) { row("Late until") { Text(clock.full(late)).monospacedDigit() } }
+            if let late = t.lateDate(in: clock) { row("Late until") { Text(clock.full(late, allDay: t.lateAllDay == true)).monospacedDigit() } }
             if t.isExamLike, let s = ISO.date(t.startAt) {
                 row("Time") { Text("\(clock.full(s))\(ISO.date(t.endAt).map { " – \(clock.time($0))" } ?? "")").monospacedDigit() }
             }
@@ -255,7 +255,7 @@ struct TaskDetailView: View {
                 }
                 if let label = s.sourceLabel { Text(label).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1) }
                 if let due = ISO.date(s.observedDueAt) {
-                    Text("Says due \(clock.full(due))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.full($0))" } ?? "")")
+                    Text("Says due \(clock.full(due))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.full($0, allDay: s.observedLateAllDay == true))" } ?? "")")
                         .font(.drSmall).foregroundStyle(DR.ink2).monospacedDigit()
                 }
                 if let e = s.evidence {

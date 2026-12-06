@@ -64,6 +64,7 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
       extractor: "semantic" as const,
       releaseAt: o.release ? toIso(at(o.release, zone, false).at) : null,
       lateDueAt: o.late ? toIso(at(o.late, zone, false).at) : null,
+      ...(o.late && at(o.late, zone, false).allDay && { lateAllDay: true }),
       intent: o.lifecycle === "cancelled" ? ("cancellation" as const) : o.change ? (o.change.kind === "cancellation" ? ("cancellation" as const) : ("change" as const)) : undefined,
     };
   };

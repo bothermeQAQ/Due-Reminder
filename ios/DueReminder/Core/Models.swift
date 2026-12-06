@@ -30,6 +30,8 @@ struct TaskItem: Codable, Hashable, Identifiable {
     var dueAt: String?
     var endAt: String?
     var lateDueAt: String?
+    /// The late deadline has a date but no time (lateDueAt is the end of that day). Servers before 1.2 leave it out.
+    var lateAllDay: Bool?
     var allDay: Bool
     var timezone: String
     var dateStatus: String
@@ -91,6 +93,8 @@ struct SourceItem: Codable, Hashable, Identifiable {
     let observedTitle: String?
     let observedDueAt: String?
     let observedLateDueAt: String?
+    /// The source gave its late deadline as a date with no time. Servers before 1.2 leave it out.
+    let observedLateAllDay: Bool?
     let confidence: Double
     let firstSeenAt: String
     let lastSeenAt: String
