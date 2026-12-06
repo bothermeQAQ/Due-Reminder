@@ -67,7 +67,7 @@ function ReviewInner() {
                   {c.taskTitle ?? "Task"}
                 </button>
                 <p className="mt-0.5 text-small text-ink-2 tnum">
-                  Now {fmtChangeValue(c.field, c.currentValue, tz)} · {SOURCE_NAMES[c.sourceType ?? ""] ?? "another source"} says {fmtChangeValue(c.field, c.proposedValue, tz)}
+                  Now {fmtChangeValue(c.field, c.currentValue, tz, c.currentAllDay, c.timezone)} · {SOURCE_NAMES[c.sourceType ?? ""] ?? "another source"} says {fmtChangeValue(c.field, c.proposedValue, tz, c.proposedAllDay, c.timezone)}
                 </p>
                 {c.evidence && <p className="mt-0.5 text-small text-ink-3">“{c.evidence}”</p>}
                 <p className="mt-0.5 text-meta text-ink-3">{c.reason}</p>

@@ -214,13 +214,17 @@ struct TodayView: View {
         let clock = model.clock
         if c.field == "lifecycle" { return c.newValue == "cancelled" ? "Cancelled" : c.newValue == "removed_at_source" ? "Removed at the source" : "Restored" }
         let what = c.field == "late_due_at" ? "Late deadline" : "Due date"
-        let fmt = { (s: String?) -> String in ISO.date(s).map { clock.full($0, now: now) } ?? (s ?? "none") }
-        if c.oldValue == nil, c.newValue != nil { return "\(what) set: \(fmt(c.newValue))" }
+        let oldAllDay = c.oldAllDay == true, newAllDay = c.newAllDay == true
+        let fmt = { (s: String?, allDay: Bool) -> String in ISO.date(s).map { clock.deadline($0, allDay: allDay, zone: c.timezone, now: now) } ?? (s ?? "none") }
+        if c.oldValue == nil, c.newValue != nil { return "\(what) set: \(fmt(c.newValue, newAllDay))" }
         if c.newValue == nil { return "\(what) removed" }
-        if let a = ISO.date(c.oldValue), let b = ISO.date(c.newValue), clock.format(a, "yyyy HH:mm") == clock.format(b, "yyyy HH:mm") {
-            return "\(what) · \(clock.format(a, "MMM d")) → \(clock.format(b, "MMM d, h:mm a"))"
+        // A date with no time is named by its day where the task is; a stated time where the student is.
+        let zoned = { (allDay: Bool) -> Clock in allDay ? (c.timezone.flatMap { TimeZone(identifier: $0) }.map { Clock($0) } ?? clock) : clock }
+        if let a = ISO.date(c.oldValue), let b = ISO.date(c.newValue), oldAllDay == newAllDay,
+           zoned(oldAllDay).format(a, "yyyy HH:mm") == zoned(newAllDay).format(b, "yyyy HH:mm") {
+            return "\(what) · \(zoned(oldAllDay).format(a, "MMM d")) → \(zoned(newAllDay).format(b, newAllDay ? "MMM d" : "MMM d, h:mm a"))"
         }
-        return "\(c.field == "late_due_at" ? "Late deadline" : "Due") \(fmt(c.oldValue)) → \(fmt(c.newValue))"
+        return "\(c.field == "late_due_at" ? "Late deadline" : "Due") \(fmt(c.oldValue, oldAllDay)) → \(fmt(c.newValue, newAllDay))"
     }
 
     private func load() async {

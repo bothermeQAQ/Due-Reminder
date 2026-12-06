@@ -22,14 +22,16 @@ function MarginHeading({ children }: { children: React.ReactNode }) {
 function changeText(c: DashboardDTO["recentChanges"][number], tz: string): string {
   if (c.field === "lifecycle") return c.newValue === "cancelled" ? "Cancelled" : c.newValue === "removed_at_source" ? "Removed at the source" : "Restored";
   const what = c.field === "late_due_at" ? "Late deadline" : "Due date";
-  if (c.oldValue === null && c.newValue !== null) return `${what} set: ${fmtChangeValue(c.field, c.newValue, tz)}`;
+  const value = (v: string | null, allDay: boolean) => fmtChangeValue(c.field, v, tz, allDay, c.timezone);
+  if (c.oldValue === null && c.newValue !== null) return `${what} set: ${value(c.newValue, c.newAllDay)}`;
   if (c.newValue === null) return `${what} removed`;
-  const before = DateTime.fromISO(c.oldValue ?? "", { zone: tz });
-  const after = DateTime.fromISO(c.newValue, { zone: tz });
-  if (before.isValid && after.isValid && before.year === after.year && before.toFormat("HH:mm") === after.toFormat("HH:mm")) {
-    return `${what} · ${before.toFormat("LLL d")} → ${after.toFormat("LLL d, h:mm a")}`;
+  // A date with no time is named by its day where the task is; a stated time where the student is.
+  const before = DateTime.fromISO(c.oldValue ?? "", { zone: c.oldAllDay ? c.timezone : tz });
+  const after = DateTime.fromISO(c.newValue, { zone: c.newAllDay ? c.timezone : tz });
+  if (before.isValid && after.isValid && before.year === after.year && c.oldAllDay === c.newAllDay && before.toFormat("HH:mm") === after.toFormat("HH:mm")) {
+    return `${what} · ${before.toFormat("LLL d")} → ${after.toFormat(c.newAllDay ? "LLL d" : "LLL d, h:mm a")}`;
   }
-  return `${c.field === "late_due_at" ? "Late deadline" : "Due"} ${fmtChangeValue(c.field, c.oldValue, tz)} → ${fmtChangeValue(c.field, c.newValue, tz)}`;
+  return `${c.field === "late_due_at" ? "Late deadline" : "Due"} ${value(c.oldValue, c.oldAllDay)} → ${value(c.newValue, c.newAllDay)}`;
 }
 
 function SourcesHealth({ d }: { d: DashboardDTO }) {

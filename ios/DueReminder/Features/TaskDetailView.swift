@@ -97,7 +97,7 @@ struct TaskDetailView: View {
         }
         .listRowSeparator(.hidden)
         if !d.conflicts.isEmpty {
-            ForEach(d.conflicts.filter { $0.status == "pending" }) { c in conflict(c) }
+            ForEach(d.conflicts.filter { $0.status == "pending" }) { c in conflict(c, zone: t.timezone) }
         }
     }
 
@@ -118,11 +118,11 @@ struct TaskDetailView: View {
         Task { await model.update(t, ["title": new], message: "Title saved") }
     }
 
-    private func conflict(_ c: ConflictItem) -> some View {
+    private func conflict(_ c: ConflictItem, zone: String) -> some View {
         let clock = model.clock
         return VStack(alignment: .leading, spacing: 8) {
             Text("Sources disagree about the \(fieldLabels[c.field]?.lowercased() ?? c.field).").font(.drSmall.weight(.medium))
-            Text("Now: \(value(c.field, c.currentValue, clock)) · \(c.sourceType.map(SourceNames.name) ?? "Another source") says \(value(c.field, c.proposedValue, clock))")
+            Text("Now: \(value(c.field, c.currentValue, clock, allDay: c.currentAllDay == true, zone: zone)) · \(c.sourceType.map(SourceNames.name) ?? "Another source") says \(value(c.field, c.proposedValue, clock, allDay: c.proposedAllDay == true, zone: zone))")
                 .font(.drSmall).foregroundStyle(DR.ink2)
             if let e = c.evidence { Text("“\(e)”").font(.drMeta).foregroundStyle(DR.ink3) }
             HStack {
@@ -159,7 +159,7 @@ struct TaskDetailView: View {
                 .buttonStyle(.plain)
             }
             if editingDate { DateEditor(task: t) { editingDate = false } }
-            if let late = ISO.date(t.lateDueAt) { row("Late until") { Text(clock.full(late)).monospacedDigit() } }
+            if let late = t.lateDate(in: clock) { row("Late until") { Text(clock.full(late, allDay: t.lateAllDay == true)).monospacedDigit() } }
             if t.isExamLike, let s = ISO.date(t.startAt) {
                 row("Time") { Text("\(clock.full(s))\(ISO.date(t.endAt).map { " – \(clock.time($0))" } ?? "")").monospacedDigit() }
             }
@@ -255,7 +255,7 @@ struct TaskDetailView: View {
                 }
                 if let label = s.sourceLabel { Text(label).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1) }
                 if let due = ISO.date(s.observedDueAt) {
-                    Text("Says due \(clock.full(due))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.full($0))" } ?? "")")
+                    Text("Says due \(clock.deadline(due, allDay: s.observedAllDay == true, zone: d.task.timezone))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.deadline($0, allDay: s.observedLateAllDay == true, zone: d.task.timezone))" } ?? "")")
                         .font(.drSmall).foregroundStyle(DR.ink2).monospacedDigit()
                 }
                 if let e = s.evidence {
@@ -288,7 +288,7 @@ struct TaskDetailView: View {
         }
         ForEach(d.changes) { c in
             VStack(alignment: .leading, spacing: 3) {
-                (Text(fieldLabels[c.field] ?? c.field).fontWeight(.medium) + Text("  \(value(c.field, c.oldValue, clock)) → \(value(c.field, c.newValue, clock))").foregroundStyle(DR.ink2))
+                (Text(fieldLabels[c.field] ?? c.field).fontWeight(.medium) + Text("  \(value(c.field, c.oldValue, clock, allDay: c.oldAllDay == true, zone: d.task.timezone)) → \(value(c.field, c.newValue, clock, allDay: c.newAllDay == true, zone: d.task.timezone))").foregroundStyle(DR.ink2))
                     .font(.drSmall)
                 Text("\(c.kind == "user" ? "You" : c.sourceType.map(SourceNames.name) ?? c.kind) · \(ISO.date(c.changedAt).map { clock.full($0) } ?? "")")
                     .font(.drMeta).foregroundStyle(DR.ink3)
@@ -298,10 +298,10 @@ struct TaskDetailView: View {
         }
     }
 
-    private func value(_ field: String, _ v: String?, _ clock: Clock) -> String {
+    /// allDay: a deadline that is a date with no time, named by its day in `zone` (the task's).
+    private func value(_ field: String, _ v: String?, _ clock: Clock, allDay: Bool = false, zone: String? = nil) -> String {
         guard let v else { return "none" }
-        if field.hasSuffix("_at"), let d = ISO.date(v) { return clock.full(d) }
-        if let d = ISO.date(v) { return clock.full(d) }
+        if let d = ISO.date(v) { return clock.deadline(d, allDay: allDay, zone: zone) }
         return v.replacingOccurrences(of: "_", with: " ")
     }
 

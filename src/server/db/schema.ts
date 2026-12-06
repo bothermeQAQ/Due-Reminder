@@ -352,6 +352,8 @@ export const tasks = pgTable(
     endAt: ts("end_at"),
     lateDueAt: ts("late_due_at"),
     allDay: boolean("all_day").notNull().default(false),
+    /** The late deadline's source gave a date but no time; lateDueAt is the end of that day. */
+    lateAllDay: boolean("late_all_day").notNull().default(false),
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
     dateStatus: text("date_status").notNull().default("confirmed"),
     /** Human text for dates that could not be resolved ("Week 5", "TBD"). */
@@ -415,7 +417,11 @@ export const taskSources = pgTable(
     evidenceAt: ts("evidence_at"),
     observedTitle: text("observed_title"),
     observedDueAt: ts("observed_due_at"),
+    /** The source gave its due date with no time. Null: no due date observed. */
+    observedAllDay: boolean("observed_all_day"),
     observedLateDueAt: ts("observed_late_due_at"),
+    /** The source gave its late deadline as a date with no time. Null: no late deadline observed. */
+    observedLateAllDay: boolean("observed_late_all_day"),
     observedReleaseAt: ts("observed_release_at"),
     observedDateStatus: text("observed_date_status"),
     confidence: real("confidence").notNull().default(1),
@@ -444,6 +450,9 @@ export const taskChanges = pgTable(
     field: text("field").notNull(),
     oldValue: text("old_value"),
     newValue: text("new_value"),
+    /** For a deadline field: the old or new value is a date with no time. */
+    oldAllDay: boolean("old_all_day"),
+    newAllDay: boolean("new_all_day"),
     /** auto | user | conflict_resolved */
     kind: text("kind").notNull().default("auto"),
     sourceType: text("source_type"),
@@ -468,6 +477,9 @@ export const taskConflicts = pgTable(
     field: text("field").notNull(),
     currentValue: text("current_value"),
     proposedValue: text("proposed_value"),
+    /** For a deadline: the current or proposed value is a date with no time. */
+    currentAllDay: boolean("current_all_day"),
+    proposedAllDay: boolean("proposed_all_day"),
     sourceId: uuid("source_id"),
     sourceType: text("source_type"),
     evidence: text("evidence"),

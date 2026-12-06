@@ -97,14 +97,14 @@ export function exceptionNote(t: TaskDTO, tz: string, now: number): { text: stri
   if (t.pendingConflicts > 0) return { text: "Sources disagree", tone: "warn" };
   const at = eventTime(t);
   if (!isComplete(t) && isOverdue(t, now) && at !== null) {
-    if (t.lateDueAt && Date.parse(t.lateDueAt) > now) return { text: `Late until ${DateTime.fromISO(t.lateDueAt, { zone: tz }).toFormat("ccc h:mm a")}`, tone: "danger" };
+    if (t.lateDueAt && Date.parse(t.lateDueAt) > now) return { text: `Late until ${DateTime.fromISO(t.lateDueAt, { zone: t.lateAllDay && t.timezone ? t.timezone : tz }).toFormat(t.lateAllDay ? "ccc" : "ccc h:mm a")}`, tone: "danger" };
     return { text: "Overdue", tone: "danger" };
   }
   if (t.recentChange && t.recentChange.field === "due_at" && t.recentChange.from) {
-    const from = DateTime.fromISO(t.recentChange.from, { zone: tz });
+    const from = DateTime.fromISO(t.recentChange.from, { zone: t.recentChange.fromAllDay && t.timezone ? t.timezone : tz });
     return { text: `Moved from ${from.toFormat("ccc LLL d")}`, tone: "warn" };
   }
-  if (!isComplete(t) && t.lateDueAt && at !== null && at > now) return { text: `Late OK until ${DateTime.fromISO(t.lateDueAt, { zone: tz }).toFormat("ccc LLL d")}`, tone: "plain" };
+  if (!isComplete(t) && t.lateDueAt && at !== null && at > now) return { text: `Late OK until ${DateTime.fromISO(t.lateDueAt, { zone: t.lateAllDay && t.timezone ? t.timezone : tz }).toFormat("ccc LLL d")}`, tone: "plain" };
   if (t.dateStatus === "week_only") return { text: "Day not announced", tone: "plain" };
   if (t.dateStatus === "derived") return { text: "Date inferred", tone: "plain" };
   return null;

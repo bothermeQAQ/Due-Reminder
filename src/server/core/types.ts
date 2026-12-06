@@ -99,6 +99,8 @@ export const candidateSchema = z.object({
   endAt: z.string().datetime({ offset: true }).nullish(),
   lateDueAt: z.string().datetime({ offset: true }).nullish(),
   allDay: z.boolean().optional(),
+  /** The late deadline's source gave a date but no time: lateDueAt holds the end of that day (as allDay does for dueAt). */
+  lateAllDay: z.boolean().optional(),
   timezone: z.string().max(64).optional(),
   dateStatus: z.enum(DATE_STATUSES),
   dateText: z.string().max(200).nullish(),
