@@ -1,13 +1,13 @@
 {
  "label": "rules-1.2.1",
  "root": ".",
- "commit": "7588ba8 + uncommitted changes",
- "ranAt": "2026-12-07T00:26:46.290Z",
+ "commit": "a38e84b + uncommitted changes",
+ "ranAt": "2026-12-07T00:41:03.893Z",
  "kind": "measured",
  "cases": [
   {
    "id": "berkeley-stat243-fa26",
-   "split": "heldout",
+   "split": "dev",
    "sourceType": "web",
    "difficulty": "hard",
    "institution": "UC Berkeley",

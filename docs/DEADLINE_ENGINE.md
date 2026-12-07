@@ -143,6 +143,9 @@ answer cut off at the output limit is a failure, never a result, and is not aske
 - every quote must appear in the cited document (table headers included); items without valid
   evidence are dropped;
 - items whose evidence addresses the model ("ignore previous instructions") are dropped;
+- an optional item of no work type that is only a time slot on one day (a workshop, a help session),
+  with nothing to hand in and no credit in its quotes, is a session to attend, not a deadline, and is
+  dropped;
 - a time must appear in the item's evidence, or in a quoted course-wide rule that covers the item's
   day; a meeting time needs that meeting. Relative items are checked the same way;
 - an explicit date the evidence doesn't support becomes unresolved; a year outside the term is

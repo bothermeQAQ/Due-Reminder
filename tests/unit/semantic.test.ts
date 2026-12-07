@@ -223,6 +223,31 @@ describe("validation of model output", () => {
     expect(v.issues.map((i) => i.code)).not.toEqual(expect.arrayContaining(["conflict"]));
   });
 
+  it("doesn't take an optional session to attend for work with a deadline", () => {
+    const src = doc(
+      [
+        "Fri Oct 2: (Optional) Intro to Git workshop at the library, 3-4 pm",
+        "Wed Oct 7: Optional office-hours style help session, 5-6 pm",
+        "Fri Oct 9: (Optional) Career fair, 1-3 pm. Attend and submit a short reflection for extra credit.",
+        "Fri Oct 16: Optional practice problems due at 5 pm.",
+        "Mon Oct 19: Guest lecture, 2-3 pm (attendance required).",
+      ].join("\n"),
+    );
+    const slot = (id: string, title: string, date: string, from: string, to: string, quote: string, over: Record<string, unknown> = {}) =>
+      ob({ id, title, kind: "other", requirement: "optional", precision: "datetime", schedule: { type: "point", due: { date, time: from, timeBasis: "stated" }, end: { date, time: to, timeBasis: "stated" } }, evidence: [{ document: "D1", quote }], ...over });
+    const workshop = slot("w", "Intro to Git workshop", "2026-10-02", "15:00", "16:00", "Fri Oct 2: (Optional) Intro to Git workshop at the library, 3-4 pm");
+    const help = slot("h", "Help session", "2026-10-07", "17:00", "18:00", "Wed Oct 7: Optional office-hours style help session, 5-6 pm");
+    const fair = slot("c", "Career fair reflection", "2026-10-09", "13:00", "15:00", "Fri Oct 9: (Optional) Career fair, 1-3 pm. Attend and submit a short reflection for extra credit.");
+    const practice = ob({ id: "p", title: "Practice problems", kind: "homework", requirement: "optional", precision: "datetime", schedule: { type: "point", due: { date: "2026-10-16", time: "17:00", timeBasis: "stated" } }, evidence: [{ document: "D1", quote: "Fri Oct 16: Optional practice problems due at 5 pm." }] });
+    const guest = slot("g", "Guest lecture", "2026-10-19", "14:00", "15:00", "Mon Oct 19: Guest lecture, 2-3 pm (attendance required).", { requirement: "required" });
+    const v = validateExtraction(result([workshop, help, fair, practice, guest]), [src], vctx);
+    // Sessions a student may attend, with nothing to hand in, aren't deadlines; optional work and
+    // extra credit still are, and so is anything the source requires.
+    expect(v.obligations.map((o) => o.id).sort()).toEqual(["c", "g", "p"]);
+    expect(v.issues.filter((i) => i.code === "not_an_obligation").map((i) => i.item).sort()).toEqual(["h", "w"]);
+    expect(v.dropped).toBe(2);
+  });
+
   it("finds a quote in a table's header, where the source states a due time for the rows below", () => {
     const header = ["Week", "Assignments are due a week later on Mondays at 11:59PM."];
     const table: SourceDocument = { id: "D1", url: "https://example.edu/course", title: "Course", blocks: [{ text: "1 | MA 1 (due Oct. 5th)", kind: "table_row", cells: ["1", "MA 1 (due Oct. 5th)"], header }] };

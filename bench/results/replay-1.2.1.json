@@ -1,13 +1,13 @@
 {
  "label": "replay-1.2.1",
  "root": ".",
- "commit": "7588ba8 + uncommitted changes",
- "ranAt": "2026-12-07T00:26:47.155Z",
+ "commit": "a38e84b + uncommitted changes",
+ "ranAt": "2026-12-07T00:41:04.651Z",
  "kind": "measured",
  "cases": [
   {
    "id": "berkeley-stat243-fa26",
-   "split": "heldout",
+   "split": "dev",
    "sourceType": "web",
    "difficulty": "hard",
    "institution": "UC Berkeley",
@@ -4038,7 +4038,7 @@
   "cases": [
    {
     "id": "berkeley-stat243-fa26",
-    "split": "heldout",
+    "split": "dev",
     "sourceType": "web",
     "difficulty": "hard",
     "institution": "UC Berkeley",
@@ -4048,9 +4048,9 @@
      "required": 23,
      "found": 32,
      "requiredFound": 23,
-     "produced": 41,
+     "produced": 39,
      "ignored": 7,
-     "falsePositives": 2,
+     "falsePositives": 0,
      "dated": 32,
      "dateCorrect": 32,
      "dateWrong": 0,
@@ -4067,8 +4067,8 @@
      "nonRequired": 9,
      "nonRequiredMarked": 9,
      "confidentErrors": 0,
-     "confidentPhantoms": 2,
-     "trusted": 40
+     "confidentPhantoms": 0,
+     "trusted": 38
     },
     "items": [
      {
@@ -4788,19 +4788,6 @@
       "trusted": true
      },
      {
-      "title": "Event 1: Library Introduction to LaTeX with Overleaf session",
-      "due": "2026-08-28 13:00",
-      "status": "confirmed",
-      "confidence": 0.9,
-      "extractor": "semantic",
-      "requirement": "optional",
-      "warnings": [
-       "Optional."
-      ],
-      "ignored": false,
-      "trusted": true
-     },
-     {
       "title": "Lab 1",
       "due": "2026-09-04",
       "status": "time_assumed",
@@ -4812,19 +4799,6 @@
        "Date taken from the schedule row."
       ],
       "ignored": true,
-      "trusted": true
-     },
-     {
-      "title": "Event 2: Library Introduction to LaTeX with Overleaf session",
-      "due": "2026-09-09 12:00",
-      "status": "confirmed",
-      "confidence": 0.9,
-      "extractor": "semantic",
-      "requirement": "optional",
-      "warnings": [
-       "Optional."
-      ],
-      "ignored": false,
       "trusted": true
      },
      {
@@ -4906,15 +4880,24 @@
      "ms": 74933,
      "validation": {
       "received": 41,
-      "kept": 41,
-      "dropped": 0,
-      "issues": []
+      "kept": 39,
+      "dropped": 2,
+      "issues": [
+       {
+        "code": "not_an_obligation",
+        "message": "\"Event 1: Library Introduction to LaTeX with Overleaf session\" is an optional session, not work with a deadline."
+       },
+       {
+        "code": "not_an_obligation",
+        "message": "\"Event 2: Library Introduction to LaTeX with Overleaf session\" is an optional session, not work with a deadline."
+       }
+      ]
      },
      "replayed": true
     },
     "alone": {
      "id": "berkeley-stat243-fa26",
-     "split": "heldout",
+     "split": "dev",
      "sourceType": "web",
      "difficulty": "hard",
      "institution": "UC Berkeley",
@@ -4924,9 +4907,9 @@
       "required": 23,
       "found": 32,
       "requiredFound": 23,
-      "produced": 41,
+      "produced": 39,
       "ignored": 7,
-      "falsePositives": 2,
+      "falsePositives": 0,
       "dated": 32,
       "dateCorrect": 32,
       "dateWrong": 0,
@@ -4943,8 +4926,8 @@
       "nonRequired": 9,
       "nonRequiredMarked": 9,
       "confidentErrors": 0,
-      "confidentPhantoms": 2,
-      "trusted": 40
+      "confidentPhantoms": 0,
+      "trusted": 38
      },
      "items": [
       {
@@ -5621,19 +5604,6 @@
        "trusted": true
       },
       {
-       "title": "Event 1: Library Introduction to LaTeX with Overleaf session",
-       "due": "2026-08-28 13:00",
-       "status": "confirmed",
-       "confidence": 0.9,
-       "extractor": "semantic",
-       "requirement": "optional",
-       "warnings": [
-        "Optional."
-       ],
-       "ignored": false,
-       "trusted": true
-      },
-      {
        "title": "Lab 1: Using Git and Quarto and problem set submission",
        "due": "2026-09-04",
        "status": "time_assumed",
@@ -5642,19 +5612,6 @@
        "requirement": "required",
        "warnings": [],
        "ignored": true,
-       "trusted": true
-      },
-      {
-       "title": "Event 2: Library Introduction to LaTeX with Overleaf session",
-       "due": "2026-09-09 12:00",
-       "status": "confirmed",
-       "confidence": 0.9,
-       "extractor": "semantic",
-       "requirement": "optional",
-       "warnings": [
-        "Optional."
-       ],
-       "ignored": false,
        "trusted": true
       },
       {

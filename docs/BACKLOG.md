@@ -31,7 +31,6 @@ From the held-out cases ([bench/RESULTS.md](../bench/RESULTS.md#known-gaps-from-
 - Labs due "10 minutes before the next lab" (section-specific) get the lab session's date at low confidence instead of no date.
 - A time inside a series sentence ("every Friday at 4pm") isn't attached by the rules; AI readings attach it.
 - Stony Brook MAT 125: one midterm gets the wrong row date at full confidence (the one confident rules error in 1.2.1).
-- UC Berkeley Stat 243, AI with rules: two optional library LaTeX sessions are added as optional tasks with no deadline behind them.
 
 ## Deferred
 

@@ -49,6 +49,7 @@ export interface ValidationIssue {
     | "skip_unsupported"
     | "change_unsupported"
     | "cancellation_unsupported"
+    | "not_an_obligation"
     | "truncated";
   item?: string;
   message: string;
@@ -150,6 +151,8 @@ function dayInEvidence(date: string, evidence: string, dctx: DateContext): boole
 /** Words that say there is none of something, or that it is off: "no homework", "except", "cancelled", "break". */
 const SKIP_CUE = /\b(no|none|except|excluding|without|skip\w*|cancel+(?:ed|ation)?|off|break|holidays?|recess)\b/i;
 /** Words that say an item won't happen. */
+/** Words that make a session work: something to hand in, or credit for going. */
+const WORK_CUE = /\b(due|deadline|submit\w*|turn(?:ed)?\s+in|hand(?:ed)?\s+in|upload\w*|extra[- ]credit|bonus|credit|points?|graded)\b/i;
 const CANCEL_CUE = /\b(cancel+(?:ed|ation|s)?|no longer|won'?t be|will not be|not be (?:held|due|collected)|removed|dropped|no (?:homework|hw|quiz(?:zes)?|class(?:es)?|labs?|assignments?|lectures?|discussions?|sections?|exams?|problem sets?)\b)/i;
 
 /** Weeks a quote names: "Week 5", "Weeks 5 and 8", "weeks 3, 6, and 9", "Weeks 4–6". */
@@ -264,6 +267,15 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
       continue;
     }
     const ev = quotes(o);
+    // Optional sessions to attend (a workshop, a help or review session) are not obligations, as the
+    // instructions say: an optional item that is only a time slot on one day, with nothing to hand in and
+    // no credit in its quotes. Optional work, extra credit and anything required are kept.
+    const sch = o.schedule;
+    if (o.requirement === "optional" && o.kind === "other" && sch.type === "point" && sch.due.time && sch.end?.time && sch.end.date === sch.due.date && !WORK_CUE.test(ev)) {
+      dropped++;
+      issues.push({ code: "not_an_obligation", item: o.id, message: `"${o.title}" is an optional session, not work with a deadline.` });
+      continue;
+    }
     const clocks = clocksIn(ev);
     // A cancellation removes a deadline: the quotes must say so about this item.
     if ((o.lifecycle === "cancelled" || o.change?.kind === "cancellation") && !sentencesAbout(o, ev).some((x) => CANCEL_CUE.test(x))) {

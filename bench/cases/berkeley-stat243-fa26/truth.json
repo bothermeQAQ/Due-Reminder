@@ -1,6 +1,7 @@
 {
  "id": "berkeley-stat243-fa26",
- "split": "heldout",
+ "split": "dev",
+ "splitNote": "Moved from held-out to dev in 1.2.1: its documented AI result (optional library sessions added as tasks) prompted the optional-session rule in validation. First run with it held-out: results/replay-1.2.1-sessions-first.json.",
  "institution": "UC Berkeley",
  "course": "Stat 243 (Statistical Computing)",
  "discipline": "Statistics",

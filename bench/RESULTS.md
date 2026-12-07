@@ -360,23 +360,32 @@ of them was added without Review (from the code, not measured).
 
 ## 1.2.1: weeks, ranges and exclusions
 
-**Measured** on 2026-12-06 on `main` after 7588ba8 (the commit that adds this section). Raw results:
-`results/rules-1.2.1.json` and `results/replay-1.2.1.json` (the same three recorded readings as 1.2,
-run again with no request, so the held-out AI row is still Berkeley alone).
+**Measured** on 2026-12-06 on `main` after a38e84b. Raw results: `results/rules-1.2.1.json` and
+`results/replay-1.2.1.json` (the same three recorded readings as 1.2, run again with no request).
 
-**Split change.** UIUC CS 498 moved from held-out to dev: its documented result (a weekly rule that
-filled weeks the page excludes) is the bug this round fixes, so it can't stay held-out. The first run,
-with it still held-out, is in `results/rules-1.2.1-first.json` and `results/replay-1.2.1-first.json`:
-rules added 91% of dev items (63/69) and 35% of held-out items (33/93) without Review. Nothing was
-tuned on the other held-out cases.
+**Split changes.** Two cases moved from held-out to dev, because this round's fixes came from their
+documented results: UIUC CS 498 (a weekly rule that filled weeks the page excludes) and UC Berkeley
+Stat 243 (optional library sessions added as tasks). The runs before each move are kept:
+`results/rules-1.2.1-first.json`, `results/replay-1.2.1-first.json` and
+`results/replay-1.2.1-sessions-first.json`. Nothing was tuned on the other held-out cases. With both
+moves, no recorded AI reading is held-out any more.
 
-| | Precision | Optional/conditional marked | Confident errors | Added without Review (1.2 → 1.2.1) |
+Added without Review, with the splits 1.2 used (both cases still held-out):
+
+| | 1.2 | 1.2.1 |
+|---|---:|---:|
+| Rules · dev | 39% | **91%** (63/69) |
+| Rules · held-out | 20% | **35%** (33/93) |
+| **AI with rules · dev** | 76% | **92%** (45/49) |
+| **AI with rules · held-out (Berkeley)** | 71% | **97%** (38/39) |
+
+Final, with the new splits:
+
+| | Precision | Optional/conditional marked | Confident errors | Added without Review |
 |---|---:|---:|---:|---:|
-| Rules · dev | 98% | 1/11 | 0 | 39% → **92%** (76/83) |
-| Rules · held-out | 85% | 0/9 | 1 | 20% → **40%** (31/78) |
-| **AI with rules · dev** | 98% | 10/10 | **0** | 76% → **92%** (45/49) |
-| **AI with rules · held-out (Berkeley)** | 94% | 9/9 | **2** | 71% → **98%** (40/41) |
-| **AI with rules · all** | 96% | 19/19 | **2** | 73% → **94%** (85/90) |
+| Rules · dev | 97% | 1/20 | 0 | 67% (84/125) |
+| Rules · held-out | 97% | – | 1 | 64% (23/36) |
+| **AI with rules · all (dev)** | **99%** | **19/19** | **0** | **94%** (83/88) |
 
 AI with rules finds every item (100%) with the right date and time in all three cases. The rate rose
 because of what is now added, not a lower setting (still 80%):
@@ -388,17 +397,18 @@ because of what is now added, not a lower setting (still 80%):
 - A listed item that a stated rule confirms is no longer marked down (the UIUC case).
 - A series skips the weeks the source excludes, and a line that calls an item off cancels it, in the
   rules and in AI readings (see [DEADLINE_ENGINE.md](../docs/DEADLINE_ENGINE.md)).
+- An optional session to attend (an item of no work type that is only a time slot on one day, with
+  nothing to hand in and no credit in its quotes) is not taken for a deadline. It removed the two
+  confident AI errors, Berkeley's optional library LaTeX sessions; optional work and extra credit are
+  kept.
 
 What still waits in Review, by reason:
 
-- **AI with rules (5 of 90):** conditional work (3: a makeup quiz, an oral exam option, an email
+- **AI with rules (5 of 88):** conditional work (3: a makeup quiz, an oral exam option, an email
   opt-in); a date the source leaves open (2: a redemption quiz on Thanksgiving, and "Weekly Assignments
   3–8", which is not a deadline).
 - **Rules alone:** rows listed on two dates and windows (Berkeley), lab windows (NC State), row dates
   and exams listed on two days (UT Austin), one homework (UIUC).
 
-The 2 confident AI errors are Berkeley optional library sessions added as tasks with no deadline behind
-them (marked optional, so they show as optional work). The 1 confident rules error is a Stony Brook
-midterm with the wrong row date. Both cases are held-out, so they are listed in
-[BACKLOG.md](../docs/BACKLOG.md) for a general fix with a dev case first.
-
+The one confident rules error is a Stony Brook midterm with the wrong row date. That case is
+held-out, so it is listed in [BACKLOG.md](../docs/BACKLOG.md) for a general fix with a dev case first.
