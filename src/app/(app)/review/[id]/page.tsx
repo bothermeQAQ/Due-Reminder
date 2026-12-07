@@ -197,7 +197,7 @@ export default function BatchPage() {
         title={b.label.replace(/^Syllabus: /, "")}
         sub={[
           SOURCE_NAMES[b.sourceType] ?? b.sourceType,
-          `${items.length} item${items.length === 1 ? "" : "s"} found`,
+          `${items.length} item${items.length === 1 ? "" : "s"}`,
           typeof b.meta?.pages === "number" ? `${b.meta.pages} page${b.meta.pages === 1 ? "" : "s"}` : null,
           ocr.length ? `read with OCR: page ${ocr.join(", ")}` : null,
           b.referenceDate ? `relative dates from ${fmtDate(b.referenceDate, tz, { allDay: true })}` : null,

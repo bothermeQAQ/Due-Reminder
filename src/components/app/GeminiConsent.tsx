@@ -3,9 +3,12 @@
 import { useState, type ReactNode } from "react";
 import { Button, ErrorText } from "@/components/ui";
 import { api } from "@/lib/api";
-import type { SettingsDTO } from "@/lib/types";
+import { AI_NOTICE, type SettingsDTO } from "@/lib/types";
 
-/** Asked once, before any AI processing. The provider is named in the privacy policy, not here. */
+/**
+ * Asked before any AI processing, and again of anyone who said yes to an earlier notice (the server reports
+ * them as undecided). One answer counts on every device. The provider is named in the privacy policy, not here.
+ */
 export function GeminiConsent({ settings, children }: { settings: SettingsDTO; children: ReactNode }) {
   const [answered, setAnswered] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -16,7 +19,7 @@ export function GeminiConsent({ settings, children }: { settings: SettingsDTO; c
     setBusy(true);
     setError(null);
     try {
-      await api("/api/settings", { method: "PATCH", json: { allowAiProcessing: allow, aiConsentNotice: "gemini-v1" } });
+      await api("/api/settings", { method: "PATCH", json: { allowAiProcessing: allow, aiConsentNotice: AI_NOTICE } });
       setAnswered(true);
     } catch (e) {
       setError(e);
@@ -24,7 +27,7 @@ export function GeminiConsent({ settings, children }: { settings: SettingsDTO; c
   }
   return <main className="mx-auto max-w-lg space-y-5 px-6 py-12">
     <h1 className="text-[30px] font-semibold">Use AI to find deadlines?</h1>
-    <p>With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service to find deadlines.</p>
+    <p>With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service, and adds the deadlines it finds to your tasks.</p>
     <p className="text-small text-ink-2">Email requires separate permission. You can change your choice in Settings. <a className="underline" href="/privacy">Privacy policy</a></p>
     <ErrorText error={error} />
     <div className="flex flex-wrap gap-3">

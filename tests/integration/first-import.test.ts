@@ -1,9 +1,9 @@
 /**
  * Adding a course website or repository routes its items from the first sync, like every other
- * source: what the rules read with confidence becomes tasks in its course at once, and only what
- * needs the student (derived, unbounded or unclear items) waits in Review. Items the student leaves
- * out when they confirm a review stay out on later syncs. A page that names another term than the
- * student's goes to Review whole. Real snapshots: DSC 190 (GitHub) and DSC 180A (course website).
+ * source: what the rules read becomes tasks in its course at once, date-only and derived weekly
+ * items included, and only exceptions wait in Review. Items the student leaves out when they confirm
+ * a review stay out on later syncs. A page that names another term than the student's goes to Review
+ * whole. Real snapshots: DSC 190 (GitHub) and DSC 180A (course website).
  */
 import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
@@ -89,26 +89,24 @@ describe("the first sync of a course source", () => {
     expect(by["Assignment 01"]).toMatchObject({ allDay: false, dateStatus: "confirmed" });
     expect(local(by["Assignment 01"].dueAt)).toBe("Oct 6, 11:59 PM");
     expect(local(by["Assignment 05: GitHub Actions and Pre-commit Hooks"].dueAt)).toBe("Nov 3, 11:59 PM");
-    // The eight weekly quizzes the repository bounds are added. The Final Project, a day without a time
-    // the rules are less sure of, is all that waits in Review: date-only, late deadline included.
+    // The eight weekly quizzes the repository bounds are added, and so is the Final Project, a day
+    // without a time: date-only, late deadline included, with no time made up. Nothing waits in Review.
     expect(Object.keys(by).filter((t) => t.startsWith("Quiz"))).toHaveLength(8);
-    const review = (await getBatch(db, u.id, r.batchId!)).items!;
-    expect(review.map((i) => i.candidate.title)).toEqual(["Final Project"]);
-    const fp = review[0].candidate;
-    // Review names it by its day where the course is, whatever the student's own zone.
-    expect(fp).toMatchObject({ allDay: true, dateStatus: "time_assumed", lateAllDay: true, timezone: "America/Los_Angeles" });
+    expect(r).toMatchObject({ toReview: 0, batchId: null });
+    expect(by["Final Project"]).toMatchObject({ allDay: true, dateStatus: "time_assumed", lateAllDay: true, timezone: "America/Los_Angeles" });
+    expect(local(by["Final Project"].dueAt)).toBe("Dec 9, 11:59 PM");
   });
 
   it("reads the page in the course's time zone, wherever the student is", async () => {
     // A UCSD student whose own zone is New York: the site's 11:59 PM is still 11:59 PM in San Diego.
     const u = await student("Fall 2026", "America/New_York");
-    const r = await addWebSource(db, u, DSC190);
+    await addWebSource(db, u, DSC190);
     const by = Object.fromEntries((await tasksOf(u.id)).map((t) => [t.title, t]));
     expect(local(by["Assignment 01"].dueAt)).toBe("Oct 6, 11:59 PM");
     expect(by["Assignment 01"].timezone).toBe("America/Los_Angeles");
-    const fp = (await getBatch(db, u.id, r.batchId!)).items!.find((i) => i.candidate.title === "Final Project")!.candidate;
-    expect(fp.timezone).toBe("America/Los_Angeles");
-    expect(local(fp.dueAt ? new Date(fp.dueAt) : null)).toBe("Dec 9, 11:59 PM");
+    // A date-only deadline keeps its day where the course is.
+    expect(by["Final Project"].timezone).toBe("America/Los_Angeles");
+    expect(local(by["Final Project"].dueAt)).toBe("Dec 9, 11:59 PM");
   });
 
   it("a page that names another term goes to Review whole, and stays there until the student looks", async () => {
@@ -172,11 +170,17 @@ describe("tasks read in the student's zone before", () => {
 
 describe("after the student confirms a review", () => {
   it("items they left unticked don't come back on later syncs, and nothing is duplicated", async () => {
+    // A student who reviews everything, and leaves two weekly items out.
     const u = await student();
+    await db.update(s.userSettings).set({ autoImportThreshold: 1 }).where(eq(s.userSettings.userId, u.id));
     const r = await addWebSource(db, u, DSC180A);
+    expect(r.added).toBe(0);
+    for (const i of (await getBatch(db, u.id, r.batchId!)).items!.filter((i) => i.candidate.title.startsWith("Participation Assignment (")).slice(0, 2)) {
+      await updateItem(db, u.id, r.batchId!, i.id, { decision: "rejected" });
+    }
     const items = (await getBatch(db, u.id, r.batchId!)).items!;
     const unticked = items.filter((i) => i.decision !== "accepted");
-    expect(unticked.length).toBeGreaterThan(0);
+    expect(unticked).toHaveLength(2);
     await commitBatch(db, u.id, r.batchId!);
     const count = (await tasksOf(u.id)).length;
     expect(count).toBe(r.added + items.length - unticked.length);

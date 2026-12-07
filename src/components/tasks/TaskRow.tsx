@@ -73,6 +73,7 @@ export const TaskRow = memo(function TaskRow({
         due={right} dueClass={due.noTime && dateMode === "time" ? "text-ink-3" : TONE_TEXT[tn]}
         done={complete} muted={t.lifecycle !== "active"}
       >
+        {t.requirement === "optional" && !complete && <span className="text-meta text-ink-3">Optional</span>}
         {isSubmitted(t) && <span className="text-meta text-leaf">{t.submissionStatus === "graded" ? "Graded" : t.submissionStatus === "excused" ? "Excused" : "Submitted"}</span>}
         {!complete && t.submissionStatus === "missing" && <span className="text-meta text-danger">Marked missing</span>}
         {note && !complete && !(inOverdueGroup && note.text === "Overdue") && (

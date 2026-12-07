@@ -13,11 +13,10 @@ import { extractFromEmail, parseRawEmail } from "../adapters/email";
 import { parseGradescopeHtml } from "../adapters/gradescope";
 import { extractSyllabus, readPdf } from "../adapters/syllabus";
 import { ingestCandidates } from "../engine/ingest";
-import { createBatch } from "./imports";
+import { routeCandidates } from "./imports";
 import { hashPassword } from "../auth/password";
 import { randomToken } from "../security/crypto";
 import { DEMO_TZ, demoTerm, renderSyllabusPdf, sampleCanvasIcs, sampleExtensionEml, sampleGradescopeHtml, sampleSyllabus } from "../demo/samples";
-import { queueNotification } from "../notifications/queue";
 
 export async function createDemoUser(db: DB, opts: { email?: string; password?: string; persistent?: boolean } = {}): Promise<s.User> {
   const now = new Date();
@@ -56,10 +55,10 @@ async function seedDemo(db: DB, u: s.User, term: ReturnType<typeof demoTerm>, te
   const email = await parseRawEmail(sampleExtensionEml(term, now));
   const ex = extractFromEmail(email, { sourceType: "email_file", messageKey: "eml:sample-extension", timezone: DEMO_TZ, term });
   await ingestCandidates(db, u.id, ex.candidates, { notify: true });
-  // 4. Syllabus PDF sample → left in Import Review so the visitor can try the review flow.
+  // 4. Syllabus PDF sample → routed as a student's upload is: added at once, exceptions to Review.
   const pdf = await readPdf(await renderSyllabusPdf(sampleSyllabus(term)));
   const syl = extractSyllabus(pdf.blocks, { reference: DateTime.fromISO(term.startDate, { zone: DEMO_TZ }), timezone: DEMO_TZ, term, sourceType: "syllabus_pdf", fileLabel: "SAMPLE-data101-syllabus.pdf" });
-  await createBatch(db, u.id, { sourceType: "syllabus_pdf", label: "Syllabus: SAMPLE-data101-syllabus.pdf", fileName: "SAMPLE-data101-syllabus.pdf", referenceDate: new Date(term.startDate), termId, meta: { kind: "syllabus", pages: pdf.pages, demo: true, warnings: syl.warnings }, candidates: syl.candidates });
+  await routeCandidates(db, u.id, syl.candidates, { sourceType: "syllabus_pdf", label: "Syllabus: SAMPLE-data101-syllabus.pdf", bulk: true, batch: { fileName: "SAMPLE-data101-syllabus.pdf", referenceDate: new Date(term.startDate), termId, meta: { kind: "syllabus", pages: pdf.pages, demo: true, warnings: syl.warnings } } });
   // 5. A few manual tasks: one completed, one overdue.
   const manual = [
     { title: "Reading: Chapter 4", type: "reading", dueAt: local.minus({ days: 2 }).set({ hour: 23, minute: 59 }).toJSDate(), status: "open" },
@@ -73,6 +72,4 @@ async function seedDemo(db: DB, u: s.User, term: ReturnType<typeof demoTerm>, te
       .returning();
     await db.insert(s.taskSources).values({ userId: u.id, taskId: t.id, sourceType: "demo", externalId: `demo:${t.id}`, sourceLabel: "Sample", evidence: "Sample task", observedTitle: t.title, observedDueAt: t.dueAt });
   }
-  // 6. Example in-app notifications (real records, rendered by the real notification center).
-  await queueNotification(db, u.id, { kind: "test", title: "Syllabus ready to review", body: "Choose which deadlines to add.", url: "/review", dedupeKey: "demo:welcome" });
 }

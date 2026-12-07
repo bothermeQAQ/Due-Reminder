@@ -28,10 +28,11 @@ describe("public UCSD course formats", () => {
     const { blocks } = htmlToBlocks("<table><tr><th>Week<th>Participation Assignments are due on each Sunday by 11.59pm<tr><td>1<td>PA for Week 1 due on Sunday, Oct 4th</table>");
     const found = parse(blocks);
     expect(found[0]).toMatchObject({ title: "Participation Assignment 1", dueAt: "2026-10-05T06:59:00Z", allDay: false, dateStatus: "confirmed" });
-    // "Due on each Sunday" means one every week: the later Sundays follow the rule, as derived dates for review.
+    // "Due on each Sunday" means one every week: the later Sundays follow the rule across the term's weeks,
+    // as derived dates sure enough to add.
     const later = found.slice(1);
     expect(later.map((c) => c.dueAt)).toEqual(["2026-10-12T06:59:00Z", "2026-10-19T06:59:00Z", "2026-10-26T06:59:00Z", "2026-11-02T07:59:00Z", "2026-11-09T07:59:00Z", "2026-11-16T07:59:00Z", "2026-11-23T07:59:00Z", "2026-11-30T07:59:00Z"]);
-    expect(later.every((c) => c.dateStatus === "derived" && c.title.startsWith("Participation Assignment") && c.confidence < 0.5)).toBe(true);
+    expect(later.every((c) => c.dateStatus === "derived" && c.title.startsWith("Participation Assignment") && c.confidence === 0.8)).toBe(true);
   });
   it("keeps a relative late-work policy out of the task list", () => {
     expect(parse([{ text: "Assignments will not be accepted 48 hours after the due date." }])).toEqual([]);

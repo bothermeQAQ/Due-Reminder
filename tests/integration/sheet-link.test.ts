@@ -1,6 +1,6 @@
 /**
- * A linked schedule sheet is checked like a course website: the first read goes to Review, then later
- * edits sync on their own. A row with an unclear date still waits for the student.
+ * A linked schedule sheet is checked like a course website: rows it reads clearly are added at once,
+ * and later edits sync on their own. A row with an unclear date still waits for the student.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, isNotNull } from "drizzle-orm";

@@ -44,7 +44,8 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
     .filter((t) => isComplete(t) && Date.parse(t.completedAt ?? t.updatedAt) > nowMs - 3 * 86_400_000)
     .sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt))
     .slice(0, 10);
-  const needsDate = open.filter((t) => at(t) === null).slice(0, 20);
+  // A week that has ended is in the past, not waiting for a date.
+  const needsDate = open.filter((t) => at(t) === null && !isStalePast(t, nowMs)).slice(0, 20);
 
   const since = new Date(Date.now() - 14 * 86400000);
   const latest = db

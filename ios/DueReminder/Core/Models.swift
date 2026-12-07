@@ -26,6 +26,8 @@ struct TaskItem: Codable, Hashable, Identifiable {
     let id: String
     var title: String
     var type: String
+    /// required, optional or conditional, as the source says. Servers before 1.2 leave it out.
+    var requirement: String?
     var course: CourseRef?
     var description: String?
     var releaseAt: String?
@@ -325,6 +327,12 @@ struct Settings: Decodable {
     let allowAiForGmail: Bool?
     let calendarFeedPath: String?
     let capabilities: Capabilities
+}
+
+/// The AI notice this app shows. A yes counts only to the server's current notice; the server reports a yes
+/// to an earlier one as no answer, so the student is asked again on whichever device they use next.
+enum AINotice {
+    static let current = "ai-v2"
 }
 
 struct NotificationItem: Decodable, Hashable, Identifiable {

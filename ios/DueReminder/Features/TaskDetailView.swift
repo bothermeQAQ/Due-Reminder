@@ -92,7 +92,7 @@ struct TaskDetailView: View {
                         if new.contains("\n") { title = new.replacingOccurrences(of: "\n", with: ""); titleFocused = false }
                     }
                     .onChange(of: titleFocused) { _, focused in if !focused { saveTitle(t) } }
-                Text(model.isDone(t) && !t.isComplete ? "Done" : statusText(t)).font(.drSmall).foregroundStyle(model.isDone(t) ? DR.leaf : t.isOverdue() ? DR.danger : DR.ink2)
+                Text((model.isDone(t) && !t.isComplete ? "Done" : statusText(t)) + (t.requirement == "optional" ? " · Optional" : "")).font(.drSmall).foregroundStyle(model.isDone(t) ? DR.leaf : t.isOverdue() ? DR.danger : DR.ink2)
             }
         }
         .listRowSeparator(.hidden)
@@ -160,7 +160,8 @@ struct TaskDetailView: View {
             }
             if editingDate { DateEditor(task: t) { editingDate = false } }
             if let late = t.lateDate(in: clock) { row("Late until") { Text(clock.full(late, allDay: t.lateAllDay == true)).monospacedDigit() } }
-            if t.isExamLike, let s = ISO.date(t.startAt) {
+            // Only a time the source gave: not a week's start, nor midnight on a date-only exam.
+            if t.isExamLike, t.eventTime != nil, !t.allDay, let s = ISO.date(t.startAt) {
                 row("Time") { Text("\(clock.full(s))\(ISO.date(t.endAt).map { " – \(clock.time($0))" } ?? "")").monospacedDigit() }
             }
             if t.dateStatus != "confirmed" {

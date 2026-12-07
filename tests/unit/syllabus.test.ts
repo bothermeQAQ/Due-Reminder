@@ -45,10 +45,14 @@ describe("syllabus PDF (text layer)", async () => {
     expect(t["Midterm Exam"]).toMatchObject({ startAt: "2026-11-13T01:00:00Z", endAt: "2026-11-13T02:20:00Z", type: "midterm" });
     expect(t["Final Project"]).toMatchObject({ dueAt: "2026-12-19T07:59:00Z", lateDueAt: "2026-12-22T07:59:00Z" });
   });
-  it("expands 'every Sunday' into a low-confidence series across the term", () => {
+  it("expands 'every Sunday' into a series across the term's weeks, with a holiday left to the student", () => {
     const series = r.candidates.filter((c) => c.seriesKey);
     expect(series.length).toBe(10);
-    expect(series.every((c) => c.confidence < 0.5)).toBe(true);
+    const holidays = new Set((term.holidays ?? []).map((h) => h.date));
+    for (const c of series) {
+      const day = DateTime.fromISO(c.dueAt!, { zone: term.timezone }).toISODate()!;
+      expect(c.confidence).toBe(holidays.has(day) ? 0.4 : 0.8);
+    }
   });
   it("re-reading the same PDF yields identical external ids (idempotent imports)", async () => {
     const again = extractSyllabus((await readPdf(readFileSync("tests/fixtures/samples/syllabus.pdf"))).blocks, ctx);
@@ -128,6 +132,13 @@ describe("schedule rows whose table structure the PDF lost", () => {
     const t = read("Wednesday, 10/14 HW7\n13 Monday, 11/16 Worksheet12 Monday, 11/16 Project 2");
     expect(DateTime.fromISO(t["HW7"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-10-14");
     expect(DateTime.fromISO(t["Project 2"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-11-16");
+  });
+
+  it("reads a lab report as one item, not a lab and a report", () => {
+    const t = read("Problem Set 9 due Friday, December 11, 2026 at 5:00 PM. Lab report 5 due December 10, 2026.");
+    expect(Object.keys(t).sort()).toEqual(["Lab Report 5", "Problem Set 9"]);
+    expect(DateTime.fromISO(t["Lab Report 5"].dueAt!, { zone: fa26.timezone }).toISODate()).toBe("2026-12-10");
+    expect(t["Lab Report 5"].allDay).toBe(true);
   });
 
   it("does not take an instruction to hand work in for a deadline", () => {

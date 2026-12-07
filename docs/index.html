@@ -106,7 +106,7 @@
   <div class="wrap">
     <h2>The problem</h2>
     <p>A single course can publish its deadlines in five places: a Canvas calendar, a Gradescope page, a syllabus PDF, a GitHub repository and the instructor's emails. They don't always agree, and when a date changes in one place, the others don't follow. Keeping a planner accurate means rereading every source every week. Miss one extension email or one moved exam and you lose points.</p>
-    <p>Due Reminder reads each source, recognizes the same assignment across sources, and keeps one task per assignment with every source attached. When a source changes, the task records the old date, the new date and the text that changed it. When a source leaves something open, like "finals week", a day with no time, or "TBD", it stays open and goes to Review instead of being guessed.</p>
+    <p>Due Reminder reads each source, recognizes the same assignment across sources, and keeps one task per assignment with every source attached. When a source changes, the task records the old date, the new date and the text that changed it. When a source leaves something open, it stays open: a day with no time is added as that day, "Week 5" as that week, and a "TBD" waits in Review instead of being guessed.</p>
   </div>
 </section>
 
@@ -117,12 +117,12 @@
     <ol class="steps">
       <li>Open <a href="https://due-reminder.onrender.com">due-reminder.onrender.com</a> and sign in, or create an account. In setup, pick your school and term, or choose <em>Skip setup</em>.</li>
       <li>Go to <b>Sources</b> and find <b>Course websites and GitHub</b>. Paste <code>https://github.com/dsc-courses/dsc190-tools-2026-fa</code> and choose <b>Add</b>.</li>
-      <li>The eight assignments and eight weekly quizzes appear in Today, Upcoming and Calendar right away, in the course's time zone. The final project's page gives a date but no time, so it waits in <b>Review</b> as <i>Due Wed Dec 9 (no time given)</i>, with the line it came from.</li>
-      <li>Add it from <b>Review</b>. The repository is checked again for changes.</li>
+      <li>The eight assignments, eight weekly quizzes and the final project appear in Today, Upcoming and Calendar right away, in the course's time zone, and the course is created for you. The final project's page gives a date but no time, so it's added as <i>Wed Dec 9</i> with no time and its late deadline.</li>
+      <li>Open any task to see the line its date came from. The repository is checked again for changes.</li>
     </ol>
     <figure>
-      <img src="assets/github-review.png" width="1440" height="900" loading="lazy" alt="Review for the DSC 190 GitHub repository: assignments with due dates and quoted source lines, and the Final Project with its late deadline and a note that no time was given.">
-      <figcaption>The DSC 190 repository in Review. Every date quotes its source, and the final project gets no made-up due time.</figcaption>
+      <img src="assets/github-import.png" width="1440" height="900" loading="lazy" alt="All tasks for DSC 190 right after adding its GitHub repository: assignments and weekly quizzes by week, and the Final Project open beside them with the line its date came from and its late deadline.">
+      <figcaption>The DSC 190 repository, added directly. Every date quotes its source, and the final project gets no made-up due time.</figcaption>
     </figure>
   </div>
 </section>
@@ -142,15 +142,15 @@
       <div class="card"><h4>Announcements and email</h4><p>Paste an Ed, Piazza or Teams post or an instructor email, or upload <code>.eml</code> files.</p></div>
     </div>
     <figure>
-      <img src="assets/sources.png" width="1440" height="900" loading="lazy" alt="The Sources page with cards for Canvas, Gradescope, class announcements and schedule spreadsheets.">
-      <figcaption>Sources: each card says what to paste or upload.</figcaption>
+      <img src="assets/sources.png" width="1440" height="900" loading="lazy" alt="The Sources page with cards for class announcements, schedule spreadsheets and syllabi, and the DSC 190 GitHub repository with its last sync.">
+      <figcaption>Sources: each card says what to paste or upload, and a linked page shows its last sync.</figcaption>
     </figure>
 
-    <h3>2. Check what was found</h3>
-    <p>What a source states clearly is added right away. Only what needs you goes to <b>Review</b>: a week instead of a date, optional work, a likely duplicate, or a date the extractor isn't sure of. Each item shows the date it would get, the text it came from and how sure the extractor is, and you can edit it before adding it.</p>
+    <h3>2. Review only what needs you</h3>
+    <p>What a source states is added right away, syllabi included. Optional work is added and marked optional. Only what needs you goes to <b>Review</b>: a date the source hasn't announced, work that applies only to some students, a class forum post that would change a deadline, a likely duplicate, or a line the extractor can't read with confidence. Each item shows the text it came from, and you can edit it before adding it.</p>
     <figure>
-      <img src="assets/review.png" width="1440" height="900" loading="lazy" alt="Review of a sample syllabus PDF: items with dates, quoted lines, confidence, and a project proposal left unchecked because it only has a week.">
-      <figcaption>A sample syllabus in Review. The project proposal has only a week, so it isn't added unless you choose it.</figcaption>
+      <img src="assets/review.png" width="1440" height="900" loading="lazy" alt="Review of a sample syllabus after import: its other deadlines were added, and only Exam 2, whose date is TBA, waits here with the line it came from.">
+      <figcaption>A sample syllabus after import. Everything else was added; only an exam with no date yet waits in Review.</figcaption>
     </figure>
 
     <h3>3. Plan your week</h3>
@@ -180,7 +180,7 @@
       <p>The source is in <a href="https://github.com/bothermeQAQ/Due-Reminder/tree/main/ios"><code>ios/</code></a>.</p>
     </div>
     <figure>
-      <img src="assets/iphone-today.png" width="598" height="1300" loading="lazy" alt="The iPhone app's Today screen with sample courses.">
+      <img src="assets/iphone-today.png" width="598" height="1299" loading="lazy" alt="The iPhone app's Today screen with sample courses.">
     </figure>
   </div>
 </section>
@@ -191,7 +191,7 @@
     <ul>
       <li><b>Stack:</b> Next.js 16, React 19 and TypeScript, PostgreSQL with Drizzle ORM, SwiftUI for iOS. The server runs in Docker on Render.</li>
       <li><b>Pipeline:</b> a reader for each source produces candidate deadlines with their quoted text. A deterministic date engine resolves them, handling time zones, daylight saving time, academic terms, "Week 5", recurring schedules and holidays. Then the same assignment is matched across sources and every change is recorded.</li>
-      <li><b>Code does the date math.</b> Optional AI extraction runs only for students who turn it on. It can only quote and describe what a source says. Code checks every quote and date against the source and computes the dates, and what it can't confirm goes to Review. Without it, the rule-based extractor does all the work.</li>
+      <li><b>Code does the date math.</b> Optional AI extraction runs only for students who turn it on. It can only quote and describe what a source says. Code checks every quote and date against the source and computes the dates. What it confirms is added like any other source's items, and what it can't goes to Review. Without it, the rule-based extractor does all the work.</li>
       <li><b>Privacy:</b> access is read-only, feed links and tokens are encrypted at rest, and fetching is protected against server-side request forgery. There are no ads or analytics. You can export or delete your data at any time.</li>
     </ul>
 

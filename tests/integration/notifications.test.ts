@@ -82,6 +82,15 @@ describe("reminder generation & delivery", () => {
     expect(notes[0].title).toMatch(/Due in 20 hours: Homework 5 \(DSC 190\)/);
   });
 
+  it("doesn't remind about a week given instead of a day as if it started at midnight", async () => {
+    const now = new Date();
+    const start = new Date(now.getTime() + 5 * H);
+    const r = await ingestCandidates(db, userId, [{ sourceType: "syllabus_pdf", externalId: `final-${Math.random()}`, title: "Final Exam", type: "final", course: { code: "DSC 190" }, startAt: start.toISOString(), endAt: new Date(start.getTime() + 6 * 24 * H).toISOString(), allDay: true, dateStatus: "week_only", dateText: "Finals week", evidence: "Final exam during finals week.", confidence: 0.9 } as never]);
+    await generateReminders(db, now);
+    const notes = await db.select().from(s.notifications).where(and(eq(s.notifications.taskId, r.results[0].taskId!), eq(s.notifications.kind, "reminder")));
+    expect(notes).toHaveLength(0);
+  });
+
   it("stops reminding when the task is done or submitted", async () => {
     const now = new Date();
     const t1 = await seedTask(userId, new Date(now.getTime() + 5 * H), "Lab 3");

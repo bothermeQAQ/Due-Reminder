@@ -91,8 +91,9 @@ extension TaskItem {
     var isActive: Bool { lifecycle == "active" }
     var isOpen: Bool { isActive && !isComplete }
 
-    /// The moment that matters: exam start for exams, due time for everything else.
-    var eventISO: String? { isExamLike ? (startAt ?? dueAt) : dueAt }
+    /// The moment that matters: exam start for exams, due time for everything else. A week the
+    /// source gives instead of a day ("Finals week") has none: its start is not the exam's.
+    var eventISO: String? { dateStatus == "week_only" ? nil : isExamLike ? (startAt ?? dueAt) : dueAt }
     var eventTime: Date? { ISO.date(eventISO) }
 
     func isOverdue(_ now: Date = Date()) -> Bool {
@@ -101,8 +102,14 @@ extension TaskItem {
         return now.timeIntervalSince(due) <= 14 * 86_400
     }
 
+    /// The range the source gives instead of a day ("Week 5"): when it ends. Not a deadline.
+    var windowEnd: Date? { (dateStatus == "week_only" || !isExamLike) && dueAt == nil && startAt != nil ? ISO.date(endAt) : nil }
+    /// Where that range starts, for placing it in its week.
+    var windowStart: Date? { windowEnd != nil ? ISO.date(startAt) : nil }
+
+    /// Past due, not complete, but too old to be actionable; or a week or range that has ended.
     func isStalePast(_ now: Date = Date()) -> Bool {
-        guard isActive, !isComplete, let at = eventTime else { return false }
+        guard isActive, !isComplete, let at = eventTime ?? windowEnd else { return false }
         return at < now && !isOverdue(now)
     }
 
@@ -267,7 +274,8 @@ enum Grouping {
         var map: [String: (start: Date, finals: Bool, items: [TaskItem])] = [:]
         var nodate: [TaskItem] = []
         for t in list.sorted(by: byTime) {
-            guard let d = t.eventDate(in: clock) else { nodate.append(t); continue }
+            // A week the source gives instead of a day goes in that week.
+            guard let d = t.eventDate(in: clock) ?? t.windowStart else { nodate.append(t); continue }
             let finals = weeks.inFinals(d, clock: clock)
             let start: Date
             if finals, let fs = weeks.finalsStart { start = fs }
@@ -303,8 +311,9 @@ enum Grouping {
         return map.values.sorted { a, b in a.id == "none" ? false : b.id == "none" ? true : a.label < b.label }
     }
 
-    /// Shown today or later (by the day it's shown on). Undated tasks count too.
+    /// Shown today or later (by the day it's shown on). Undated tasks count too, and a week that hasn't ended.
     static func shownFromToday(_ t: TaskItem, clock: Clock, now: Date = Date()) -> Bool {
+        if let end = t.windowEnd { return end >= clock.startOfDay(now) }
         guard let d = t.eventDate(in: clock) else { return true }
         return d >= clock.startOfDay(now)
     }

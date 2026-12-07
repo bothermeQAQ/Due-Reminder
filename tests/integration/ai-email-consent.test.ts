@@ -2,6 +2,7 @@
  * Consent for semantic extraction of a student's own content, end to end through the real pipeline
  * with the test-only mock provider: what is sent, and only with the permissions the student gave.
  */
+import { AI_NOTICE } from "../../src/server/intelligence/consent";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb, createUser } from "../helpers/db";
@@ -45,7 +46,7 @@ const email = "From: TA <ta@example.edu>\nDate: Mon, 30 Nov 2026 10:00:00 -0800\
 
 async function aiUser() {
   const u = await createUser(db);
-  await db.update(s.userSettings).set({ allowAiProcessing: true }).where(eq(s.userSettings.userId, u.id));
+  await db.update(s.userSettings).set({ allowAiProcessing: true, aiNotice: AI_NOTICE, aiDecisionAt: new Date() }).where(eq(s.userSettings.userId, u.id));
   return u;
 }
 
@@ -104,7 +105,9 @@ describe("with AI help turned on", () => {
   it("requires the named disclosure for new grants, clears both grants on revocation and omits credentials from export", async () => {
     const u = await createUser(db);
     await expect(updateSettings(db, u, { allowAiProcessing: true })).rejects.toThrow("latest app");
-    await updateSettings(db, u, { allowAiProcessing: true, allowAiForGmail: true, aiConsentNotice: "gemini-v1" });
+    // The notice 1.1 shows is no longer enough: that app is told to update.
+    await expect(updateSettings(db, u, { allowAiProcessing: true, aiConsentNotice: "gemini-v1" })).rejects.toThrow("Update Due Reminder");
+    await updateSettings(db, u, { allowAiProcessing: true, allowAiForGmail: true, aiConsentNotice: AI_NOTICE });
     await importText(db, u, { kind: "email", text: email + " https://canvas.example.edu/feeds/calendars/example-secret.ics" });
     expect(mock.requests[0].input).not.toContain("example-secret");
     await db.update(s.userSettings).set({ calendarToken: "example-private-feed" }).where(eq(s.userSettings.userId, u.id));
@@ -131,7 +134,7 @@ describe("with AI help turned on", () => {
 
   it("never sends anything from the sample workspace", async () => {
     const demo = await createUser(db, undefined, { isDemo: true });
-    await db.update(s.userSettings).set({ allowAiProcessing: true, allowAiForGmail: true }).where(eq(s.userSettings.userId, demo.id));
+    await db.update(s.userSettings).set({ allowAiProcessing: true, allowAiForGmail: true, aiNotice: AI_NOTICE, aiDecisionAt: new Date() }).where(eq(s.userSettings.userId, demo.id));
     await importText(db, demo, { kind: "syllabus", text: "DEMO 101 syllabus. Homework 1 is due Friday, December 4 at 5 PM." });
     expect(mock.requests).toHaveLength(0);
   });

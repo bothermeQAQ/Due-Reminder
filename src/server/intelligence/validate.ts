@@ -19,6 +19,7 @@ import { z } from "zod";
 import { findDates, type DateContext } from "../core/dates";
 import { normalizeTitle } from "../core/normalize";
 import { parseClock, parseTimeRange } from "../core/series";
+import { weekOfDate } from "../core/terms";
 import { meetingSchema, obligationSchema, policySchema, type Evidence, type Meeting, type Obligation, type Point, type Policy } from "./contract";
 import { documentText, quoteInDocument, type SourceDocument } from "./context";
 import { CONTRACT_VERSION } from "./versions";
@@ -45,6 +46,9 @@ export interface ValidationIssue {
     | "duplicate"
     | "conflict_resolved"
     | "conflict"
+    | "skip_unsupported"
+    | "change_unsupported"
+    | "cancellation_unsupported"
     | "truncated";
   item?: string;
   message: string;
@@ -53,6 +57,11 @@ export interface ValidationIssue {
 export interface ValidatedObligation extends Obligation {
   /** Short, neutral notes for the person reviewing the item. */
   notes: string[];
+  /**
+   * Occurrences of a series the reading said were skipped, moved or cancelled, where the quotes don't
+   * show it: they stay as the rule gives them, and a person checks them.
+   */
+  unconfirmed?: Array<{ date?: string | null; week?: number | null; ordinal?: number | null }>;
   /** Must go through review whatever its confidence. */
   review: boolean;
   /** Authority of its strongest document (for later reconciliation). */
@@ -131,6 +140,41 @@ function supportedDate(point: Point, evidence: string, dctx: DateContext): { dat
   return null;
 }
 
+/** A day the evidence writes, or one inside a range it writes ("No homework Nov 23–27"). */
+function dayInEvidence(date: string, evidence: string, dctx: DateContext): boolean {
+  if (supportedDate({ date, time: null, timeBasis: "none" }, evidence, dctx)) return true;
+  const want = DateTime.fromISO(date, { zone: dctx.timezone }).startOf("day");
+  return findDates(evidence, dctx).some((d) => d.dayCertain && d.end && want >= d.at.startOf("day") && want <= d.end.startOf("day"));
+}
+
+/** Words that say there is none of something, or that it is off: "no homework", "except", "cancelled", "break". */
+const SKIP_CUE = /\b(no|none|except|excluding|without|skip\w*|cancel+(?:ed|ation)?|off|break|holidays?|recess)\b/i;
+/** Words that say an item won't happen. */
+const CANCEL_CUE = /\b(cancel+(?:ed|ation|s)?|no longer|won'?t be|will not be|not be (?:held|due|collected)|removed|dropped|no (?:homework|hw|quiz(?:zes)?|class(?:es)?|labs?|assignments?|lectures?|discussions?|sections?|exams?|problem sets?)\b)/i;
+
+/** Weeks a quote names: "Week 5", "Weeks 5 and 8", "weeks 3, 6, and 9", "Weeks 4–6". */
+function weeksIn(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of text.matchAll(/\b(?:weeks?|wks?)\.?\s*(\d{1,2}(?:\s*(?:,|and|&|or|through|to|-|–)\s*\d{1,2})*)/gi)) {
+    const parts = m[1].split(/\s*(?:,|and|&|or)\s*/i);
+    for (const part of parts) {
+      const range = part.match(/^(\d{1,2})\s*(?:through|to|-|–)\s*(\d{1,2})$/i);
+      if (range && Number(range[2]) >= Number(range[1]) && Number(range[2]) - Number(range[1]) < 15) for (let w = Number(range[1]); w <= Number(range[2]); w++) out.add(w);
+      else if (/^\d{1,2}$/.test(part)) out.add(Number(part));
+    }
+  }
+  return out;
+}
+
+/** The sentences of a quote that speak about an item: its number, or a word of its title. */
+function sentencesAbout(o: { title: string; number?: string | null }, evidence: string): string[] {
+  const words = normalizeTitle(o.title).split(" ").filter((w) => w.length >= 3 && !/^\d+$/.test(w));
+  const num = o.number ?? o.title.match(/\d+/)?.[0] ?? null;
+  return evidence
+    .split(/(?<=[.!?;])\s+|\n/)
+    .filter((x) => (num ? new RegExp(`\\b0*${num}\\b`).test(x) : false) || words.some((w) => new RegExp(`\\b${w}`, "i").test(x)));
+}
+
 export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: ValidateContext, opts: { truncated?: boolean } = {}): ValidatedExtraction {
   const issues: ValidationIssue[] = [];
   const fail = (code: ValidationIssue["code"], message: string): ValidatedExtraction => ({ ok: false, obligations: [], meetings: [], policies: [], issues: [...issues, { code, message }], dropped: 0, received: 0 });
@@ -190,6 +234,18 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
   const out: ValidatedObligation[] = [];
   let dropped = 0;
   const parsed = top.data.obligations.map((o) => obligationSchema.safeParse(o));
+  // Exam days the quotes themselves give: "no homework during midterm week" skips the week code finds
+  // one in, never a week the model names on its own.
+  const termWeek = (date: string) => (ctx.term ? weekOfDate(DateTime.fromISO(date, { zone: ctx.timezone }), ctx.term) : null);
+  const examWeeks = new Set<number>();
+  for (const p of parsed) {
+    if (!p.success || !["exam", "midterm", "quiz"].includes(p.data.kind) || !/\b(midterms?|exams?)\b/i.test(p.data.title)) continue;
+    const sch = p.data.schedule;
+    const date = sch.type === "point" ? sch.due.date : sch.type === "window" ? sch.opens.date : null;
+    const ev = quotes({ evidence: validEvidence(p.data.evidence, p.data.id) });
+    const w = date && ev && dayInEvidence(date, ev, dctx) ? termWeek(date) : null;
+    if (w != null) examWeeks.add(w);
+  }
   for (const p of parsed) {
     if (!p.success) {
       dropped++;
@@ -198,7 +254,9 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
     }
     const o = structuredClone(p.data);
     const notes: string[] = [];
-    let review = o.requirement !== "required" || o.lifecycle === "tentative";
+    // Conditional work ("if you miss a quiz") applies only to some students: they say whether it's theirs.
+    // Optional work and a date the source calls tentative are added like any other, as the source gives them.
+    let review = o.requirement === "conditional";
     o.evidence = validEvidence(o.evidence, o.id);
     if (!o.evidence.length) {
       dropped++;
@@ -207,6 +265,14 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
     }
     const ev = quotes(o);
     const clocks = clocksIn(ev);
+    // A cancellation removes a deadline: the quotes must say so about this item.
+    if ((o.lifecycle === "cancelled" || o.change?.kind === "cancellation") && !sentencesAbout(o, ev).some((x) => CANCEL_CUE.test(x))) {
+      issues.push({ code: "cancellation_unsupported", item: o.id, message: `The quotes don't say "${o.title}" is cancelled.` });
+      if (o.lifecycle === "cancelled") o.lifecycle = "scheduled";
+      if (o.change?.kind === "cancellation") o.change = null;
+      notes.push("The source may cancel this.");
+      review = true;
+    }
     const unresolve = (code: ValidationIssue["code"], message: string, note: string) => {
       issues.push({ code, item: o.id, message });
       o.schedule = { type: "unknown", reason: note };
@@ -251,6 +317,7 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
       return { date: ok.date, time: t.time, timeBasis: t.basis };
     };
 
+    let unconfirmedHere: ValidatedObligation["unconfirmed"];
     const s = o.schedule;
     switch (s.type) {
       case "point": {
@@ -333,6 +400,48 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
           r.time = t.time;
           r.timeBasis = t.basis;
         }
+        // Weeks or days the series skips, and single occurrences moved or cancelled, only as the quotes say.
+        // One the quotes don't show is neither applied nor ignored: that occurrence goes to a person.
+        const unconfirmed: NonNullable<ValidatedObligation["unconfirmed"]> = [];
+        const weekNamed = (w: number) => weeksIn(ev).has(w);
+        const holidayNamed = (date: string) =>
+          (ctx.term?.holidays ?? []).some((h) => h.date === date && (new RegExp(`\\b${h.name.split(/\\s+/)[0]}`, "i").test(ev) || /\bholidays?\b|\bbreak\b|\brecess\b/i.test(ev)));
+        const skipShown = SKIP_CUE.test(ev);
+        // A week whose occurrence falls on a holiday the quotes name ("no quiz during Thanksgiving break"),
+        // or with an exam the source dates when the quotes skip exam week. A holiday elsewhere in the week
+        // doesn't say this one is off.
+        const holidayWeek = (w: number) => {
+          if (!ctx.term?.week1Start) return false;
+          const start = DateTime.fromISO(ctx.term.week1Start, { zone: ctx.timezone }).startOf("day").plus({ weeks: w - 1 });
+          return Array.from({ length: 7 }, (_, i) => start.plus({ days: i })).some((d) => r.weekdays.includes(d.weekday - 1) && holidayNamed(d.toISODate()!));
+        };
+        const examWeek = (w: number) => examWeeks.has(w) && /\b(midterms?|exams?)\s+weeks?\b|\bweeks?\s+of\s+(the\s+)?(midterms?|exams?)\b/i.test(ev);
+        const weekShown = (w: number | null) => w != null && (weekNamed(w) || holidayWeek(w) || examWeek(w));
+        r.except = r.except.filter((e) => {
+          const ok = skipShown && ((e.week != null && weekShown(e.week)) || (!!e.date && (dayInEvidence(e.date, ev, dctx) || holidayNamed(e.date) || examWeek(termWeek(e.date) ?? -1))));
+          if (!ok) {
+            unconfirmed.push({ date: e.date ?? null, week: e.week ?? null });
+            issues.push({ code: "skip_unsupported", item: o.id, message: `A skipped ${e.week != null ? `week ${e.week}` : e.date} for "${o.title}" is not in the evidence.` });
+          }
+          return ok;
+        });
+        if (r.holidays === "skip" && !(skipShown && /\bholidays?\b|\bbreak\b|\brecess\b|\bthanksgiving\b|\bday off\b/i.test(ev))) {
+          issues.push({ code: "skip_unsupported", item: o.id, message: `"${o.title}" skipping holidays is not in the evidence.` });
+          r.holidays = "unknown";
+        }
+        r.changes = r.changes.filter((ch) => {
+          const ok =
+            (ch.ordinal != null || (!!ch.date && dayInEvidence(ch.date, ev, dctx))) &&
+            (!ch.newDate || dayInEvidence(ch.newDate, ev, dctx)) &&
+            (!ch.newTime || clocks.includes(ch.newTime)) &&
+            (!ch.cancelled || CANCEL_CUE.test(ev) || SKIP_CUE.test(ev));
+          if (!ok) {
+            unconfirmed.push({ date: ch.date ?? null, ordinal: ch.ordinal ?? null });
+            issues.push({ code: "change_unsupported", item: o.id, message: `A change to one "${o.title}" is not in the evidence.` });
+          }
+          return ok;
+        });
+        if (unconfirmed.length) unconfirmedHere = unconfirmed;
         o.schedule = { type: "recurring", rule: r };
         if (o.status === "explicit") o.status = "derived";
         break;
@@ -372,7 +481,7 @@ export function validateExtraction(raw: unknown, docs: SourceDocument[], ctx: Va
     o.precision = precisionOf(o);
     if (o.status === "unresolved") review = true;
     const authority = Math.max(0, ...o.evidence.map((e) => docById.get(e.document)?.authority ?? 0));
-    out.push({ ...o, notes: [...new Set(notes)], review, authority });
+    out.push({ ...o, notes: [...new Set(notes)], review, authority, ...(unconfirmedHere && { unconfirmed: unconfirmedHere }) });
   }
 
   return { ok: true, obligations: reconcile(out, docById, issues), meetings, policies, issues, dropped, received: parsed.length };

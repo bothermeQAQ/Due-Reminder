@@ -80,6 +80,11 @@ export const userSettings = pgTable("user_settings", {
   /** Opt-in: allow configured AI provider to process syllabus / web text. */
   aiDecisionAt: ts("ai_decision_at"),
   allowAiProcessing: boolean("allow_ai_processing").notNull().default(false),
+  /**
+   * The AI notice the latest decision answered. Permission given under an earlier notice doesn't count:
+   * nothing goes to the AI service until the student answers the current one (AI_NOTICE).
+   */
+  aiNotice: text("ai_notice"),
   /** Separate opt-in required by Google's Limited Use policy for Gmail-derived content. */
   allowAiForGmail: boolean("allow_ai_for_gmail").notNull().default(false),
   currentTermId: uuid("current_term_id"),
@@ -345,6 +350,8 @@ export const tasks = pgTable(
     /** e.g. "8" for "Assignment 08". */
     taskNumber: text("task_number"),
     type: text("type").notNull().default("assignment"),
+    /** required | optional | conditional, as the source says. */
+    requirement: text("requirement").notNull().default("required"),
     description: text("description"),
     releaseAt: ts("release_at"),
     startAt: ts("start_at"),

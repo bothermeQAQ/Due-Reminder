@@ -2,6 +2,7 @@
  * Shared course intelligence, end to end with the real database, sync and review code. Fetching is
  * replaced by recorded pages (no network); semantic extraction uses the test-only mock provider.
  */
+import { AI_NOTICE } from "../../src/server/intelligence/consent";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -191,7 +192,7 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
   });
   const aiOn = async () => {
     const u = await createUser(db);
-    await db.update(s.userSettings).set({ allowAiProcessing: true }).where(eq(s.userSettings.userId, u.id));
+    await db.update(s.userSettings).set({ allowAiProcessing: true, aiNotice: AI_NOTICE, aiDecisionAt: new Date() }).where(eq(s.userSettings.userId, u.id));
     return u;
   };
 
@@ -330,7 +331,7 @@ describe("semantic reading of a public page (test-only mock provider)", () => {
   it("does nothing in the sample workspace", async () => {
     pages.set(COURSE, web(COURSE, FALL));
     const demo = await createUser(db, undefined, { isDemo: true });
-    await db.update(s.userSettings).set({ allowAiProcessing: true }).where(eq(s.userSettings.userId, demo.id));
+    await db.update(s.userSettings).set({ allowAiProcessing: true, aiNotice: AI_NOTICE, aiDecisionAt: new Date() }).where(eq(s.userSettings.userId, demo.id));
     await addWebSource(db, demo, COURSE);
     expect(await db.select().from(s.extractionRuns)).toHaveLength(0);
   });

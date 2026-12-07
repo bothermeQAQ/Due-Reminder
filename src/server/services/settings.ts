@@ -1,4 +1,5 @@
 /** Settings, academic terms and courses. */
+import { AI_NOTICE, EARLIER_AI_NOTICES, aiAllowed, aiAllowedForEmail, aiNeedsAnswer } from "../intelligence/consent";
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
@@ -13,7 +14,7 @@ import { schoolById } from "../core/schools";
 import { canvasOAuthConfigs } from "../adapters/canvas-api";
 import { googleOAuthConfig } from "../adapters/gmail";
 import { findTesseract } from "../adapters/syllabus";
-import { semanticConfig, semanticStatus } from "../intelligence";
+import { semanticStatus } from "../intelligence";
 import { emailConfigured, pushConfigured } from "../notifications/channels";
 import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
 import { COURSE_COLORS } from "@/lib/course-colors";
@@ -43,9 +44,10 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
     newTaskAlerts: s.newTaskAlerts,
     syncIntervalMinutes: s.syncIntervalMinutes,
     autoImportThreshold: s.autoImportThreshold,
-    aiDecisionAt: s.aiDecisionAt?.toISOString() ?? null,
-    allowAiProcessing: s.allowAiProcessing,
-    allowAiForGmail: s.allowAiForGmail,
+    // What counts now: a yes to an earlier notice reads as no answer, so every app asks again.
+    aiDecisionAt: aiNeedsAnswer(s) ? null : s.aiDecisionAt?.toISOString() ?? null,
+    allowAiProcessing: aiAllowed(s),
+    allowAiForGmail: aiAllowedForEmail(s),
     currentTermId: s.currentTermId,
     school: s.school,
     schoolId: s.schoolId,
@@ -57,7 +59,6 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
       pushConfigured: pushConfigured(),
       vapidPublicKey: pushConfigured() ? process.env.VAPID_PUBLIC_KEY! : null,
       aiConfigured: ai.available,
-      aiService: ai.available ? semanticConfig().serviceLabel : null,
       ocrAvailable: !!(await findTesseract()),
       gmailConfigured: !!googleOAuthConfig(),
       canvasOAuthInstances: canvasOAuthConfigs().map((c) => c.baseUrl),
@@ -80,7 +81,8 @@ export const settingsPatchSchema = z.object({
   newTaskAlerts: z.boolean().optional(),
   syncIntervalMinutes: z.number().int().min(0).max(24 * 60).optional(),
   autoImportThreshold: z.number().min(0.5).max(1).optional(),
-  aiConsentNotice: z.literal("gemini-v1").optional(),
+  /** The notice the student answered: the current one, or an earlier one an older app shows. */
+  aiConsentNotice: z.enum([AI_NOTICE, ...EARLIER_AI_NOTICES]).optional(),
   allowAiProcessing: z.boolean().optional(),
   allowAiForGmail: z.boolean().optional(),
   currentTermId: z.string().uuid().nullable().optional(),
@@ -104,19 +106,29 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
     if (!t) throw new ApiError(400, "Unknown term.");
   }
   if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
-  if ((patch.allowAiProcessing || patch.allowAiForGmail) && (user.isDemo || patch.aiConsentNotice !== "gemini-v1" || !semanticStatus().available)) {
-    throw new ApiError(400, "Open Privacy and data in the latest app to turn on AI.");
+  if (patch.allowAiProcessing || patch.allowAiForGmail) {
+    // A yes counts only to the current notice. An older app shows an earlier one: it is told to update.
+    if (patch.aiConsentNotice && patch.aiConsentNotice !== AI_NOTICE) throw new ApiError(400, "Update Due Reminder to turn on AI.", "ai_notice_outdated");
+    if (user.isDemo || patch.aiConsentNotice !== AI_NOTICE || !semanticStatus().available) throw new ApiError(400, "Open Privacy and data in the latest app to turn on AI.");
   }
-  if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? (await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]?.allowAiProcessing)) {
-    throw new ApiError(400, "Enable AI processing first.");
+  if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? aiAllowed((await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]))) {
+    throw new ApiError(400, "Turn on AI first.");
   }
   const { name: _n, timezone: _t, onboarded, schoolId, canvasDomain, aiConsentNotice, ...rest } = patch;
   void aiConsentNotice;
   void _n;
   void _t;
   const set: Partial<typeof userSettings.$inferInsert> = { ...rest };
-  if (patch.allowAiProcessing !== undefined) set.aiDecisionAt = new Date();
+  if (patch.allowAiProcessing !== undefined) {
+    set.aiDecisionAt = new Date();
+    set.aiNotice = patch.allowAiProcessing ? AI_NOTICE : (aiConsentNotice ?? AI_NOTICE);
+  }
   if (patch.allowAiProcessing === false) set.allowAiForGmail = false;
+  // Email permission given under an earlier notice is asked for again too, in Settings.
+  if (patch.allowAiProcessing && patch.allowAiForGmail === undefined) {
+    const [cur] = await db.select({ aiNotice: userSettings.aiNotice }).from(userSettings).where(eq(userSettings.userId, user.id));
+    if (cur?.aiNotice !== AI_NOTICE) set.allowAiForGmail = false;
+  }
   if (schoolId !== undefined) {
     const picked = schoolById(schoolId);
     if (schoolId !== null && !picked) throw new ApiError(400, "Unknown school.");

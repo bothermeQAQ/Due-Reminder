@@ -35,35 +35,42 @@ const SYLLABUS = [
   "Homework 2 is due Friday, October 16, 2026 at 11:59 PM.",
   "The project proposal is due in Week 5.",
   "Optional extra credit assignment due Friday, October 30, 2026 at 11:59 PM.",
+  "The final project is due TBA.",
 ].join("\n");
 
 describe("a pasted syllabus", () => {
   it("adds what code established and keeps only exceptions for Review", async () => {
     const u = await student();
     const r = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS, route: true });
-    expect(r).toMatchObject({ found: 4, added: 2, toReview: 2 });
-    // Stated days and times, read where the course is, in its course.
+    expect(r).toMatchObject({ found: 5, added: 4, toReview: 1 });
+    // Stated days and times, read where the course is, in its course. Optional work is added, marked optional.
     const tasks = await tasksOf(u.id);
-    expect(tasks.map((t) => [t.title, local(t.dueAt)])).toEqual([["Homework 1", "Oct 9, 11:59 PM"], ["Homework 2", "Oct 16, 11:59 PM"]]);
+    expect(tasks.map((t) => [t.title, local(t.dueAt), t.requirement])).toEqual([
+      ["Assignment", "Oct 30, 11:59 PM", "optional"],
+      ["Homework 1", "Oct 9, 11:59 PM", "required"],
+      ["Homework 2", "Oct 16, 11:59 PM", "required"],
+      ["Project Proposal", null, "required"],
+    ]);
     const [course] = await db.select().from(s.courses).where(eq(s.courses.userId, u.id));
     expect(tasks.every((t) => t.courseId === course.id)).toBe(true);
-    // Only a week, and optional work: the student's call.
+    // Only a week: added as that week of the term calendar, with no day or time made up.
+    const proposal = tasks.find((t) => t.title === "Project Proposal")!;
+    expect([proposal.dateStatus, proposal.dateText, proposal.allDay, local(proposal.startAt), local(proposal.endAt)]).toEqual(["week_only", "Week 5", true, "Oct 26, 12:00 AM", "Nov 1, 11:59 PM"]);
+    // No date at all: the student's call.
     const review = (await getBatch(db, u.id, r.batchId!)).items!.map((i) => i.candidate);
-    expect(review.map((c) => [c.title, c.dateStatus]).sort()).toEqual([["Assignment", "confirmed"], ["Project Proposal", "week_only"]]);
-    // Review says why the dated one waits.
-    expect(review.find((c) => c.title === "Assignment")?.warnings).toEqual(["Optional."]);
+    expect(review.map((c) => [c.title, c.dateStatus])).toEqual([["Final Project", "tbd"]]);
     // Importing it again adds nothing and asks nothing again.
     const again = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS, route: true });
-    expect(again).toMatchObject({ found: 4, added: 0, toReview: 0, batchId: null });
-    expect(await tasksOf(u.id)).toHaveLength(2);
+    expect(again).toMatchObject({ found: 5, added: 0, toReview: 0, batchId: null });
+    expect(await tasksOf(u.id)).toHaveLength(4);
   });
 
   it("goes to one review whole when the app doesn't ask, as the 1.0 and 1.1 apps expect", async () => {
     const u = await student();
     const r = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS });
     expect(typeof r.batchId).toBe("string");
-    expect(r).toMatchObject({ found: 4, added: 0, toReview: 4 });
-    expect((await getBatch(db, u.id, r.batchId)).items).toHaveLength(4);
+    expect(r).toMatchObject({ found: 5, added: 0, toReview: 5 });
+    expect((await getBatch(db, u.id, r.batchId)).items).toHaveLength(5);
     expect(await tasksOf(u.id)).toHaveLength(0);
   });
 
@@ -71,7 +78,7 @@ describe("a pasted syllabus", () => {
     const u = await student();
     await db.update(s.userSettings).set({ autoImportThreshold: 1 }).where(eq(s.userSettings.userId, u.id));
     const r = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS, route: true });
-    expect(r).toMatchObject({ found: 4, added: 0, toReview: 4 });
+    expect(r).toMatchObject({ found: 5, added: 0, toReview: 5 });
     expect(await tasksOf(u.id)).toHaveLength(0);
   });
 

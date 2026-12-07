@@ -5,6 +5,7 @@
  * and size are checked, parsing happens in memory, and nothing is stored except the extracted
  * candidates (with short evidence snippets) and a content hash for duplicate detection.
  */
+import { aiAllowed, aiAllowedForEmail } from "../intelligence/consent";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import type { User } from "../db/schema";
@@ -86,7 +87,7 @@ function detectKind(name: string, bytes: Buffer): Exclude<UploadKind, "auto"> {
  * couldn't establish goes to Review (materialize.ts, merge.ts).
  */
 async function maybeSemantic(db: DB, user: User, ctx: Awaited<ReturnType<typeof userContext>>, content: string | TextBlock[], rules: Candidate[], args: { sourceType: SourceType; prefix: string; course?: Candidate["course"]; label: string; isEmail?: boolean }, warnings: string[]) {
-  if (!semanticStatus().available || !ctx.settings.allowAiProcessing || (args.isEmail && !ctx.settings.allowAiForGmail) || user.isDemo) return rules;
+  if (!semanticStatus().available || !aiAllowed(ctx.settings) || (args.isEmail && !aiAllowedForEmail(ctx.settings)) || user.isDemo) return rules;
   const blocks = typeof content === "string" ? blocksFromPlainText(content, undefined, { mergeWrapped: true }) : content;
   const documents = [{ id: "D1", url: null, title: args.isEmail ? "Email" : "Syllabus", blocks }];
   const hash = documentHash(Buffer.from(JSON.stringify([args.isEmail ? "email" : "syllabus", blocks])));

@@ -215,7 +215,7 @@ struct SettingsView: View {
         } header: {
             Text("Privacy and data")
         } footer: {
-            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true { Text("A third-party AI service receives syllabus and public course page text, course and term details, and your time zone. Email subject and text require the separate email permission.") }
+            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true { Text("A third-party AI service receives syllabus and public course page text, course and term details, and your time zone. Deadlines it finds are added to your tasks. Email subject and text require the separate email permission.") }
         }
     }
 
@@ -224,7 +224,7 @@ struct SettingsView: View {
     private func binding(_ value: Bool, _ key: String) -> Binding<Bool> {
         Binding(get: { value }, set: { v in
             var patch: [String: Any?] = [key: v]
-            if v && (key == "allowAiProcessing" || key == "allowAiForGmail") { patch["aiConsentNotice"] = "gemini-v1" }
+            if v && (key == "allowAiProcessing" || key == "allowAiForGmail") { patch["aiConsentNotice"] = AINotice.current }
             Task { await save(patch) }
         })
     }

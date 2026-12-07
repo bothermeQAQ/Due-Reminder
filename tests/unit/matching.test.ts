@@ -82,6 +82,13 @@ describe("due-date decisions", () => {
   it("manual edits are never silently overwritten", () => {
     expect(decideDueChange({ ...base, currentDueAt: d("2026-12-01T00:00:00Z"), incomingDueAt: d("2026-12-03T00:00:00Z"), lockedByUser: true }).action).toBe("conflict");
   });
+  it("a syllabus or page restating the date an announcement replaced is not new information; a platform still is asked about", () => {
+    const owner = { sourceType: "email_file" as const, evidenceAt: d("2026-11-28T00:00:00Z"), isManual: false };
+    const restated = { ...base, incomingSource: "syllabus_pdf" as const, incomingConfidence: 0.9, currentDueAt: d("2026-12-03T07:59:00Z"), incomingDueAt: d("2026-12-02T07:59:00Z"), owner };
+    expect(decideDueChange({ ...restated, supersededByAnnouncement: true }).action).toBe("ignore");
+    expect(decideDueChange({ ...restated, supersededByAnnouncement: false }).action).toBe("conflict");
+    expect(decideDueChange({ ...restated, incomingSource: "canvas_ics", supersededByAnnouncement: true }).action).toBe("conflict");
+  });
   it("older change notices don't override newer platform data", () => {
     const r = decideDueChange({ ...base, incomingSource: "gmail", incomingIntent: "extension", incomingEvidenceAt: d("2026-11-01T00:00:00Z"), incomingConfidence: 0.9, currentDueAt: d("2026-12-01T00:00:00Z"), incomingDueAt: d("2026-12-03T00:00:00Z"), owner: { sourceType: "canvas_api", evidenceAt: d("2026-11-20T00:00:00Z"), isManual: false } });
     expect(r.action).toBe("conflict");

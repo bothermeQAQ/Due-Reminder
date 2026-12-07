@@ -1,6 +1,6 @@
 # Due Reminder
 
-Due Reminder brings academic deadlines into one list with the source evidence and a review step for imports.
+Due Reminder brings academic deadlines into one list, with the source evidence for every date. What a source states is added at once; Review holds only what it leaves open or unclear.
 
 - **Web app:** https://due-reminder.onrender.com (free hosting: the first load after an idle period can take up to a minute)
 - **Project page:** https://bothermeqaq.github.io/Due-Reminder/
@@ -18,7 +18,7 @@ See also [public-course coverage](docs/COVERAGE.md), [real account setup](docs/R
 | **Gradescope** | Saved course-page import, pasted table, Gradescope-linked Canvas assignments, submission-receipt emails | There is no official student API, so Due Reminder never asks for a Gradescope/SSO password. |
 | **Gmail** | OAuth 2.0, read-only `gmail.readonly`, server-side filtered search, incremental sync | `.eml` upload and pasted emails use the same parser. |
 | **Class announcements** | Ed Discussion and Piazza notification emails through Gmail, or paste one Ed, Piazza, Teams or other forum post with its posting date | Forum emails include student posts, so their items always go to Review. Review the quoted text and proposed change before updating a task. |
-| **Schedule spreadsheets** | Link a Google Sheet shared as "Anyone with the link" (or a public CSV/TSV link), upload CSV/TSV, or paste cells copied from Excel or Google Sheets | Linked sheets are re-checked like course websites: the first read goes to Review, later edits sync. Include Title and Due date headers, with optional Course and Time. Each task retains its source row. A numeric date like 2/3 follows the order the rest of its column shows. |
+| **Schedule spreadsheets** | Link a Google Sheet shared as "Anyone with the link" (or a public CSV/TSV link), upload CSV/TSV, or paste cells copied from Excel or Google Sheets | Linked sheets are re-checked like course websites, and rows with a clear date are added at once. Include Title and Due date headers, with optional Course and Time. Each task retains its source row. A numeric date like 2/3 follows the order the rest of its column shows. |
 | **Syllabus** | PDF (text layer + OCR for scans) or pasted text | Handles tables, "Week 5", "Finals week", "every Sunday", TBD, late deadlines. |
 | **Websites / GitHub** | Public URLs and repositories, re-synced for changes | SSRF-safe fetching. Tested on `dsc-courses/dsc190-tools-2026-fa`. |
 

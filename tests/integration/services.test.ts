@@ -239,11 +239,13 @@ describe("demo mode", () => {
     expect(tasks.length).toBeGreaterThan(4);
     expect(tasks.every((t) => t.isDemo)).toBe(true);
     expect(new Set(tasks.map((t) => t.course?.code))).toEqual(new Set(["DATA 101", "STAT 202"]));
-    // Gradescope sample merged into the Canvas sample (one Homework 3, with late due date & extension history)
+    // Gradescope sample merged into the Canvas sample (one Homework 3, with late due date & extension history);
+    // the syllabus, added at once, restates the date the email replaced and joins it without a question.
     const hw3 = tasks.filter((t) => t.title === "Homework 3");
     expect(hw3).toHaveLength(1);
     const d = await getTaskDetail(db, demo.id, hw3[0].id);
-    expect(d.sources.map((x) => x.sourceType).sort()).toEqual(["canvas_ics", "email_file", "gradescope_import"]);
+    expect(d.sources.map((x) => x.sourceType).sort()).toEqual(["canvas_ics", "email_file", "gradescope_import", "syllabus_pdf"]);
+    expect(d.conflicts.filter((c) => c.status === "pending")).toHaveLength(0);
     expect(d.changes.some((c) => c.field === "due_at" && c.sourceType === "email_file")).toBe(true);
     const dash = await getDashboard(db, demo);
     expect(dash.pendingReviewItems).toBeGreaterThan(0);

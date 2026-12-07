@@ -99,10 +99,10 @@ const open = (c: Candidate) => c.dateStatus === "tbd" || c.dateStatus === "week_
 const claimsDate = (c: Candidate) => !!c.dueAt && !open(c);
 const statedTime = (c: Candidate) => !!(c.dueAt ?? c.startAt) && !c.allDay && c.dateStatus !== "time_assumed" && !open(c);
 /**
- * Would be added without the student looking (routeCandidates at the default threshold): required work
- * that is structured, or sure enough with a day. A reading's item counts like any other.
+ * Would be added without the student looking (routeCandidates at the default threshold): anything but
+ * conditional work, structured, or sure enough with a day or a week. A reading's item counts like any other.
  */
-const trusted = (c: Candidate) => (!c.requirement || c.requirement === "required") && (c.extractor === "structured" || (c.confidence >= TRUST_THRESHOLD && !open(c)));
+const trusted = (c: Candidate) => c.requirement !== "conditional" && (c.extractor === "structured" || (c.confidence >= TRUST_THRESHOLD && c.dateStatus !== "tbd"));
 
 function candDay(c: Candidate, t: TruthItem | null, tz: string): string | null {
   if (open(c)) return null;
@@ -312,7 +312,8 @@ export function score(truth: Truth, candidates: Candidate[]): CaseResult {
       requirementMarked = !!c.requirement && c.requirement !== "required";
       if (requirementMarked) k.nonRequiredMarked++;
     }
-    const bad = dateOutcome === "wrong" || dateOutcome === "invented" || timeOutcome === "wrong" || timeOutcome === "invented" || (requirement !== "required" && !requirementMarked);
+    // Required work added under an "Optional" label is wrong too: the student sees it as optional.
+    const bad = dateOutcome === "wrong" || dateOutcome === "invented" || timeOutcome === "wrong" || timeOutcome === "invented" || (requirement !== "required" && !requirementMarked) || (requirement === "required" && c.requirement === "optional");
     const confidentError = bad && trusted(c);
     if (confidentError) k.confidentErrors++;
     return { title: t.title, date: t.date, time: t.time ?? null, requirement, found: true, dateOutcome, timeOutcome, requirementMarked, confidentError, candidate: summary(c, tz) };

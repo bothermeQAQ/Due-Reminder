@@ -11,9 +11,12 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, describe, expect, it } from "vitest";
 
 const PREVIOUS_RELEASE = "0003_course_merges";
-/** Columns the corrected 1.1 adds (0007_deadline_precision); the comparisons below cover everything that existed before them. */
-const PRECISION = new Set(["late_all_day", "observed_all_day", "observed_late_all_day", "old_all_day", "new_all_day", "current_all_day", "proposed_all_day"]);
-const existing = (rows: Array<Record<string, unknown>>) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !PRECISION.has(k))));
+/**
+ * Columns added since: deadline precision in the corrected 1.1 (0007_deadline_precision), a task's requirement
+ * and the AI notice in 1.2 (0008). The comparisons below cover everything that existed before them.
+ */
+const ADDED = new Set(["late_all_day", "observed_all_day", "observed_late_all_day", "old_all_day", "new_all_day", "current_all_day", "proposed_all_day", "requirement"]);
+const existing = (rows: Array<Record<string, unknown>>) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !ADDED.has(k))));
 
 describe("migration from the previous release", () => {
   const dir = mkdtempSync(join(tmpdir(), "dr-migrations-"));
@@ -58,7 +61,7 @@ describe("migration from the previous release", () => {
     await migrate(db as never, { migrationsFolder: join(dir, "all") });
 
     expect(await snapshot()).toEqual(before);
-    expect((await client.query("select allow_ai_processing, allow_ai_for_gmail from user_settings")).rows).toEqual([{ allow_ai_processing: false, allow_ai_for_gmail: false }]);
+    expect((await client.query("select allow_ai_processing, allow_ai_for_gmail, ai_notice from user_settings")).rows).toEqual([{ allow_ai_processing: false, allow_ai_for_gmail: false, ai_notice: null }]);
     const added = await client.query<{ public_source_id: string | null; holidays: unknown }>("select i.public_source_id, t.holidays from integrations i, terms t");
     expect(added.rows).toEqual([{ public_source_id: null, holidays: null }]);
     for (const table of ["course_offerings", "public_sources", "source_versions", "extraction_runs", "source_obligations"]) {
@@ -73,11 +76,13 @@ describe("migration from the previous release", () => {
 
   // Production ran 1.2's account migrations early (docs/PRODUCTION_INFRASTRUCTURE.md); the newest is stamped
   // 1796510612588. Drizzle skips anything older than a database's newest migration.
-  it("stamps 1.1's new migration after the newest one production ran", () => {
+  // Production has since run 0007 (1796538828229), so 1.2's migration must be stamped after that one.
+  it("stamps each release's new migration after the newest one production ran", () => {
     const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: Array<{ tag: string; when: number }> };
     const added = journal.entries.slice(journal.entries.findIndex((e) => e.tag === "0006_ai_consent_choice") + 1);
-    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision"]);
+    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice"]);
     for (const e of added) expect(e.when).toBeGreaterThan(1796510612588);
+    expect(added[1].when).toBeGreaterThan(1796538828229);
   });
 
   it("fills deadline precision for a 1.1 database from recorded facts, changing nothing that existed", async () => {
@@ -159,6 +164,8 @@ describe("migration from the previous release", () => {
       81: { current_all_day: true, proposed_all_day: true },
       82: { current_all_day: false, proposed_all_day: false },
     });
+    // Existing work stays required, and an earlier AI answer no longer counts as consent to the current notice.
+    expect((await client.query("select distinct requirement from tasks")).rows).toEqual([{ requirement: "required" }]);
     // Running the migrations again changes nothing.
     const after = await client.query("select * from tasks order by id");
     await migrate(db as never, { migrationsFolder: "drizzle" });

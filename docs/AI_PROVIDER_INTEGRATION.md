@@ -38,7 +38,7 @@ Server-side environment variables only (`semanticConfig` in `src/server/intellig
 | `SEMANTIC_EXTRACTION_ENABLED` | `false` | Master switch; anything but `true` is off |
 | `SEMANTIC_PROVIDER` | none | Name of a registered adapter |
 | `SEMANTIC_MODEL` | none | Model identifier passed to the adapter. There is no default model |
-| `SEMANTIC_SERVICE_LABEL` | none | Service name in the Settings consent text ("… is sent to *label* to find dates") |
+| `SEMANTIC_SERVICE_LABEL` | none | Service name for the operator's records. The apps never show it: they say "AI", and only the privacy policy names the provider |
 | `SEMANTIC_TIMEOUT_MS` | 180000 | Per request |
 | `SEMANTIC_MAX_ATTEMPTS` | 3 (1–5) | Attempts per chunk for retryable errors |
 | `SEMANTIC_MAX_CHUNK_CHARS` | 24000 (min 2000) | Chunk size; documents split along headings and tables |

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api, refreshAll } from "@/lib/api";
 import { fmtDate, relative } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import type { IntegrationDTO } from "@/lib/types";
 import { Button, Dialog, ErrorText, Field, Input, Menu, StatusLine, Switch, Textarea, cn, useToast } from "@/components/ui";
 
@@ -83,6 +84,7 @@ function GmailFiltersForm({ conn, onClose }: { conn: IntegrationDTO; onClose: ()
 
 export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz: string; onReconnect?: () => void }) {
   const toast = useToast();
+  const now = useNow();
   const [busy, setBusy] = useState(false);
   const [filters, setFilters] = useState(false);
   const [disconnect, setDisconnect] = useState(false);
@@ -115,7 +117,8 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
           </div>
           <p className="mt-0.5 text-meta text-ink-3 tnum">
             {conn.lastRun?.status === "ok" && stats(conn.lastRun.stats)}
-            {conn.autoSync && conn.nextSyncAt && ` · next sync ${relative(conn.nextSyncAt)}`}
+            {/* A time already passed means it is due now: the server runs it on its next pass, so no "3 min ago". */}
+            {conn.autoSync && conn.nextSyncAt && Date.parse(conn.nextSyncAt) > now && ` · next sync ${relative(conn.nextSyncAt)}`}
             {!conn.autoSync && " · automatic sync off"}
           </p>
           {conn.lastError && <p className={cn("mt-1 text-small", conn.status === "connected" ? "text-warn" : "text-danger")}>{conn.lastError}</p>}

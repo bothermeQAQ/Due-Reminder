@@ -38,3 +38,34 @@ describe("the Upcoming list's 'from today' cut-off", () => {
     }
   });
 });
+
+describe("a week the source gives instead of a day", () => {
+  const tz = "America/Los_Angeles";
+  const proposal = { ...base, title: "Project Proposal", type: "project", allDay: true, timezone: tz, dueAt: null, startAt: "2026-10-26T07:00:00.000Z", endAt: "2026-11-02T07:59:00.000Z", dateText: "Week 5", dateStatus: "week_only" } as TaskDTO;
+  const finalExam = { ...proposal, title: "Final Exam", type: "final", startAt: "2026-12-14T08:00:00.000Z", endAt: "2026-12-20T07:59:00.000Z", dateText: "Finals week" } as TaskDTO;
+
+  it("gets no day or time: an exam's window start is not when it starts", async () => {
+    const { eventIso, isStalePast, windowEnd } = await import("../../src/lib/tasks");
+    const { eventTime } = await import("../../src/lib/task-rules");
+    for (const t of [proposal, finalExam]) {
+      expect(eventIso(t)).toBeNull();
+      expect(eventTime(t)).toBeNull();
+      expect(windowEnd(t)).toBe(Date.parse(t.endAt!));
+      expect(dueParts(t, tz, Date.parse("2026-12-06T20:00:00Z")).day).toBe(t.dateText);
+    }
+    // A dated exam keeps its start.
+    expect(eventIso({ ...finalExam, dateStatus: "confirmed", allDay: false })).toBe(finalExam.startAt);
+    // Past once the week is over, not "no date yet" forever.
+    expect(isStalePast(proposal, Date.parse("2026-12-06T20:00:00Z"))).toBe(true);
+    expect(isStalePast(finalExam, Date.parse("2026-12-06T20:00:00Z"))).toBe(false);
+  });
+
+  it("is listed in its week and kept from today until the week ends", async () => {
+    const { groupByWeek, shownFromToday, termWeeks } = await import("../../src/lib/tasks");
+    const now = Date.parse("2026-12-06T20:00:00Z");
+    expect(shownFromToday(proposal, tz, now)).toBe(false);
+    expect(shownFromToday(finalExam, tz, now)).toBe(true);
+    const groups = groupByWeek([finalExam], tz, now, termWeeks(null, tz));
+    expect(groups.map((g) => g.key)).not.toContain("nodate");
+  });
+});

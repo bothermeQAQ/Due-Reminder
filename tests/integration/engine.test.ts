@@ -237,4 +237,22 @@ describe("documents of unknown date vs. change announcements", () => {
     expect(t.title).toBe("Assignment 08: Logging Into a Remote Server with SSH");
     expect(t.dueAt?.toISOString()).toBe("2026-11-30T07:59:00.000Z");
   });
+
+  it("a syllabus or page added after an extension, restating the date it replaced, neither moves it back nor asks", async () => {
+    const userId = (await createUser(db)).id;
+    const original = "2026-12-02T07:59:00.000Z"; // Tue Dec 1 11:59 PM PT
+    const extended = "2026-12-03T07:59:00.000Z";
+    await ingestCandidates(db, userId, [base({ externalId: "event-hw3", course: { code: "DATA 101" }, dueAt: original, evidenceAt: "2026-11-01T00:00:00.000Z" })]);
+    await ingestCandidates(db, userId, [base({ sourceType: "email_file", externalId: "eml:hw3", course: { code: "DATA 101" }, dueAt: extended, intent: "extension", evidenceAt: "2026-11-30T18:00:00.000Z", confidence: 0.85 })]);
+    for (const sourceType of ["syllabus_pdf", "web"] as const) {
+      const r = await ingestCandidates(db, userId, [base({ sourceType, externalId: `${sourceType}:hw3`, course: { code: "DATA 101" }, dueAt: original, confidence: 0.9 })]);
+      expect(r.results[0].action).toBe("linked");
+    }
+    const [t] = await db.select().from(s.tasks).where(eq(s.tasks.userId, userId));
+    expect(t.dueAt?.toISOString()).toBe(extended);
+    expect(await db.select().from(s.taskConflicts).where(eq(s.taskConflicts.taskId, t.id))).toHaveLength(0);
+    // The page changing its date later is new information, as before.
+    const later = await ingestCandidates(db, userId, [base({ sourceType: "web", externalId: "web:hw3", course: { code: "DATA 101" }, dueAt: "2026-12-04T07:59:00.000Z", confidence: 0.9 })]);
+    expect(later.results[0].action).not.toBe("linked");
+  });
 });

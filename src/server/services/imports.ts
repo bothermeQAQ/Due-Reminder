@@ -172,11 +172,13 @@ export async function routeCandidates(
       // A class forum, emailed or pasted, carries student posts too: a student's guess must never move a
       // deadline on its own.
       else if ((c.evidenceLocation?.forum || c.sourceType === "class_post") && p.action !== "unchanged") review.push(c);
-      // Optional or conditional work is the student's call: a task can't show that it is optional.
-      else if (c.requirement && c.requirement !== "required" && p.action !== "unchanged") review.push(c);
+      // Conditional work ("if you miss a quiz") applies only to some students: they say whether it's theirs.
+      // Optional work is added, marked optional.
+      else if (c.requirement === "conditional" && p.action !== "unchanged") review.push(c);
       else if (c.extractor === "structured") auto.push(c);
-      // Only a week, or no date: nothing to add until the student sets one.
-      else if ((c.dateStatus === "week_only" || c.dateStatus === "tbd") && p.action !== "unchanged") review.push(c);
+      // No date at all: nothing to plan around until the source or the student gives one. A week is added as
+      // the week it is, without a made-up day.
+      else if (c.dateStatus === "tbd" && p.action !== "unchanged") review.push(c);
       else if (c.confidence >= threshold) auto.push(c);
       else if (known && (c.confidence >= 0.6 || p.action === "unchanged")) auto.push(c);
       else if (p.action === "skipped_no_match" || p.action === "invalid") return;

@@ -302,6 +302,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
             </div>
             <p className="ml-8 mt-1 text-small text-ink-3">
               {t.status === "done" ? `Done by you${t.completedAt ? ` · ${fmtDate(t.completedAt, tz)}` : ""}` : isSubmitted(t) ? "Submitted" : t.lifecycle === "cancelled" ? "Cancelled" : t.lifecycle === "removed_at_source" ? "Removed at the source" : "Open"}
+              {t.requirement === "optional" && " · Optional"}
             </p>
 
             {pending.map((c) => (
@@ -363,6 +364,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     </Row>
                     <Row label="Ends">
                       <DateTimeEdit key={`e-${t.id}-${t.endAt}`} label="End" value={t.endAt} tz={tz} allDay={false} allowClear onCommit={(iso) => save({ endAt: iso }, { endAt: t.endAt })} />
+                      {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}
                     </Row>
                   </>
                 ) : (

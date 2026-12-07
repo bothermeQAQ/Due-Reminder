@@ -21,6 +21,7 @@ export function toTaskDTO(t: Task, course: Course | null | undefined, extra: { s
     id: t.id,
     title: t.title,
     type: t.type as TaskDTO["type"],
+    requirement: t.requirement as TaskDTO["requirement"],
     course: courseRef(course),
     description: t.description,
     releaseAt: iso(t.releaseAt),

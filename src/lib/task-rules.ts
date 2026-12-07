@@ -13,6 +13,8 @@ export interface TaskLike {
   dueAt: string | Date | null;
   lateDueAt: string | Date | null;
   startAt: string | Date | null;
+  endAt?: string | Date | null;
+  dateStatus?: string;
 }
 
 export const OVERDUE_WINDOW_DAYS = 14;
@@ -32,8 +34,12 @@ export function isExamLike(t: Pick<TaskLike, "type" | "startAt">): boolean {
   return EXAM_TYPES.includes(t.type) || (t.type === "quiz" && !!t.startAt);
 }
 
-/** The moment that matters: exam start for exams, due time for everything else. */
-export function eventTime(t: Pick<TaskLike, "type" | "startAt" | "dueAt">): number | null {
+/**
+ * The moment that matters: exam start for exams, due time for everything else. A week the source
+ * gives instead of a day ("Finals week") has none: its start is not the exam's.
+ */
+export function eventTime(t: Pick<TaskLike, "type" | "startAt" | "dueAt" | "dateStatus">): number | null {
+  if (t.dateStatus === "week_only") return null;
   return isExamLike(t) ? ms(t.startAt) ?? ms(t.dueAt) : ms(t.dueAt);
 }
 
@@ -46,10 +52,18 @@ export function isOverdue(t: TaskLike, now = Date.now()): boolean {
   return now - due <= OVERDUE_WINDOW_DAYS * 86_400_000;
 }
 
-/** Past due, not complete, but too old to be actionable. */
+/**
+ * The range the source gives instead of a day ("Week 5", "finals week"): when it ends. Not a deadline:
+ * nothing is overdue at the end of a week the source didn't give a day in.
+ */
+export function windowEnd(t: Pick<TaskLike, "type" | "startAt" | "dueAt" | "endAt" | "dateStatus">): number | null {
+  return (t.dateStatus === "week_only" || !isExamLike(t)) && t.dueAt == null && t.startAt != null && t.endAt != null ? ms(t.endAt) : null;
+}
+
+/** Past due, not complete, but too old to be actionable; or a week or range that has ended. */
 export function isStalePast(t: TaskLike, now = Date.now()): boolean {
   if (t.lifecycle !== "active" || isComplete(t)) return false;
-  const at = eventTime(t);
+  const at = eventTime(t) ?? windowEnd(t);
   return at !== null && at < now && !isOverdue(t, now);
 }
 

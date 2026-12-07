@@ -217,7 +217,8 @@ describe("validation of model output", () => {
     const opt = { ...req, id: "fo", requirement: "optional", schedule: { type: "point", due: { date: "2026-12-11", time: "17:00", timeBasis: "stated" } }, evidence: [{ document: "D1", quote: "An optional Final Project extension is due Friday, December 11 at 5:00 PM." }] };
     const v = validateExtraction(result([req, opt]), [src], vctx);
     // Not two dates for one item: two items.
-    expect(v.obligations.map((o) => [o.requirement, o.review])).toEqual([["required", false], ["optional", true]]);
+    // Optional work isn't sent to Review for being optional: it's added, marked optional.
+    expect(v.obligations.map((o) => [o.requirement, o.review])).toEqual([["required", false], ["optional", false]]);
     expect(v.issues.map((i) => i.code)).not.toEqual(expect.arrayContaining(["conflict_resolved"]));
     expect(v.issues.map((i) => i.code)).not.toEqual(expect.arrayContaining(["conflict"]));
   });
@@ -376,10 +377,11 @@ describe("DSC 190 downstream of a provider (simulated structured output)", () =>
     expect(oral).toMatchObject({ requirement: "conditional", dateStatus: "week_only" });
     expect(cands.filter((c) => c.title.startsWith("Assignment 0")).map((c) => c.dueAt)).toHaveLength(8);
     expect(cands.find((c) => c.title === "Final Project")).toMatchObject({ dateStatus: "time_assumed", lateDueAt: "2026-12-11T07:59:00Z", lateAllDay: true });
-    // What code established is added like any other source's; optional, conditional and undated work goes to Review.
+    // What code established is added like any other source's, optional work included. Conditional work and a
+    // date the source doesn't give go to Review.
     expect(cands.every((c) => c.extractor === "semantic")).toBe(true);
-    expect([...quizzes, ...cands.filter((c) => c.title.startsWith("Assignment 0"))].every((c) => c.confidence >= 0.8)).toBe(true);
-    expect([...redemption, oral].every((c) => c.confidence <= 0.45)).toBe(true);
+    expect([...quizzes, ...cands.filter((c) => c.title.startsWith("Assignment 0")), ...redemption.slice(0, 7)].every((c) => c.confidence >= 0.8)).toBe(true);
+    expect([redemption[7], oral].every((c) => c.confidence <= 0.45)).toBe(true);
   });
 });
 

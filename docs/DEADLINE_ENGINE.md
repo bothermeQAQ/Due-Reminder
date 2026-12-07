@@ -73,10 +73,23 @@ structure:
   is not a time.
 - One numbered item listed on two different days in a document goes to Review with both days.
 
-Items the rules see but can't date are `tbd` or `week_only`, and go to Review. A stated occurrence of
-a series is as sure as any dated item (0.8, 0.9 with a time); one computed from a rule the source
-bounds (a count, an end date or week) is 0.8; an open-ended series is 0.45. An item whose own line
-calls it optional, extra credit or bonus is optional work.
+Items the rules see but can't date to a day are `week_only` (the week or range the source gives, added
+as that week, with no made-up day) or `tbd` (no date: Review). A stated occurrence of a series is as
+sure as any dated item (0.8, 0.9 with a time); one computed from a rule the source bounds (a count,
+an end date or week) is 0.8; an open-ended series is 0.45. An item whose own line calls it optional,
+extra credit or bonus is optional work.
+
+**Exclusions and cancellations** (`core/exclusions.ts`). A series skips only the weeks and days the
+source excludes: "except Week 5", "Weeks 5 and 8", "no homework during midterm week" (the week of the
+course's dated midterm), "no assignments during finals week", a named break or holiday from the term
+calendar, "Week 3: No homework this week". A holiday or exam week the source doesn't name keeps its
+occurrence: code never assumes there is no work that week. A line that calls an item off ("Project 2
+is cancelled", "will not be collected") cancels it rather than adding it; a cancelled class or office
+hours cancels nothing. Occurrences a later sync no longer finds are taken off as removed at the
+source, never deleted; when many go at once (5 or more, or more than a quarter of what the source
+tracks), only after 3 syncs over at least 6 hours still miss them. A task the student edited, wrote a note on or set
+reminders for, and a task they added, are never removed; a cancellation of an edited task is a
+question for them.
 
 ## Routing
 
@@ -87,10 +100,13 @@ and, from the 1.2 apps (`route`), for files and pasted text. Review is for excep
 - Other items with a day and a confidence at or above the student's setting ("Add without review",
   default 80%) are applied, a validated reading's included. An update to a task the student already
   has needs 60%; the engine turns an uncertain disagreement into a conflict.
-- Review: optional and conditional work (a task can't show that it is optional), items with only a
-  week or no date, items below the setting (a contradiction, a holiday, an open-ended series, a
-  relative or ambiguous date, a line that may not be a deadline), class forum posts (emailed or
-  pasted, since students post there too) that would change something, a likely duplicate the student may keep apart, and a page naming another term.
+- Optional work is added, marked optional. A week is added as that week.
+- Review: conditional work (a makeup, an option, an opt-in), items with no date, items below the
+  setting (a contradiction, a holiday, an open-ended series, a relative or ambiguous date, a line that
+  may not be a deadline), class forum posts (emailed or pasted, since students post there too) that
+  would change something, a likely duplicate the student may keep apart, and a page naming another term.
+- A syllabus or page restating a date an announcement already replaced ("extended to Wednesday") is
+  linked to the task without moving it back or asking.
 - What the student decided in a review (left out, rejected, discarded, still waiting) isn't asked
   again, and the same words read in another zone aren't new.
 - The 1.0 and 1.1 apps don't ask for routing on uploads: their files and pasted text go to one review
@@ -141,7 +157,7 @@ answer cut off at the output limit is a failure, never a result, and is not aske
 **Materialization** (`materialize.ts`). Validated obligations become candidates through the same
 recurrence and date code as the rules. Confidence says what code established: 0.9 for a quoted day
 and time, 0.85 for a quoted day (kept date-only), 0.8 for a day worked out from a stated, bounded rule
-(never surer than the date it is counted from), 0.4 for a week, 0.3 for an open date. What validation
+(never surer than the date it is counted from) or a quoted week, 0.3 for an open date. What validation
 flagged for review (optional, conditional, tentative, unresolved, outside the term, two dates), an
 open-ended series and a cancellation are at most 0.45, below every setting; unresolved items are
 `tbd`; items on a holiday carry a warning, and a relative date that would fall on one is left open. A reading's own

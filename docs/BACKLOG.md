@@ -13,11 +13,12 @@ Known issues and deferred work that is not scheduled yet. Newest first.
 - **Not reproduced on 1.2 (December 6, 2026):** none in a development build or a production build, with the server in UTC as on Render and the browser in Pacific time, on `/sources`, `/settings` and `/today` in a sample workspace. Page data loads after hydration, and the one time-dependent text in the shell (the sample banner's deletion time) passes its time zone. A browser extension that edits the page before hydration also causes #418.
 - **Next step:** if it shows up again, note the browser and its extensions and reproduce with a development build to get the unminified message and the component.
 
-### Weekly rule fills weeks the source excludes (V2 regression, UIUC held-out case)
+### Small gaps found by hand in 1.2
 
-- **Seen:** `npm run bench`, UIUC CS 498: precision 92% → 71%. "Homework is due every Tuesday" also produces derived items in weeks the page marks "No homework" and before the first homework.
-- **Impact:** low-confidence (0.45) items that only reach students through Review, but they are noise there.
-- **Next step:** no derived instance in a week the source excludes or before the first explicit item. Measure on dev cases only, since this case is held-out.
+- **Calendar:** an item given only as a week ("Week 5", "finals week") isn't shown on the calendar. It is listed under its week in Tasks.
+- **iOS 1.1 app:** shows an exam given only as a week on the first day of that week ("Yesterday"). The 1.2 app and the web show the week. 1.1 users see it until they update.
+- **iOS task detail:** an item given only as a week shows a "Date: Week only" row and offers "Remind me", which has no time to remind at.
+- **Sources card:** "17 of 17 pages changed" after a sync tells the student little.
 
 ## Extraction gaps found by the benchmark
 
@@ -28,6 +29,9 @@ From the held-out cases ([bench/RESULTS.md](../bench/RESULTS.md#known-gaps-from-
 - Times in a notes column ("Tues. Sept 29 8:15pm-9:35pm") and closing times in a date cell ("(10 am)") are not attached to the item.
 - Rows grouped under one date without a date of their own are missed; "PS 1 Quiz Makeup" rows also produce a stray "Problem Set N".
 - Labs due "10 minutes before the next lab" (section-specific) get the lab session's date at low confidence instead of no date.
+- A time inside a series sentence ("every Friday at 4pm") isn't attached by the rules; AI readings attach it.
+- Stony Brook MAT 125: one midterm gets the wrong row date at full confidence (the one confident rules error in 1.2.1).
+- UC Berkeley Stat 243, AI with rules: two optional library LaTeX sessions are added as optional tasks with no deadline behind them.
 
 ## Deferred
 

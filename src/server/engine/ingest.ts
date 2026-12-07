@@ -8,11 +8,11 @@
  * Updates go through `decideDueChange` (apply / conflict / ignore) and every applied change is
  * recorded in task_changes with its evidence. All writes for one call happen in one transaction.
  */
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, userSettings, users, type Course, type Task, type TaskSource } from "../db/schema";
-import { bestMatch, distinctCanvasAssignments, decideDueChange, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
+import { bestMatch, distinctCanvasAssignments, decideDueChange, MESSAGE_SOURCES, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
 import { extractNumber, normalizeTitle, stripCourseSuffix } from "../core/normalize";
 import { candidateSchema, SOURCE_LABELS, type Candidate, type SourceType } from "../core/types";
 import { queueNotification } from "../notifications/queue";
@@ -431,7 +431,8 @@ async function touchSource(tx: DB, source: TaskSource, c: Candidate, now: Date) 
 }
 
 async function createTask(tx: DB, userId: string, c: Candidate, title: string, courseId: string | null, state: State, opts: IngestOptions, now: Date, misplaced?: TaskSource): Promise<IngestItemResult> {
-  const needsReview = c.confidence < 0.6 || c.dateStatus === "tbd" || c.dateStatus === "week_only";
+  // A week the term calendar bounds is a real range; a week without one, or no date at all, isn't.
+  const needsReview = c.confidence < 0.6 || c.dateStatus === "tbd" || (c.dateStatus === "week_only" && !(c.startAt && c.endAt));
   const [row] = await tx
     .insert(tasks)
     .values({
@@ -441,6 +442,7 @@ async function createTask(tx: DB, userId: string, c: Candidate, title: string, c
       normalizedTitle: normalizeTitle(title),
       taskNumber: c.number ?? extractNumber(title),
       type: c.type,
+      requirement: c.requirement ?? "required",
       description: c.description ?? null,
       releaseAt: d(c.releaseAt),
       startAt: d(c.startAt),
@@ -561,7 +563,9 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   // ── Cancellation ──
   if (c.intent === "cancellation") {
     if (task.lifecycle !== "cancelled") {
-      if (c.confidence >= 0.6) {
+      // A task the student changed (its date or its name) is theirs: a cancellation is put to them.
+      const edited = task.dueLockedByUser || state.userNamedTasks.has(task.id);
+      if (c.confidence >= 0.6 && !edited) {
         patch.lifecycle = "cancelled";
         await recordChange(tx, userId, task, "lifecycle", task.lifecycle, "cancelled", source, c, now);
         out.applied.push("cancelled");
@@ -577,7 +581,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
           });
         }
       } else {
-        await addConflict(tx, userId, task, "lifecycle", task.lifecycle, "cancelled", source, c, "possible cancellation, low confidence", !!opts.notify);
+        await addConflict(tx, userId, task, "lifecycle", task.lifecycle, "cancelled", source, c, edited ? "cancelled at the source, edited by you" : "possible cancellation, low confidence", !!opts.notify);
         out.conflict = "possible cancellation needs your confirmation";
       }
     }
@@ -589,6 +593,15 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   let incomingDue = d(c.dueAt);
   if (incomingDue && c.inheritTime && task.dueAt && !task.allDay) incomingDue = applyInheritedTime(incomingDue, task.dueAt, tz);
   const observationChanged = !knownSource || !sameInstant(source.observedDueAt, d(c.dueAt)) || source.removedAt !== null;
+  // Whether the announcement that set this deadline moved it away from the date now coming in.
+  const supersededByAnnouncement =
+    !!incomingDue && !!owner && !!task.dueAt && !sameInstant(task.dueAt, incomingDue) && MESSAGE_SOURCES.includes(owner.sourceType as SourceType) &&
+    (
+      await tx
+        .select({ old: taskChanges.oldValue })
+        .from(taskChanges)
+        .where(and(eq(taskChanges.taskId, task.id), eq(taskChanges.field, "due_at"), eq(taskChanges.sourceId, owner.id)))
+    ).some((x) => x.old !== null && sameInstant(new Date(x.old), incomingDue));
   const decision = decideDueChange({
     currentDueAt: task.dueAt,
     incomingDueAt: incomingDue,
@@ -601,6 +614,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     owner: owner ? { sourceType: owner.sourceType as SourceType, evidenceAt: owner.evidenceAt, isManual: owner.sourceType === "manual" } : null,
     lockedByUser: task.dueLockedByUser,
     clearsDate: !c.dueAt && !c.startAt && c.dateStatus === "tbd",
+    supersededByAnnouncement,
   });
   if (decision.action === "apply" && !incomingDue && task.dueAt) {
     const old = task.dueAt;
@@ -719,6 +733,8 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     patch.normalizedTitle = normalizeTitle(cleanTitle);
     patch.taskNumber = c.number ?? extractNumber(cleanTitle) ?? task.taskNumber;
   }
+  // What the source now says about whether the work is optional, from the source that names the task.
+  if (c.requirement && c.requirement !== task.requirement && myAuth >= otherMax && !sources.some((s) => s.sourceType === "manual")) patch.requirement = c.requirement;
   if (c.url && (!task.url || myAuth > otherMax)) patch.url = c.url;
   if (c.description && !task.description) patch.description = c.description;
   if (!task.courseId && c.course) {
@@ -849,6 +865,12 @@ export async function markMissingAsRemoved(
     const active = all.filter((s) => !s.removedAt);
     const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
     if (!task || task.deletedAt || task.lifecycle !== "active") continue;
+    // A task the student changed stays as they left it: only the source's link to it ends. Notes and
+    // reminders of their own count too (only Canvas gives a description; its own stays removable).
+    if (task.dueLockedByUser || task.reminderOffsets !== null) continue;
+    if (task.description && !all.some((x) => x.sourceType === "canvas_api")) continue;
+    const [edit] = await db.select({ id: taskChanges.id }).from(taskChanges).where(and(eq(taskChanges.taskId, taskId), eq(taskChanges.kind, "user"), ne(taskChanges.field, "status"))).limit(1);
+    if (edit) continue;
     if (active.length === 0) {
       await db.update(tasks).set({ lifecycle: "removed_at_source", updatedAt: now }).where(eq(tasks.id, taskId));
       const src = missing.find((m) => m.taskId === taskId)!;

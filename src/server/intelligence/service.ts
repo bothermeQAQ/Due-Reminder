@@ -6,6 +6,7 @@
  * Nothing here runs unless semanticStatus() says a provider is configured and enabled. With none
  * (the default, and production today), every entry point returns without calling anything.
  */
+import { aiAllowed, aiAllowedForEmail } from "./consent";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { DB } from "../db/client";
@@ -330,10 +331,10 @@ export async function processSemanticQueue(db: DB, now = new Date(), opts: { lim
     const documents = toSourceDocuments(version.documents as WebDocument[]);
     const authorized = async () => {
       if (!run.requestedByIntegrationId || !run.sourceId || run.processingVersion !== PROCESSING_VERSION || run.model !== config.model || run.provider !== config.provider) return false;
-      const [subscriber] = await db.select({ allowed: userSettings.allowAiProcessing }).from(integrations)
+      const [subscriber] = await db.select({ allowAiProcessing: userSettings.allowAiProcessing, aiNotice: userSettings.aiNotice, aiDecisionAt: userSettings.aiDecisionAt }).from(integrations)
         .innerJoin(userSettings, eq(integrations.userId, userSettings.userId))
         .where(and(eq(integrations.id, run.requestedByIntegrationId), eq(integrations.publicSourceId, run.sourceId)));
-      return subscriber?.allowed === true;
+      return aiAllowed(subscriber);
     };
     const outcome = await executeRun(db, run, documents, { timezone: ctx.timezone, term: ctx.term, courseCode: ctx.courseCode ?? undefined, reference: now.toISOString().slice(0, 10) }, { authorized, provider, config, now, sleep: opts.sleep });
     done++;
@@ -368,9 +369,9 @@ export async function runPrivateSemantic(db: DB, userId: string, documents: Sour
   if (!provider) return null;
   const now = opts.now ?? new Date();
   const authorized = async () => {
-    const [s] = await db.select({ ai: userSettings.allowAiProcessing, email: userSettings.allowAiForGmail })
+    const [s] = await db.select({ allowAiProcessing: userSettings.allowAiProcessing, allowAiForGmail: userSettings.allowAiForGmail, aiNotice: userSettings.aiNotice, aiDecisionAt: userSettings.aiDecisionAt })
       .from(userSettings).where(eq(userSettings.userId, userId));
-    return s?.ai === true && (!opts.email || s.email);
+    return opts.email ? aiAllowedForEmail(s) : aiAllowed(s);
   };
   if (!await authorized()) return null;
   const run = await ensureRun(db, { scope: "private", userId, contentHash, context: { timezone: context.timezone, term: context.term ?? null, courseCode: context.courseCode ?? null } }, config, now);

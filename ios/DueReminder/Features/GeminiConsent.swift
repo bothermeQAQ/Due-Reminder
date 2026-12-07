@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Asked once, before any AI processing. The provider is named in the privacy policy, not here.
+/// Asked before any AI processing, and again of anyone who said yes to an earlier notice (the server reports
+/// them as undecided). One answer counts on every device. The provider is named in the privacy policy, not here.
 struct GeminiConsent<Content: View>: View {
     @Environment(AppModel.self) private var model
     let settings: Settings
@@ -12,7 +13,7 @@ struct GeminiConsent<Content: View>: View {
     init(settings: Settings, @ViewBuilder content: @escaping () -> Content) {
         self.settings = settings
         self.content = content
-        _answered = AppStorage(wrappedValue: false, "gemini-v1.answered." + settings.user.id)
+        _answered = AppStorage(wrappedValue: false, AINotice.current + ".answered." + settings.user.id)
     }
 
     var body: some View {
@@ -21,7 +22,7 @@ struct GeminiConsent<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Use AI to find deadlines?").font(.drTitle).accessibilityAddTraits(.isHeader)
-                    Text("With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service to find deadlines.")
+                    Text("With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service, and adds the deadlines it finds to your tasks.")
                     Text("Email requires separate permission. You can change your choice in Settings.").font(.drSmall)
                     Link("Privacy policy", destination: model.serverURL.appending(path: "privacy")).font(.drSmall)
                     if let error { Text(error).foregroundStyle(DR.danger) }
@@ -41,7 +42,7 @@ struct GeminiConsent<Content: View>: View {
         defer { saving = false }
         do {
             let version = model.api.sessionVersion
-            let saved: Settings = try await model.api.patch("/api/settings", ["allowAiProcessing": allow, "aiConsentNotice": "gemini-v1"])
+            let saved: Settings = try await model.api.patch("/api/settings", ["allowAiProcessing": allow, "aiConsentNotice": AINotice.current])
             guard version == model.api.sessionVersion, saved.user.id == settings.user.id else { return }
             answered = true
             model.settings = saved

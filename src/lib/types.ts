@@ -32,6 +32,8 @@ export interface TaskDTO {
   id: string;
   title: string;
   type: TaskType;
+  /** What the source says: optional work is added like any other and marked "Optional". */
+  requirement: "required" | "optional" | "conditional";
   course: CourseRef | null;
   description: string | null;
   releaseAt: string | null;
@@ -300,6 +302,9 @@ export interface NotificationDTO {
   deliveries: Array<{ channel: string; status: string; lastError: string | null; sentAt: string | null }>;
 }
 
+/** The AI notice the apps show now: a yes counts only to this one (server: intelligence/consent.ts). */
+export const AI_NOTICE = "ai-v2";
+
 export interface SettingsDTO {
   user: { id: string; email: string; name: string | null; timezone: string; isDemo: boolean; demoExpiresAt: string | null };
   reminderOffsets: number[];
@@ -329,8 +334,6 @@ export interface SettingsDTO {
     pushConfigured: boolean;
     vapidPublicKey: string | null;
     aiConfigured: boolean;
-    /** The AI service syllabus text would be sent to, as the server owner names it; null when none is set up. */
-    aiService: string | null;
     ocrAvailable: boolean;
     gmailConfigured: boolean;
     canvasOAuthInstances: string[];

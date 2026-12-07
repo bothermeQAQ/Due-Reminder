@@ -120,6 +120,7 @@ struct TaskRow: View {
         if task.isExamLike && tone != .done {
             pieces.append(Text(task.type == "quiz" ? "Quiz" : task.type.capitalized).foregroundStyle(DR.exam).fontWeight(.medium))
         }
+        if task.requirement == "optional" && !done { pieces.append(Text("Optional").foregroundStyle(DR.ink3)) }
         // The red date (or the Overdue heading) already says it; other notes still show.
         if let note = task.exceptionNote(clock, now: now), note.text != "Overdue", !(done && note.tone == .danger) {
             pieces.append(Text(note.text).foregroundStyle(note.tone.color))

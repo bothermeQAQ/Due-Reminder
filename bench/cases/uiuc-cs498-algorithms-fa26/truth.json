@@ -1,6 +1,7 @@
 {
  "id": "uiuc-cs498-algorithms-fa26",
- "split": "heldout",
+ "split": "dev",
+ "splitNote": "Moved from held-out to dev in 1.2.1: its documented result (a weekly rule with an exception) prompted the weekly exclusion work. First-run numbers: results/rules-1.2.1-first.json.",
  "institution": "University of Illinois Urbana-Champaign",
  "course": "CS 498 MCS Algorithms",
  "discipline": "Computer science",

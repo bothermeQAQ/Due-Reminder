@@ -3,6 +3,7 @@
  * Secrets (feed URLs, tokens) are encrypted at rest and never leave the server; DTOs only carry a
  * masked target.
  */
+import { aiAllowed } from "../intelligence/consent";
 import { and, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
@@ -601,7 +602,7 @@ async function semanticForSubscriber(
   p: { integrationId: string; publicSourceId: string | null; version: SourceVersion | null; docs: WebDocument[]; prefix: string; sourceType: "web" | "github"; course?: Candidate["course"]; courseCode: string | null; label: string },
 ): Promise<{ candidates: Candidate[]; current: boolean }> {
   const none = { candidates: [], current: false };
-  if (!p.publicSourceId || !p.version || user.isDemo || !ctx.settings.allowAiProcessing) return none;
+  if (!p.publicSourceId || !p.version || user.isDemo || !aiAllowed(ctx.settings)) return none;
   const config = semanticConfig();
   if (!semanticStatus(config).available) return none;
   const run = await ensureRun(db, { scope: "public", requestedByIntegrationId: p.integrationId, sourceId: p.publicSourceId, sourceVersionId: p.version.id, contentHash: p.version.contentHash, context: { timezone: ctx.courseTz, term: ctx.term, courseCode: p.courseCode } }, config);

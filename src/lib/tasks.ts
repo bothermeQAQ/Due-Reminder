@@ -1,9 +1,9 @@
 /** Presentation helpers for tasks: tone, due labels, grouping. Pure (pass `now`). Rules come from task-rules. */
 import { DateTime } from "luxon";
-import { eventTime, isComplete, isExamLike, isOverdue, isStalePast, isSubmitted } from "./task-rules";
+import { eventTime, isComplete, isExamLike, isOverdue, isStalePast, isSubmitted, windowEnd } from "./task-rules";
 import type { TaskDTO, TermDTO } from "./types";
 
-export { isComplete, isExamLike, isOverdue, isStalePast, isSubmitted };
+export { isComplete, isExamLike, isOverdue, isStalePast, isSubmitted, windowEnd };
 
 export type Tone = "overdue" | "soon" | "exam" | "normal" | "done" | "past" | "inactive";
 
@@ -22,12 +22,21 @@ export function eventDateTime(t: Pick<TaskDTO, "allDay" | "timezone">, iso: stri
   return DateTime.fromISO(iso, { zone: tz });
 }
 
+/** As eventTime: none for a week given instead of a day. */
 export function eventIso(t: TaskDTO): string | null {
+  if (t.dateStatus === "week_only") return null;
   return isExamLike(t) ? t.startAt ?? t.dueAt : t.dueAt;
 }
 
-/** Shown today or later (by the day it is shown on, in the account's zone). Undated tasks count too. */
+/** The start of the week or range a task is given instead of a day ("Week 5"); null for anything else. */
+export function windowStartIso(t: TaskDTO): string | null {
+  return windowEnd(t) !== null ? t.startAt : null;
+}
+
+/** Shown today or later (by the day it is shown on, in the account's zone). Undated tasks count too, and a week that hasn't ended. */
 export function shownFromToday(t: TaskDTO, tz: string, now: number): boolean {
+  const end = windowEnd(t);
+  if (end !== null) return end >= DateTime.fromMillis(now, { zone: tz }).startOf("day").toMillis();
   const at = eventIso(t);
   return at === null || eventDateTime(t, at, tz).toMillis() >= DateTime.fromMillis(now, { zone: tz }).startOf("day").toMillis();
 }
@@ -176,7 +185,8 @@ export function groupByWeek(list: TaskDTO[], tz: string, now: number, w: TermWee
   const m = new Map<string, { start: DateTime; items: TaskDTO[]; finals: boolean }>();
   const nodate: TaskDTO[] = [];
   for (const t of [...list].sort(byTime)) {
-    const at = eventIso(t);
+    // A week the source gives instead of a day goes in that week.
+    const at = eventIso(t) ?? windowStartIso(t);
     if (!at) {
       nodate.push(t);
       continue;

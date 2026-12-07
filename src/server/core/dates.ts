@@ -326,25 +326,6 @@ export function findRecurrence(rawText: string): Recurrence | null {
   return null;
 }
 
-/** Expand a weekly recurrence across the term's instructional weeks (DST-safe: local wall time). */
-export function expandWeekly(rec: Recurrence, ctx: DateContext, opts?: { from?: DateTime; until?: DateTime }): DateTime[] {
-  if (!ctx.term) return [];
-  const startBound = opts?.from ?? DateTime.fromISO(ctx.term.week1Start ?? ctx.term.startDate, { zone: ctx.timezone });
-  const termEnd = ctx.term.finalsStart
-    ? DateTime.fromISO(ctx.term.finalsStart, { zone: ctx.timezone }).minus({ days: 1 })
-    : DateTime.fromISO(ctx.term.endDate, { zone: ctx.timezone });
-  const endBound = opts?.until ?? termEnd.endOf("day");
-  const out: DateTime[] = [];
-  let d = startBound.startOf("day");
-  // advance to first matching weekday (Luxon weekday: 1=Mon … 7=Sun)
-  while (d.weekday - 1 !== rec.weekday) d = d.plus({ days: 1 });
-  while (d <= endBound && out.length < 30) {
-    out.push(DateTime.fromObject({ year: d.year, month: d.month, day: d.day, hour: rec.hour, minute: rec.minute }, { zone: ctx.timezone }));
-    d = d.plus({ weeks: 1 });
-  }
-  return out;
-}
-
 export function endOfDayLocal(d: DateTime): DateTime {
   return d.set({ hour: 23, minute: 59, second: 0, millisecond: 0 });
 }

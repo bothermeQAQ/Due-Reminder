@@ -66,6 +66,8 @@ function keyedDeadline(kind: string, key: string): { at: number; offset: number 
 }
 
 const isExamRow = (t: { type: string; startAt: Date | null }) => EXAMS.includes(t.type) || (t.type === "quiz" && !!t.startAt);
+/** What reminders count to: an exam's start, anything else's due time; nothing for a week given instead of a day. */
+const eventAtOf = (t: { type: string; startAt: Date | null; dueAt: Date | null; dateStatus: string }) => (t.dateStatus === "week_only" ? null : isExamRow(t) ? t.startAt ?? t.dueAt : t.dueAt);
 
 interface Row {
   task: typeof tasks.$inferSelect;
@@ -116,7 +118,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     const t = r.task;
     if (DONE_SUBMISSION.includes(t.submissionStatus)) continue;
     const isExam = isExamRow(t);
-    const eventAt = isExam ? t.startAt ?? t.dueAt : t.dueAt;
+    const eventAt = eventAtOf(t);
     if (!eventAt) continue;
     const where = r.courseCode ? ` (${r.courseCode})` : "";
     // A date-only deadline is named by its own calendar day (its import zone), not shifted by travel.
@@ -180,12 +182,12 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
     // Exams count by their start time (many have no due time at all), everything else by its due time.
     const upcoming = (
       await db
-        .select({ title: tasks.title, type: tasks.type, dueAt: tasks.dueAt, startAt: tasks.startAt, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone })
+        .select({ title: tasks.title, type: tasks.type, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone })
         .from(tasks)
         .leftJoin(courses, eq(courses.id, tasks.courseId))
         .where(and(open, or(and(gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)), and(gt(tasks.startAt, now), lte(tasks.startAt, dayEnd)))))
     )
-      .map((x) => ({ ...x, at: (isExamRow(x) ? x.startAt ?? x.dueAt : x.dueAt)! }))
+      .map((x) => ({ ...x, at: eventAtOf(x)! }))
       .filter((x) => x.at && x.at > now && x.at <= dayEnd)
       .sort((a, b) => a.at.getTime() - b.at.getTime())
       .slice(0, 15);
@@ -212,7 +214,7 @@ interface PendingDelivery {
   d: typeof notificationDeliveries.$inferSelect;
   n: typeof notifications.$inferSelect;
   prefs: typeof userSettings.$inferSelect | null;
-  task: { type: string; status: string; submissionStatus: string; lifecycle: string; deletedAt: Date | null; dueAt: Date | null; startAt: Date | null; reminderOffsets: number[] | null } | null;
+  task: { type: string; status: string; submissionStatus: string; lifecycle: string; deletedAt: Date | null; dueAt: Date | null; startAt: Date | null; dateStatus: string; reminderOffsets: number[] | null } | null;
   course: { muted: boolean; hidden: boolean; reminderOffsets: number[] | null } | null;
 }
 
@@ -235,7 +237,7 @@ export function staleReason({ d, n, prefs, task, course }: PendingDelivery, now:
   if (task.status === "done" || DONE_SUBMISSION.includes(task.submissionStatus) || task.lifecycle !== "active" || task.deletedAt) return "The task was completed or removed before delivery.";
   const keyed = keyedDeadline(n.kind, n.dedupeKey);
   if (!keyed) return null;
-  const current = n.kind === "reminder" ? (isExamRow(task) ? task.startAt ?? task.dueAt : task.dueAt) : task.dueAt;
+  const current = n.kind === "reminder" ? eventAtOf(task) : task.dueAt;
   if (!current || Math.abs(current.getTime() - keyed.at) >= 60_000) return "The deadline changed before this was sent; reminders follow the new date.";
   if (n.kind === "reminder") {
     if (current <= now) return "The deadline had already passed when this could be sent.";
@@ -278,7 +280,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
       n: notifications,
       email: users.email,
       prefs: userSettings,
-      task: { type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, reminderOffsets: tasks.reminderOffsets },
+      task: { type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, reminderOffsets: tasks.reminderOffsets },
       course: { muted: courses.muted, hidden: courses.hidden, reminderOffsets: courses.reminderOffsets },
     })
     .from(notificationDeliveries)

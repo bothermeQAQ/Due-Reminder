@@ -5,7 +5,7 @@ import { api, refreshAll, useApi } from "@/lib/api";
 import { timeZoneOptions } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useClientValue } from "@/lib/use-client";
-import type { SettingsDTO, TermListDTO } from "@/lib/types";
+import { AI_NOTICE, type SettingsDTO, type TermListDTO } from "@/lib/types";
 import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
@@ -445,14 +445,14 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
           <>
             <Switch
               checked={s.allowAiProcessing}
-              onChange={(v) => save(v ? { allowAiProcessing: true, aiConsentNotice: "gemini-v1" } : { allowAiProcessing: false, allowAiForGmail: false })}
+              onChange={(v) => save(v ? { allowAiProcessing: true, aiConsentNotice: AI_NOTICE } : { allowAiProcessing: false, allowAiForGmail: false })}
               label="Use AI to find deadlines"
-              description="A third-party AI service receives syllabus and public course page text, course and term details, and your time zone."
+              description="A third-party AI service receives syllabus and public course page text, course and term details, and your time zone. Deadlines it finds are added to your tasks."
             />
             {s.allowAiProcessing && (
               <Switch
                 checked={s.allowAiForGmail}
-                onChange={(v) => save({ allowAiForGmail: v, aiConsentNotice: "gemini-v1" })}
+                onChange={(v) => save({ allowAiForGmail: v, aiConsentNotice: AI_NOTICE })}
                 label="Include email I paste or upload"
                 description="The AI service receives the subject and text."
               />

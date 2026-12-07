@@ -11,6 +11,17 @@ async function startDemo(page: Page) {
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1200) < 768;
 
+/** Where the server has AI configured, a new account is asked about it first, and once. */
+async function answerAiQuestion(page: Page) {
+  const ai = page.getByRole("heading", { name: "Use AI to find deadlines?" });
+  await expect(ai.or(page.getByRole("heading", { name: "School and term" }))).toBeVisible();
+  // A click before the page is interactive is lost, so retry until the answer is saved.
+  await expect(async () => {
+    if (await ai.isVisible()) await page.getByRole("button", { name: "Continue without AI" }).click();
+    await expect(ai).toHaveCount(0, { timeout: 1500 });
+  }).toPass();
+}
+
 test("Today answers what's overdue, due today and coming up — with exams and changes in the margin", async ({ page }) => {
   await startDemo(page);
   const session = page.locator("summary").filter({ hasText: "Demo session" });
@@ -95,16 +106,19 @@ test("selecting several tasks shows a bulk bar; bulk complete can be undone", as
   await expect(rows.nth(1).getByRole("button", { name: /^Mark “.+” done$/ })).toHaveAttribute("aria-pressed", "false");
 });
 
-test("import review: a syllabus is added only after confirmation; vague dates are not invented", async ({ page }) => {
+test("a syllabus is added at once; only a date it leaves open waits in Review, and none is invented", async ({ page }) => {
   await startDemo(page);
+  // A week stays a week: added, with no made-up day.
+  await page.goto("/tasks?status=all");
+  await expect(page.locator("li[data-task-id]").filter({ hasText: "Project Proposal" })).toContainText("Week 5");
   await page.goto("/review");
   await page.getByRole("link", { name: /SAMPLE-data101-syllabus\.pdf/ }).click();
-  await expect(page.getByText("Project Proposal", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Week 5/).first()).toBeVisible();
+  await expect(page.getByText("Exam 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Project Proposal", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /Add \d+ to my tasks/ }).click();
   await expect(page).toHaveURL(/\/upcoming/);
   await page.goto("/tasks?status=needs_date");
-  await expect(page.locator("li[data-task-id]").first()).toBeVisible();
+  await expect(page.locator("li[data-task-id]").filter({ hasText: "Exam 2" })).toBeVisible();
 });
 
 test("a pasted extension email updates the existing task", async ({ page }) => {
@@ -168,6 +182,7 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
   await page.getByLabel("Password").fill("e2e-password-123456");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/welcome/);
+  await answerAiQuestion(page);
   await expect(page.getByRole("heading", { name: "School and term" })).toBeVisible();
   // Nothing about the student's school is assumed.
   await expect(page.getByLabel("School")).toHaveValue("");
@@ -187,6 +202,7 @@ test("onboarding finds a U.S. school and offers typical term dates to check befo
   await page.getByLabel("Password").fill("e2e-password-123456");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/welcome/);
+  await answerAiQuestion(page);
   // Typing before the page is interactive is lost, so retry until the search answers.
   await expect(async () => {
     await page.getByLabel("School").fill("ohio state");

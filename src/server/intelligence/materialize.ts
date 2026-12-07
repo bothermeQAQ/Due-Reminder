@@ -74,11 +74,10 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
     };
   };
   const confidence = (o: ValidatedObligation, status: DateStatus) => {
-    // A stated day and time; a stated day (kept date-only); a day code worked out from a stated rule.
-    let c = status === "confirmed" ? 0.9 : status === "time_assumed" ? 0.85 : status === "derived" ? 0.8 : status === "week_only" ? 0.4 : 0.3;
+    // A stated day and time; a stated day (kept date-only); a day or week the term calendar places from what
+    // the source states. No date at all is left to a person.
+    let c = status === "confirmed" ? 0.9 : status === "time_assumed" ? 0.85 : status === "derived" || status === "week_only" ? 0.8 : 0.3;
     if (o.review) c = Math.min(c, NEEDS_REVIEW);
-    // A reading that cancels a task the student has is confirmed by the student.
-    if (o.lifecycle === "cancelled" || o.change?.kind === "cancellation") c = Math.min(c, NEEDS_REVIEW);
     return Math.max(0.1, Math.min(SEMANTIC_MAX_CONFIDENCE, Number(c.toFixed(2))));
   };
   const push = (o: ValidatedObligation, c: Candidate) => {
@@ -145,8 +144,10 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
         const due = allDay && exam ? occ.at.startOf("day") : occ.at;
         const status: DateStatus = occ.basis === "explicit" ? (allDay ? "time_assumed" : "confirmed") : "derived";
         const w = [...warnings, ...occ.notes];
-        const openEnded = x.endFrom === "term";
-        if (openEnded) w.push("The source doesn't say when this series ends.");
+        if (x.endFrom === "term") w.push("The source doesn't say when this series ends.");
+        // A skip, move or cancellation the reading reported for this occurrence but the quotes don't show.
+        const doubt = (o.unconfirmed ?? []).some((u) => (u.date && u.date === occ.originalDate) || (u.week != null && u.week === occ.week) || (u.ordinal != null && u.ordinal === occ.ordinal));
+        if (doubt) w.push("The source may skip or move this one.");
         push(o, {
           ...b,
           externalId: `${key(o)}:${occ.key}`,
@@ -159,7 +160,8 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
           dateStatus: status,
           seriesKey,
           intent: occ.state === "cancelled" ? "cancellation" : b.intent,
-          confidence: openEnded ? Math.min(confidence(o, status), NEEDS_REVIEW) : confidence(o, occ.state === "holiday" ? "tbd" : status),
+          // Bounded by the source, or by the term's weeks when it gives no end: sure like any derived day.
+          confidence: doubt ? Math.min(confidence(o, status), NEEDS_REVIEW) : confidence(o, occ.state === "holiday" ? "tbd" : status),
           warnings: w,
         });
       }

@@ -160,7 +160,7 @@ struct ReviewBatchView: View {
         PageList {
             if let b = batch {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("\(SourceNames.name(b.sourceType)) · \(b.items?.count ?? 0) found").font(.drSmall).foregroundStyle(DR.ink2)
+                    Text("\(SourceNames.name(b.sourceType)) · \(b.items?.count ?? 0) \((b.items?.count ?? 0) == 1 ? "item" : "items")").font(.drSmall).foregroundStyle(DR.ink2)
                     HStack {
                         Button("Include all") { Task { await decideAll("accepted") } }.buttonStyle(.drSecondary)
                         Button("Include none") { Task { await decideAll("rejected") } }.buttonStyle(.drSecondary)

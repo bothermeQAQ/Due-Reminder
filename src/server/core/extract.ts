@@ -16,7 +16,6 @@ import {
   mentionsFinalsWeek,
   mentionsTbd,
   normalizeDateText,
-  expandWeekly,
   toIso,
   weekWindow,
   weekdayInWeek,
@@ -24,6 +23,7 @@ import {
 import { cleanTitle, extractNumber, findCourseCodes, inferType, normalizeTitle, typeFamily } from "./normalize";
 import { expandRecurrence } from "./recurrence";
 import { abbreviationsOf, expandTitleAbbreviation, findSeries, policyFor, weekNumbered, type PolicyInfo, type SeriesInfo } from "./series";
+import { cancelledAt, exceptFor, flagDoubtful, mayStateSkip, negatedAt, resolveSkips, trimToListedWeeks, type Exclusion, type SkipStatement } from "./exclusions";
 import type { Candidate, DateStatus, Intent, SourceType, TaskType } from "./types";
 import { EXAM_TYPES } from "./types";
 
@@ -59,7 +59,7 @@ export interface ExtractContext extends DateContext {
 const OPTIONAL_WORK = /\b(optional|not required|extra[- ]credit|bonus)\b/i;
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
-  "(?:(?:mid-?\\s?term|final)\\s+assessment|final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term\\s+(?:project|paper|report|presentation|essay)|mid-?\\s?term(?:\\s+\\d+)?(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset|ma)(?=\\s*#?\\d)|problem\\s+set|pset|(?:programming|participation)\\s+assignment|assignment|assn|lab(?:oratory)?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
+  "(?:(?:mid-?\\s?term|final)\\s+assessment|final\\s+(?:exam(?:ination)?|project|paper|report|presentation)|mid-?\\s?term\\s+(?:project|paper|report|presentation|essay)|mid-?\\s?term(?:\\s+\\d+)?(?:\\s+exam)?|homework|hw|(?:pa|ps|mp|pset|ma)(?=\\s*#?\\d)|problem\\s+set|pset|(?:programming|participation)\\s+assignment|assignment|assn|lab(?:oratory)?(?:\\s+(?:report|write-?up))?|quiz|exam(?:ination)?|test|project(?:\\s+(?:proposal|milestone|checkpoint|report))?|milestone|checkpoint|presentation|paper|essay|report|proposal|reading(?:\\s+(?:response|quiz|reflection))?|discussion\\s+(?:post|assignment|board|response|worksheet)|worksheet|reflection|final(?![a-z]))";
 const TITLE_RE = new RegExp(
   `\\b(?:(?:weekly|in-class|take-home|online|written|group|individual)\\s+)?${TITLE_CORE}s?(?![a-z])(?:\\s*#?\\s*0*\\d{1,3}[a-z]?\\b)?(?:\\s*[:\\-–]\\s*(?!\\s*(?:due|deadline|tbd|tba|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|week|wk|in-class|in class|on|at|by)[a-z]*\\b)[A-Za-z][^,;.()\\n|]{1,60})?`,
   "gi",
@@ -347,8 +347,9 @@ function resolveDates(
       allDay: true,
       status: "week_only",
       dateText: weekRefs[0].text,
-      confidence: 0.5,
-      warnings: [w ? `Only “${weekRefs[0].text}” is given — exact day needs confirmation.` : `Only “${weekRefs[0].text}” is given and no term calendar is set.`],
+      // The window is the term calendar's, like a derived day; without one there's nothing to show.
+      confidence: w ? 0.8 : 0.45,
+      warnings: [w ? `Only “${weekRefs[0].text}” is given.` : `Only “${weekRefs[0].text}” is given and no term calendar is set.`],
     };
   }
   if (mentionsFinalsWeek(segment)) {
@@ -362,8 +363,8 @@ function resolveDates(
       allDay: true,
       status: "week_only",
       dateText: "Finals week",
-      confidence: 0.5,
-      warnings: ["Scheduled “during finals week” — exact date/time not given."],
+      confidence: w ? 0.8 : 0.45,
+      warnings: ["Only “finals week” is given."],
     };
   }
   if (mentionsTbd(segment)) {
@@ -398,7 +399,7 @@ function resolveDates(
       allDay: true,
       status: "week_only",
       dateText: `Week ${inherited.week}`,
-      confidence: 0.45,
+      confidence: w ? 0.8 : 0.45,
       warnings: [`Listed under Week ${inherited.week} without a specific date.`],
     };
   }
@@ -407,8 +408,8 @@ function resolveDates(
 
 function baseFromDate(d: FoundDate, isExam: boolean, warnings: string[]): Resolved {
   const multiDay = d.end && d.end.startOf("day") > d.at.startOf("day");
-  let confidence = 0.8;
-  if (d.hasTime) confidence += 0.1;
+  // A date the source writes is as sure without a time as with one: the missing time shows as "no time given".
+  let confidence = 0.9;
   if (d.relative) confidence = d.ambiguous ? 0.55 : 0.65;
   if (!d.yearCertain && d.warnings.some((w) => w.includes("outside"))) confidence -= 0.15;
   if (isExam && multiDay) {
@@ -421,8 +422,8 @@ function baseFromDate(d: FoundDate, isExam: boolean, warnings: string[]): Resolv
       allDay: true,
       status: "week_only",
       dateText: d.text,
-      confidence: 0.55,
-      warnings: [...warnings, `Exam listed for a date range (${d.text}); exact date needs confirmation.`],
+      confidence,
+      warnings: [...warnings, `Exam listed for ${d.text}; the day isn't given.`],
     };
   }
   if (isExam) {
@@ -501,6 +502,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   // "Was due Monday, Nov 24 at 11:59 PM" or "Checkpoint 1: Thursday…" belong to it.
   let section: { title: string; level: number } | null = null;
   let dayCtx: FoundDate | null = null;
+  // "No homework this week" under a week's heading or row, "… every Tuesday, except Week 5".
+  const skipStatements: SkipStatement[] = [];
+  let skips: Exclusion[] = [];
   const SUB_ITEM = /^(checkpoint|milestone|part|phase|proposal|report|draft|write-?up|presentation|submission|final submission|demo)\b/i;
 
   const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false, column?: string) => {
@@ -509,7 +513,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     if (/^\s*(?:midterm(?:\s+\d+)?(?:\s+exam)?|final\s+exam)\s+review\s*:/i.test(segment)) return;
     // "PA 1", "MA 4": spelled out when the document or the column heading defines the abbreviation.
     let titles = dropRepeatedTitles(findTitles(segment)).map((t) => ({ ...t, title: expandTitleAbbreviation(t.title, abbreviations, column) }));
-    const parts: Array<{ title: string | null; text: string; titleIndex: number; weak?: boolean }> = [];
+    /** `at`: where the title starts in the whole segment. */
+    const parts: Array<{ title: string | null; text: string; titleIndex: number; at: number; weak?: boolean }> = [];
     if (section && block.kind !== "heading" && block.kind !== "table_row") {
       // Qualify sub-items with their section: "Checkpoint 1" under "Final Project" → "Final Project: Checkpoint 1".
       const sec = section;
@@ -523,7 +528,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       for (let i = 0; i < titles.length; i++) {
         const start = titles[i].index;
         const end = i + 1 < titles.length ? titles[i + 1].index : segment.length;
-        parts.push({ title: titles[i].title, text: segment.slice(start, end), titleIndex: 0, weak: titles[i].weak });
+        parts.push({ title: titles[i].title, text: segment.slice(start, end), titleIndex: 0, at: start, weak: titles[i].weak });
       }
       // dates before the first title apply to all parts (e.g. "Oct 6: HW1, Quiz 1")
       const prefix = segment.slice(0, titles[0].index);
@@ -531,9 +536,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         inheritedRow = findDates(prefix, ctx)[0];
       }
     } else if (titles.length === 1) {
-      parts.push({ title: titles[0].title, text: segment, titleIndex: titles[0].index, weak: titles[0].weak });
+      parts.push({ title: titles[0].title, text: segment, titleIndex: titles[0].index, at: titles[0].index, weak: titles[0].weak });
     } else if (ctx.defaultTitle && /\b(due|deadline|submit)\b/i.test(segment)) {
-      parts.push({ title: ctx.defaultTitle, text: segment, titleIndex: 0 });
+      parts.push({ title: ctx.defaultTitle, text: segment, titleIndex: 0, at: 0 });
     } else {
       return;
     }
@@ -545,6 +550,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const changeMsgCtx = ctx.mode === "message" && itemContext.intent !== undefined && ["extension", "change", "cancellation"].includes(itemContext.intent);
       if (NON_DEADLINE.test(part.text) && !DEADLINE_WORDS.test(part.text) && !(changeMsgCtx && CHANGE_WORDS.test(part.text)) && !dueColumn) continue;
       if (/\blecture\b/i.test(part.title)) continue;
+      // "No homework" in a week's row or under its heading is a week without one, not an item.
+      if (ctx.mode === "document" && negatedAt(segment, part.at)) continue;
       const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
       const intentful = ctx.mode === "message" && itemContext.intent === "cancellation";
       // In tables the row date applies; otherwise a date must appear in this part (or the whole segment when single).
@@ -568,13 +575,13 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       if (!resolved && !intentful) {
         // Recurrence: "Reading responses due every Sunday at 11:59pm".
         const rec = findRecurrence(part.text);
-        if (rec && !seriesFamilies.has(typeFamily(type))) emitRecurring(part.title, type, part.text, block, rec);
+        if (rec && !seriesFamilies.has(typeFamily(type))) recurring.push([part.title, type, part.text, block, rec]);
         continue;
       }
       // Avoid treating a document's recurrence sentence as a single due date.
       const rec = findRecurrence(part.text);
       if (rec && resolved && resolved.status === "derived" && ctx.mode === "document") {
-        if (!seriesFamilies.has(typeFamily(type))) emitRecurring(part.title, type, part.text, block, rec);
+        if (!seriesFamilies.has(typeFamily(type))) recurring.push([part.title, type, part.text, block, rec]);
         continue;
       }
       const norm = normalizeTitle(part.title);
@@ -606,7 +613,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         dateText: resolved?.dateText ?? null,
         previousDueAt: toIso(resolved?.previousDueAt ?? null),
         inheritTime: resolved?.inheritTime,
-        intent: ctx.mode === "message" ? itemContext.intent : undefined,
+        // A document can call one of its items off ("Project 2 (due Nov 13) is cancelled."): that is news
+        // about the item, not a deadline.
+        intent: ctx.mode === "message" ? itemContext.intent : cancelledAt(part.text, part.titleIndex) ? "cancellation" : undefined,
         evidence,
         evidenceLocation: { ...(ctx.evidenceLocationBase ?? {}), ...(block.page ? { page: block.page } : {}) },
         evidenceAt: ctx.evidenceAt ?? null,
@@ -622,58 +631,56 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     }
   };
 
+  /** "Reading responses due every Sunday at 11:59pm": read once the document's skips are known. */
+  const recurring: Array<[string, TaskType, string, TextBlock, ReturnType<typeof findRecurrence> & object]> = [];
   const emitRecurring = (title: string, type: TaskType, text: string, block: TextBlock, rec: ReturnType<typeof findRecurrence> & object) => {
     const base = titleCase(title.replace(/s$/i, ""));
     const seriesKey = `${normalizeTitle(base)}:weekly:${rec.weekday}`;
     if (candidates.some((c) => c.seriesKey === seriesKey)) return;
-    const instances = expandWeekly(rec, ctx);
+    const x = expandRecurrence(
+      {
+        frequency: "weekly",
+        weekdays: [rec.weekday],
+        time: rec.hasTime ? `${String(rec.hour).padStart(2, "0")}:${String(rec.minute).padStart(2, "0")}` : null,
+        except: exceptFor(type, skips),
+        // A holiday is a week like any other unless the source says otherwise: a person decides.
+        holidays: "unknown",
+      },
+      { timezone: ctx.timezone, term: ctx.term },
+    );
     const evidence = text.trim().slice(0, 400);
-    if (instances.length === 0) {
-      candidates.push({
-        sourceType: ctx.sourceType,
-        externalId: `${ctx.externalIdPrefix}:${seriesKey}`,
-        course: course ?? undefined,
-        title: `${base} (weekly)`,
-        type,
-        dateStatus: "tbd",
-        dateText: rec.text,
-        allDay: true,
-        timezone: ctx.timezone,
-        evidence,
-        evidenceLocation: block.page ? { page: block.page } : {},
-        evidenceAt: ctx.evidenceAt ?? null,
-        sourceUrl: ctx.sourceUrl ?? null,
-        sourceLabel: ctx.sourceLabel,
-        confidence: 0.4,
-        seriesKey,
-        warnings: ["Recurring deadline found but no term calendar is set, so instances can't be generated."],
-        extractor: "rules",
-      });
+    const common = {
+      sourceType: ctx.sourceType,
+      course: course ?? undefined,
+      type,
+      timezone: ctx.timezone,
+      evidence,
+      evidenceLocation: block.page ? { page: block.page } : {},
+      evidenceAt: ctx.evidenceAt ?? null,
+      sourceUrl: ctx.sourceUrl ?? null,
+      sourceLabel: ctx.sourceLabel,
+      seriesKey,
+      extractor: "rules" as const,
+    };
+    if (!ctx.term || x.occurrences.length === 0) {
+      candidates.push({ ...common, externalId: `${ctx.externalIdPrefix}:${seriesKey}`, title: `${base} (weekly)`, dateStatus: "tbd", dateText: rec.text, allDay: true, confidence: 0.4, warnings: ["Recurring deadline found but no term calendar is set, so instances can't be generated."] });
       return;
     }
-    instances.forEach((d, i) => {
+    // A deadline rule ("due every Sunday") holds for each week of the term; a bare "every Tuesday" may be a class.
+    const deadline = /\b(due|submit|turn(?:ed)?\s+in|deadline)\b/i.test(text);
+    for (const o of x.occurrences) {
       candidates.push({
-        sourceType: ctx.sourceType,
-        externalId: `${ctx.externalIdPrefix}:${seriesKey}:${d.toISODate()}`,
-        course: course ?? undefined,
-        title: `${base} (${d.toFormat("LLL d")})`,
-        type,
-        dueAt: toIso(d),
-        allDay: !rec.hasTime,
-        timezone: ctx.timezone,
+        ...common,
+        externalId: `${ctx.externalIdPrefix}:${seriesKey}:${o.date}`,
+        title: `${base} (${o.at.toFormat("LLL d")})`,
+        dueAt: toIso(o.at),
+        allDay: !o.hasTime,
         dateStatus: "derived",
-        dateText: `${rec.text} — week ${i + 1} of series`,
-        evidence,
-        evidenceLocation: block.page ? { page: block.page } : {},
-        evidenceAt: ctx.evidenceAt ?? null,
-        sourceUrl: ctx.sourceUrl ?? null,
-        sourceLabel: ctx.sourceLabel,
-        confidence: 0.45,
-        seriesKey,
-        warnings: [`Generated from a recurring rule (“${rec.text}”). Check against the actual assignments.`],
-        extractor: "rules",
+        dateText: null,
+        confidence: o.state === "holiday" ? 0.4 : deadline ? 0.8 : 0.45,
+        warnings: ["Date follows the course's recurring schedule.", ...(x.endFrom === "term" ? ["The source doesn't say when this series ends."] : []), ...o.notes],
       });
-    });
+    }
   };
 
   /** A series the document states across sentences or blocks ("8 weekly quizzes … the first quiz is on Friday, October 2"). */
@@ -689,8 +696,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         firstWeek: info.firstWeek,
         count: info.count,
         numbering: info.numbered ? { template: `${info.base} {n}`, start: 1 } : null,
-        // A class meeting may not happen on a holiday; a submission deadline usually still stands.
-        holidays: info.timeBasis === "meeting" ? "unknown" : "keep",
+        except: exceptFor(info.type, skips),
+        // A holiday is a week like any other unless the source says otherwise: a person decides.
+        holidays: "unknown",
       },
       { timezone: ctx.timezone, term: ctx.term },
     );
@@ -733,9 +741,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         dateStatus: o.basis === "explicit" ? (o.hasTime ? "confirmed" : "time_assumed") : "derived",
         dateText: null,
         intent: o.state === "cancelled" ? "cancellation" : undefined,
-        // A stated occurrence is as sure as any dated item; one computed from a rule the source bounds (a
-        // count, an end date or week) is sure too. An open-ended series, or a day on a holiday, isn't.
-        confidence: o.state === "holiday" ? 0.4 : o.basis === "explicit" ? (o.hasTime ? 0.9 : 0.8) : x.resolution === "resolved" ? 0.8 : 0.45,
+        // A stated occurrence is as sure as any dated item, with or without a time. One computed from the rule
+        // is sure too: the source's bounds, or the term's weeks when it gives none. A day on a holiday isn't.
+        confidence: o.state === "holiday" ? 0.4 : o.basis === "explicit" ? 0.9 : x.resolution === "unresolved" ? 0.45 : 0.8,
         warnings,
       });
     }
@@ -762,6 +770,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         continue;
       }
     }
+    if (block.kind !== "table_row" && mayStateSkip(text)) skipStatements.push({ text, short: block.kind === "heading" || text.length < 100, week: weekCtx, date: dayCtx });
     if (block.kind === "heading") {
       dayCtx = null;
       const level = block.level ?? 6;
@@ -791,6 +800,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         const timeCell = block.cells.find((c, i) => i !== dateIdx && TIME_CELL.test(c.trim()));
         if (timeCell) rowDate = findDates(`${block.cells[dateIdx]} ${timeCell.replace(/[^\w:\-– ]+$/g, "").trim()}`, ctx)[0] ?? rowDate;
       }
+      if (mayStateSkip(text)) skipStatements.push({ text: block.cells.join(" | "), short: true, week: weekCtx, date: rowDate });
       // A merged lesson cell may contain its own explicit deadline outside the due column.
       for (const [ci, value] of block.cells.entries()) {
         const cell = value.trim();
@@ -806,10 +816,13 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
     }
     for (const seg of segmentsOf(text)) emit(weekNumbered(seg, abbreviations), block, dayCtx, false, dayCtx !== null);
   }
+  skips = resolveSkips(skipStatements, ctx, candidates);
+  for (const r of recurring) emitRecurring(...r);
   for (const s of docFacts.series) emitSeries(s);
   reconcileSeries(candidates);
   applyPolicies(candidates, docFacts.policies);
-  return { candidates: flagConflictingDays(pruneRedundantSeries(dedupeWithinDocument(candidates))), warnings };
+  flagDoubtful(candidates, skips, ctx);
+  return { candidates: flagConflictingDays(trimToListedWeeks(pruneRedundantSeries(dedupeWithinDocument(candidates)))), warnings };
 }
 
 /**
@@ -858,6 +871,9 @@ export function reconcileSeries(cands: Candidate[]): void {
         match.dateStatus = "confirmed";
         match.warnings = (match.warnings ?? []).filter((w) => !/no time given|time not stated|time not specified/i.test(w));
         match.evidence = `${match.evidence} · ${o.evidence}`.slice(0, 2000);
+        // Listed on the day and given the time the source's own rule states: two statements agree, as when a
+        // course-wide due time fills in a listed item's time (applyPolicies).
+        match.confidence = Math.min(0.9, Number((match.confidence + 0.1).toFixed(2)));
       }
       cands.splice(cands.indexOf(o), 1);
       continue;

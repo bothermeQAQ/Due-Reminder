@@ -8,8 +8,9 @@ Every number here is **measured** unless marked **simulated**. The sections up t
 the rule-based extractor. The first real model reading (Gemini 4 Neon) is in
 [Gemini 4 Neon, first reading](#gemini-4-neon-first-reading), the second, AI-first, in
 [Gemini 4 Neon, AI-first](#gemini-4-neon-ai-first), the fixes after it in
-[Fixes after the AI-first run](#fixes-after-the-ai-first-run), and 1.2's routing in
-[1.2: Review for exceptions](#12-review-for-exceptions).
+[Fixes after the AI-first run](#fixes-after-the-ai-first-run), 1.2's routing in
+[1.2: Review for exceptions](#12-review-for-exceptions), and the work after it in
+[1.2.1: weeks, ranges and exclusions](#121-weeks-ranges-and-exclusions).
 
 - **Baseline**: commit 41c3c01, before V2.
 - **V2**: the V2 engine at commit da45dce (rule-based; semantic extraction off, as in production).
@@ -356,3 +357,48 @@ of them was added without Review (from the code, not measured).
   Week 2" to "PA for Week 9" with the right dates and times; the scorer doesn't match them to
   "Participation Assignment" (the abbreviation gap above). Production always reads with rules,
   where DSC 180A has none.
+
+## 1.2.1: weeks, ranges and exclusions
+
+**Measured** on 2026-12-06 on `main` after 7588ba8 (the commit that adds this section). Raw results:
+`results/rules-1.2.1.json` and `results/replay-1.2.1.json` (the same three recorded readings as 1.2,
+run again with no request, so the held-out AI row is still Berkeley alone).
+
+**Split change.** UIUC CS 498 moved from held-out to dev: its documented result (a weekly rule that
+filled weeks the page excludes) is the bug this round fixes, so it can't stay held-out. The first run,
+with it still held-out, is in `results/rules-1.2.1-first.json` and `results/replay-1.2.1-first.json`:
+rules added 91% of dev items (63/69) and 35% of held-out items (33/93) without Review. Nothing was
+tuned on the other held-out cases.
+
+| | Precision | Optional/conditional marked | Confident errors | Added without Review (1.2 → 1.2.1) |
+|---|---:|---:|---:|---:|
+| Rules · dev | 98% | 1/11 | 0 | 39% → **92%** (76/83) |
+| Rules · held-out | 85% | 0/9 | 1 | 20% → **40%** (31/78) |
+| **AI with rules · dev** | 98% | 10/10 | **0** | 76% → **92%** (45/49) |
+| **AI with rules · held-out (Berkeley)** | 94% | 9/9 | **2** | 71% → **98%** (40/41) |
+| **AI with rules · all** | 96% | 19/19 | **2** | 73% → **94%** (85/90) |
+
+AI with rules finds every item (100%) with the right date and time in all three cases. The rate rose
+because of what is now added, not a lower setting (still 80%):
+
+- A week or range the source gives ("Week 5", "finals week") is added as that week, with no day made
+  up; before, it waited in Review.
+- Optional work is added and marked optional. Conditional work (a makeup, an option, an opt-in) still
+  waits in Review.
+- A listed item that a stated rule confirms is no longer marked down (the UIUC case).
+- A series skips the weeks the source excludes, and a line that calls an item off cancels it, in the
+  rules and in AI readings (see [DEADLINE_ENGINE.md](../docs/DEADLINE_ENGINE.md)).
+
+What still waits in Review, by reason:
+
+- **AI with rules (5 of 90):** conditional work (3: a makeup quiz, an oral exam option, an email
+  opt-in); a date the source leaves open (2: a redemption quiz on Thanksgiving, and "Weekly Assignments
+  3–8", which is not a deadline).
+- **Rules alone:** rows listed on two dates and windows (Berkeley), lab windows (NC State), row dates
+  and exams listed on two days (UT Austin), one homework (UIUC).
+
+The 2 confident AI errors are Berkeley optional library sessions added as tasks with no deadline behind
+them (marked optional, so they show as optional work). The 1 confident rules error is a Stony Brook
+midterm with the wrong row date. Both cases are held-out, so they are listed in
+[BACKLOG.md](../docs/BACKLOG.md) for a general fix with a dev case first.
+

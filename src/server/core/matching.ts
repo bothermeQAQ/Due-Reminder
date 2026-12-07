@@ -228,6 +228,8 @@ export function decideDueChange(input: {
   lockedByUser: boolean;
   /** The source explicitly reports "no due date" now (e.g. Canvas due_at: null), not just "unknown". */
   clearsDate?: boolean;
+  /** An announcement (an extension email, a class post) already moved this deadline away from the incoming date. */
+  supersededByAnnouncement?: boolean;
 }): DueDecision {
   const { currentDueAt, incomingDueAt } = input;
   if (!incomingDueAt) {
@@ -251,6 +253,11 @@ export function decideDueChange(input: {
   const inTime = input.incomingEvidenceAt?.getTime() ?? null;
   const newerThanOwner = ownerTime === null || (inTime !== null && inTime > ownerTime);
 
+  // A syllabus or course page restating the date an announcement replaced: not new information. A
+  // platform still showing it is handled below, as the platform may have been changed back.
+  if (input.supersededByAnnouncement && !isChangeMsg && !STRUCTURED_SOURCES.includes(input.incomingSource)) {
+    return { action: "ignore", reason: "an announcement already moved the deadline from this date" };
+  }
   if (isChangeMsg) {
     if (input.incomingConfidence < 0.6) return { action: "conflict", reason: "possible deadline change, low confidence" };
     if (newerThanOwner) return { action: "apply", reason: "newer announcement changed the deadline" };
