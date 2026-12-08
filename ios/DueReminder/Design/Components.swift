@@ -68,7 +68,8 @@ extension TaskItem.NoteTone {
 }
 
 /// How much of the date a row shows: just the time under a day heading, or the day as well.
-enum DateMode { case time, day }
+/// time: the heading names the day. week: it names the week, which a week-only task needs no more of.
+enum DateMode { case time, day, week }
 
 /// One task line (src/components/tasks/TaskLine.tsx): check, title, then when · course · note.
 struct TaskRow: View {
@@ -111,6 +112,7 @@ struct TaskRow: View {
         let parts = task.dueParts(clock, now: now)
         let when = mode == .time
             ? (parts.time.isEmpty ? (task.eventTime == nil ? parts.day : "") : parts.time)
+            : mode == .week ? ""
             : [parts.day, parts.time].filter { !$0.isEmpty }.joined(separator: " · ")
         var pieces: [Text] = []
         if !when.isEmpty { pieces.append(Text(when).foregroundStyle(tone.color).monospacedDigit()) }
@@ -148,7 +150,7 @@ struct TaskSections: View {
                     }
                     ForEach(g.items) { t in
                         // Under a day heading the time is enough; overdue, undated and done lists need the day.
-                        TaskRow(task: t, mode: t.windowStart == nil && mode == .time && !["overdue", "nodate", "done", "past"].contains(g.id) ? .time : .day, now: now)
+                        TaskRow(task: t, mode: (t.windowEnd.map { e in g.weekEnd.map { e <= $0 } ?? false } ?? false) ? .week : t.windowStart == nil && mode == .time && !["overdue", "nodate", "done", "past"].contains(g.id) ? .time : .day, now: now)
                             .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 16))
                             .listRowSeparator(.hidden)
                             .listRowBackground(DR.bg)

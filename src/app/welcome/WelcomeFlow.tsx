@@ -6,6 +6,7 @@ import { api, useApi } from "@/lib/api";
 import { COURSE_COLORS } from "@/lib/course-colors";
 import { timeZoneOptions } from "@/lib/format";
 import { useClientValue } from "@/lib/use-client";
+import { useBrowserPush } from "@/lib/use-push";
 import type { AppUserDTO, CourseDTO, IntegrationCatalogDTO, SettingsDTO, TermListDTO } from "@/lib/types";
 import { Button, ErrorText, Field, Input, Logo, Select, Switch, ToastProvider, cn, useToast } from "@/components/ui";
 import { WebAdd } from "@/components/sources/WebAdd";
@@ -14,7 +15,8 @@ import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from 
 import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
 import { CanvasCalendarLink } from "@/components/sources/CanvasCalendarLink";
 
-const STEPS = ["School and term", "Canvas", "Your courses", "Email", "Course materials", "Reminders"] as const;
+// Courses come last, after every source that adds them.
+const STEPS = ["School and term", "Canvas", "Email", "Course materials", "Your courses", "Reminders"] as const;
 const zoneName = (z: string) => z.replace(/_/g, " ");
 
 /** `hidden`: steps left out, like Email on a server without Gmail. */
@@ -112,6 +114,18 @@ function Flow({ initial }: { initial: SettingsDTO }) {
       setErr(error);
     } finally {
       setBusy(false);
+    }
+  };
+  const push = useBrowserPush(s?.capabilities.vapidPublicKey ?? null);
+  const togglePush = async (on: boolean) => {
+    setErr(null);
+    try {
+      if (on) {
+        await push.enable();
+        await patch({ channels: { ...s!.channels, push: true } });
+      } else await push.disable();
+    } catch (error) {
+      setErr(error);
     }
   };
   const canvasConnected = catalog?.find((c) => c.kind === "canvas")?.connections.some((c) => c.kind === "canvas_ics") ?? false;
@@ -255,9 +269,9 @@ function Flow({ initial }: { initial: SettingsDTO }) {
         </>
       )}
 
-      {step === 2 && (
+      {step === STEPS.indexOf("Your courses") && (
         <>
-          <StepTitle title="Your courses" sub={courses?.length ? undefined : "No courses yet"} />
+          <StepTitle title="Your courses" />
           <ul className="border-y border-line">
             {(courses ?? []).map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2.5 last:border-0">
@@ -293,7 +307,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
         </>
       )}
 
-      {step === 3 && (
+      {step === STEPS.indexOf("Email") && (
         <>
           <StepTitle title="Course emails" sub="Read-only. Only mail from course platforms and your course codes is fetched." />
           {gmail?.connections.length ? (
@@ -313,7 +327,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
         </>
       )}
 
-      {step === 4 && (
+      {step === STEPS.indexOf("Course materials") && (
         <>
           <StepTitle title="Course materials" />
           <h2 className="mb-2 font-medium">Course website or GitHub</h2>
@@ -330,17 +344,28 @@ function Flow({ initial }: { initial: SettingsDTO }) {
         </>
       )}
 
-      {step === 5 && (
+      {step === STEPS.indexOf("Reminders") && (
         <>
           <StepTitle title="Reminders" />
           <div className="max-w-md divide-y divide-line border-y border-line">
-            <Switch
-              checked={s.channels.email}
-              disabled={busy || !s.capabilities.emailConfigured}
-              onChange={(v) => saveReminder({ channels: { ...s.channels, email: v } })}
-              label="Email reminders"
-              description={s.capabilities.emailConfigured ? s.notificationEmail || s.user.email : "Not available"}
-            />
+            {s.capabilities.pushConfigured && push.state !== "unsupported" && (
+              <Switch
+                checked={push.state === "on"}
+                disabled={busy || push.busy || push.state === "denied" || push.state === "unknown"}
+                onChange={(v) => void togglePush(v)}
+                label="Browser notifications"
+                description={push.state === "denied" ? "Blocked in browser settings" : undefined}
+              />
+            )}
+            {s.capabilities.emailConfigured && (
+              <Switch
+                checked={s.channels.email}
+                disabled={busy}
+                onChange={(v) => saveReminder({ channels: { ...s.channels, email: v } })}
+                label="Email reminders"
+                description={s.notificationEmail || s.user.email}
+              />
+            )}
             <Switch disabled={busy} checked={s.digestEnabled} onChange={(v) => saveReminder({ digestEnabled: v })} label="Daily digest" description={`Every morning at ${s.digestHour}:00`} />
           </div>
           <ErrorText error={err} />

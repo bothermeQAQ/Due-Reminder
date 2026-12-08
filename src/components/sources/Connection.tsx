@@ -90,7 +90,6 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
   const st = connectionState(conn);
   const summary = [
     conn.lastRun?.status === "ok" && stats(conn.lastRun.stats),
-    conn.autoSync && conn.nextSyncAt && Date.parse(conn.nextSyncAt) > now && `next sync scheduled ${relative(conn.nextSyncAt)}`,
     !conn.autoSync && "automatic sync off",
   ].filter(Boolean).join(" · ");
 

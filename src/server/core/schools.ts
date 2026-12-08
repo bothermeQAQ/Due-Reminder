@@ -88,7 +88,9 @@ export function searchSchools(query: string, limit = 20): SchoolDTO[] {
     let score = 0;
     if (x.name === q) score = 120;
     else if (x.keys.has(compact)) score = 100;
-    else if (x.name.startsWith(q)) score = 80;
+    // A whole-word phrase anywhere in the name ("san diego" in "University of California-San Diego")
+    // counts as much as a name starting with it; size then decides.
+    else if (` ${x.name}`.includes(` ${q}`)) score = 80;
     else if (x.name.includes(q)) score = 70;
     else if (prefixAll(qTokens, x.nameTokens)) score = 60;
     else if (prefixAll(qTokens, x.allTokens)) score = 40;

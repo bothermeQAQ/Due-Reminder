@@ -10,7 +10,7 @@ import { SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
 import type { TaskType } from "@/lib/types";
 
 const samples = [
-  { code: "MGT 71", title: "Problem Set 5", type: "homework", due: "5:00 PM", group: "Due today", sources: ["gmail", "canvas_ics"], quote: "You have one more day for Problem Set 5. Please submit it by Wednesday, December 2 at 5 PM." },
+  { code: "MGT 71", title: "Problem Set 5", type: "homework", due: "5:00 PM", group: "Due today", sources: ["email_text", "canvas_ics"], quote: "You have one more day for Problem Set 5. Please submit it by Wednesday, December 2 at 5 PM." },
   { code: "DSC 180A", title: "Quarter 1 project report", type: "project", due: "11:59 PM", group: "Due today", sources: ["github"], quote: "Submit the quarter report in your project repository by December 2, 11:59 PM." },
   { code: "SIO 15", title: "Homework 10", type: "homework", due: "Thu, Dec 3 · 5 PM", group: "Later this week", sources: ["canvas_ics"], quote: "Homework 10 is due Thursday, December 3 at 5 PM." },
   { code: "COGS 118", title: "Midterm exam", type: "midterm", due: "Fri, Dec 4 · 10 AM", group: "Later this week", sources: ["syllabus_pdf"], quote: "Midterm examination: Friday, December 4, 10 AM in the regular lecture room." },

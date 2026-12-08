@@ -92,6 +92,14 @@ export function presetsForSchool(school: string | null | undefined): TermPreset[
   return TERM_PRESETS.filter((p) => matchesSchool(p.schools, school));
 }
 
+/** The published term a school is in on `now`, or else the next one to start. */
+export function schoolTermOn(school: string | null | undefined, now: DateTime): TermPreset | undefined {
+  const presets = presetsForSchool(school);
+  const day = (p: TermPreset) => now.setZone(p.timezone ?? "UTC").toISODate()!;
+  return presets.find((p) => p.startDate <= day(p) && day(p) <= p.endDate)
+    ?? presets.filter((p) => p.startDate > day(p)).sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+}
+
 export function weekOfDate(date: DateTime, term: TermInfo): number | null {
   if (!term.week1Start) return null;
   const w1 = DateTime.fromISO(term.week1Start, { zone: term.timezone }).startOf("day");

@@ -275,10 +275,12 @@ export async function addWebSource(db: DB, user: User, url: string, course?: { c
   const r = await runSync(db, row.id, user.id, "connect");
   return {
     integration: (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!,
-    taskTitles: (await db.selectDistinct({ id: tasks.id, title: tasks.title }).from(taskSources)
+    // In date order, the way the student will meet them; undated ones last.
+    taskTitles: (await db.selectDistinct({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, startAt: tasks.startAt }).from(taskSources)
       .innerJoin(tasks, eq(tasks.id, taskSources.taskId))
-      .where(and(eq(taskSources.integrationId, row.id), eq(tasks.userId, user.id), isNull(tasks.deletedAt), isNull(taskSources.removedAt)))
-      .orderBy(tasks.title, tasks.id)).map((task) => task.title),
+      .where(and(eq(taskSources.integrationId, row.id), eq(tasks.userId, user.id), isNull(tasks.deletedAt), isNull(taskSources.removedAt))))
+      .sort((a, b) => ((a.dueAt ?? a.startAt)?.getTime() ?? Infinity) - ((b.dueAt ?? b.startAt)?.getTime() ?? Infinity) || a.title.localeCompare(b.title))
+      .map((task) => task.title),
     batchId: r.batchId ?? null,
     found: r.stats.found ?? 0,
     added: r.stats.created ?? 0,

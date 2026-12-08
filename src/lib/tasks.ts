@@ -127,6 +127,8 @@ export interface Group<T = TaskDTO> {
   sub?: string;
   tone?: "danger" | "exam" | "warn";
   items: T[];
+  /** Under a week heading, its last moment: a week-only task inside it needs no range of its own. */
+  weekEnd?: number;
 }
 
 const byTime = (a: TaskDTO, b: TaskDTO) => (eventTime(a) ?? Infinity) - (eventTime(b) ?? Infinity) || a.title.localeCompare(b.title);
@@ -207,7 +209,7 @@ export function groupByWeek(list: TaskDTO[], tz: string, now: number, w: TermWee
       const aw = g.finals ? { label: "Finals week" } : academicWeek(g.start, w);
       const isThis = today >= g.start && today <= end.endOf("day");
       const label = aw ? aw.label : isThis ? "This week" : g.start <= today.plus({ weeks: 1 }).endOf("week") && g.start > today ? "Next week" : range;
-      return { key: k, label: isThis && aw ? `${aw.label} · this week` : label, sub: aw || isThis ? range : undefined, tone: g.finals ? ("exam" as const) : undefined, items: g.items };
+      return { key: k, label: isThis && aw ? `${aw.label} · this week` : label, sub: aw || isThis ? range : undefined, tone: g.finals ? ("exam" as const) : undefined, items: g.items, weekEnd: end.endOf("day").toMillis() };
     });
   if (nodate.length) groups.push({ key: "nodate", label: "No date yet", items: nodate });
   return groups;

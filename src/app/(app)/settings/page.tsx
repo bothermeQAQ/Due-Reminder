@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
+import { useBrowserPush } from "@/lib/use-push";
 import { timeZoneOptions } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useClientValue } from "@/lib/use-client";
@@ -24,12 +25,6 @@ const OFFSETS = [
   { m: 60, label: "1 hour" },
   { m: 30, label: "30 min" },
 ];
-
-function b64ToBytes(base64: string) {
-  const pad = "=".repeat((4 - (base64.length % 4)) % 4);
-  const raw = atob((base64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
-}
 
 const SECTIONS = [
   ["account", "Account"],
@@ -165,46 +160,22 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
 function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> }) {
   const toast = useToast();
   const [email, setEmail] = useState(s.notificationEmail ?? "");
-  const [push, setPush] = useState<"unknown" | "unsupported" | "denied" | "off" | "on">("unknown");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    (async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setPush("unsupported");
-      if (Notification.permission === "denied") return setPush("denied");
-      const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-      const sub = await reg?.pushManager.getSubscription();
-      setPush(sub ? "on" : "off");
-    })().catch(() => setPush("off"));
-  }, []);
+  const push = useBrowserPush(s.capabilities.vapidPublicKey);
   const enablePush = async () => {
-    setBusy(true);
     try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") {
-        setPush(perm === "denied" ? "denied" : "off");
-        throw new Error("Notifications weren’t allowed for this site.");
-      }
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(s.capabilities.vapidPublicKey!) });
-      await api("/api/push", { method: "POST", json: sub.toJSON() });
+      await push.enable();
       await save({ channels: { ...s.channels, push: true } }, "Push is on for this browser");
-      setPush("on");
     } catch (e) {
       toast.error(e);
-    } finally {
-      setBusy(false);
     }
   };
   const disablePush = async () => {
-    const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) {
-      await api("/api/push", { method: "DELETE", json: { endpoint: sub.endpoint } });
-      await sub.unsubscribe();
+    try {
+      await push.disable();
+      toast("Push is off for this browser");
+    } catch (e) {
+      toast.error(e);
     }
-    setPush("off");
-    toast("Push is off for this browser");
   };
   const test = async (channel: "in_app" | "email" | "push") => {
     try {
@@ -265,18 +236,18 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
                 <p className="mt-0.5 text-small text-ink-3">
                   {!s.capabilities.pushConfigured
                     ? "Not available"
-                    : push === "unsupported"
+                    : push.state === "unsupported"
                       ? "On iPhone, add Due Reminder to the Home Screen first."
-                      : push === "denied"
+                      : push.state === "denied"
                         ? "Blocked in browser settings"
-                        : push === "on"
+                        : push.state === "on"
                           ? "On"
                           : "Off"}
                 </p>
               </div>
-              {s.capabilities.pushConfigured && push !== "unsupported" && push !== "denied" && (push === "on" ? <Button onClick={disablePush}>Turn off</Button> : <Button variant="primary" loading={busy} onClick={enablePush}>Turn on</Button>)}
+              {s.capabilities.pushConfigured && push.state !== "unsupported" && push.state !== "denied" && (push.state === "on" ? <Button loading={push.busy} onClick={disablePush}>Turn off</Button> : <Button variant="primary" loading={push.busy} onClick={enablePush}>Turn on</Button>)}
             </div>
-            {push === "on" && (
+            {push.state === "on" && (
               <Button variant="ghost" size="sm" className="mt-2" onClick={() => test("push")}>
                 Send a test push
               </Button>

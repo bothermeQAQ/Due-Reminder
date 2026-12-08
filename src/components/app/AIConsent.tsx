@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, ErrorText } from "@/components/ui";
+import { Button, ErrorText, Logo } from "@/components/ui";
 import { api } from "@/lib/api";
 import { AI_NOTICE, type SettingsDTO } from "@/lib/types";
 
@@ -25,7 +25,9 @@ export function AIConsent({ settings, children }: { settings: SettingsDTO; child
       setError(e);
     } finally { setBusy(false); }
   }
-  return <main className="mx-auto max-w-lg space-y-5 px-6 py-12">
+  return <div className="min-h-dvh bg-canvas">
+    <header className="mx-auto max-w-[720px] px-5 pt-6"><Logo /></header>
+    <main className="mx-auto max-w-[720px] space-y-5 px-5 pb-20 pt-10 [&>p]:max-w-lg">
     <h1 className="text-[30px] font-semibold">Use AI to find deadlines?</h1>
     <p>With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service, and adds the deadlines it finds to your tasks.</p>
     <p className="text-small text-ink-2">Email requires separate permission. You can change your choice in Settings. <a className="underline" href="/privacy">Privacy policy</a></p>
@@ -34,5 +36,6 @@ export function AIConsent({ settings, children }: { settings: SettingsDTO; child
       <Button variant="primary" disabled={busy} onClick={() => choose(true)}>Allow AI</Button>
       <Button disabled={busy} onClick={() => choose(false)}>Continue without AI</Button>
     </div>
-  </main>;
+  </main>
+  </div>;
 }

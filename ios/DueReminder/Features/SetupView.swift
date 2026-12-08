@@ -13,10 +13,11 @@ struct SetupView: View {
     @State private var permission: UNAuthorizationStatus = .notDetermined
     @State private var asked = false
 
-    private let steps = ["School and term", "Canvas", "Your courses", "Course materials", "Reminders"]
+    // Courses come after the sources that add them.
+    private let steps = ["School and term", "Canvas", "Course materials", "Your courses", "Reminders"]
 
     private var visibleSteps: [Int] {
-        steps.indices.filter { $0 != 2 || !model.courses.isEmpty }
+        steps.indices.filter { $0 != 3 || !model.courses.isEmpty }
     }
 
     var body: some View {
@@ -72,8 +73,8 @@ struct SetupView: View {
         switch step {
         case 0: "School and term"
         case 1: "Connect Canvas"
-        case 2: "Your courses"
-        case 3: "Course materials"
+        case 2: "Course materials"
+        case 3: "Your courses"
         default: "Reminders"
         }
     }
@@ -92,7 +93,7 @@ struct SetupView: View {
             } else {
                 CanvasConnectSections { canvasConnected = true }
             }
-        case 2:
+        case 3:
             if !model.courses.isEmpty {
                 Section {
                     ForEach(model.courses) { c in
@@ -111,7 +112,7 @@ struct SetupView: View {
                     }
                 }
             }
-        case 3:
+        case 2:
             Section {
                 Button { sheet = .importFile("syllabus") } label: { Label("Import a syllabus", systemImage: "doc.text") }
                 Button { sheet = .link } label: { Label("Add a course website or GitHub", systemImage: "globe") }

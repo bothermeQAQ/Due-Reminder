@@ -158,7 +158,10 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
       });
       if (created) reminders++;
     }
-    if (!isExam && t.dueAt && t.dueAt <= now && t.dueAt > past && r.overdueAlerts) {
+    // Something first added after its deadline (a course imported mid-term) is no news: no alert,
+    // unless it can still be handed in late.
+    const knownBeforeDue = t.createdAt < t.dueAt! || (t.lateDueAt != null && t.lateDueAt > now);
+    if (!isExam && t.dueAt && t.dueAt <= now && t.dueAt > past && r.overdueAlerts && knownBeforeDue) {
       const created = await queueNotification(db, t.userId, {
         kind: "overdue",
         taskId: t.id,

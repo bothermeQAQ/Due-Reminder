@@ -121,6 +121,16 @@ describe("reminder generation & delivery", () => {
     expect(od[0].body).toMatch(/Late submissions accepted until/);
   });
 
+  it("alerts when a known deadline passes, not for work first added after its deadline", async () => {
+    const now = new Date();
+    const imported = await seedTask(userId, new Date(now.getTime() - 30 * H), "Homework 3");
+    const known = await seedTask(userId, new Date(now.getTime() + H), "Homework 4");
+    await generateReminders(db, new Date(now.getTime() + 2 * H));
+    const od = await db.select().from(s.notifications).where(eq(s.notifications.kind, "overdue"));
+    expect(od.some((n) => n.taskId === imported)).toBe(false);
+    expect(od.some((n) => n.taskId === known)).toBe(true);
+  });
+
   it("delivers email reminders over real SMTP and never twice", async () => {
     await db.update(s.userSettings).set({ channels: { inApp: true, email: true, push: false } }).where(eq(s.userSettings.userId, userId));
     const now = new Date();

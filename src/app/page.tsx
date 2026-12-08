@@ -9,6 +9,8 @@ import { Logo, buttonClass } from "@/components/ui";
 import { SourceIcon } from "@/components/ui/SourceIcon";
 import { currentUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
+import { googleOAuthConfig } from "@/server/adapters/gmail";
+import { emailConfigured, pushConfigured } from "@/server/notifications/channels";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,10 @@ const sources = [
 export default async function Home() {
   const user = await currentUser(getDb()).catch(() => null);
   if (user) redirect("/today");
+  // Promise only what this server can do.
+  const gmail = !!googleOAuthConfig();
+  const shown = sources.filter((s) => s.icon !== "gmail" || gmail);
+  const channels = [emailConfigured() && "email", pushConfigured() && "browser push"].filter(Boolean) as string[];
   return (
     <div className="landing">
       <header className="site-header page-width">
@@ -56,7 +62,7 @@ export default async function Home() {
             <div className="evidence-example">
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h3>Problem Set 5</h3><span className="text-meta text-ink-3">MGT 71</span></div>
               <div className="evidence-event"><SourceIcon source="canvas" small /><div><strong>Canvas feed</strong><p>Original deadline · Tue, Dec 1 at 5 PM</p></div></div>
-              <div className="evidence-event"><SourceIcon source="gmail" small /><div><strong>Instructor email</strong><blockquote>“Please submit it by Wednesday, December 2 at 5 PM.”</blockquote><div className="mt-2"><ChangeLine before="Tue, Dec 1" after="Wed, Dec 2" /></div></div></div>
+              <div className="evidence-event"><SourceIcon source={gmail ? "gmail" : "email_text"} small /><div><strong>Instructor email</strong><blockquote>“Please submit it by Wednesday, December 2 at 5 PM.”</blockquote><div className="mt-2"><ChangeLine before="Tue, Dec 1" after="Wed, Dec 2" /></div></div></div>
             </div>
           </section>
           <section id="sources" className="feature-section source-section">
@@ -64,7 +70,7 @@ export default async function Home() {
               <h2>Where your professors post.</h2>
             </div>
             <div className="source-ledger">
-              {sources.map(s => (
+              {shown.map(s => (
                 <details key={s.name} className="group">
                   <summary>
                     <SourceIcon source={s.icon} small />
@@ -81,7 +87,7 @@ export default async function Home() {
           <div className="page-width feature-section">
             <div>
               <h2>Reminders after you close the tab.</h2>
-              <p>Choose email, browser push or a morning digest. Completed tasks stop sending reminders.</p>
+              <p>{channels.length ? `Choose ${channels.join(", ")} or a morning digest.` : "On iPhone, they arrive with the app closed."} Completed tasks stop sending reminders.</p>
             </div>
             <Phones />
           </div>

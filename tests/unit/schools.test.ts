@@ -18,6 +18,9 @@ describe("U.S. school search", () => {
     expect(first("harvard")?.name).toBe("Harvard University");
     expect(first("University of California-Berkeley")?.calendar).toBe("semester");
     expect(searchSchools("san diego", 20).map((s) => s.id)).toEqual(expect.arrayContaining([110680, 122409]));
+    // A large university whose name contains the city isn't buried under smaller schools named after it.
+    expect(searchSchools("san diego", 4).map((s) => s.id)).toContain(110680);
+    expect(searchSchools("los angeles", 4).map((s) => s.id)).toContain(110662);
     expect(first("stanf")?.name).toBe("Stanford University");
   });
 

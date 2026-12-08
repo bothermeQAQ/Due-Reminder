@@ -8,10 +8,11 @@ import { createTestDb, createUser } from "../helpers/db";
 import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
 import { signup } from "../../src/server/services/accounts";
-import { getSettings, updateSettings } from "../../src/server/services/settings";
+import { createTerm, getSettings, listTerms, updateSettings } from "../../src/server/services/settings";
 import { getDashboard } from "../../src/server/services/dashboard";
 import { ingestCandidates } from "../../src/server/engine/ingest";
-import { presetsForSchool } from "../../src/server/core/terms";
+import { presetsForSchool, schoolTermOn } from "../../src/server/core/terms";
+import { DateTime } from "luxon";
 import { cleanEmailBody } from "../../src/server/adapters/email";
 
 let db: DB;
@@ -56,6 +57,25 @@ describe("a school picked from the U.S. list", () => {
     st = await getSettings(db, u);
     expect(st).toMatchObject({ school: "Some Other College", schoolId: null });
     await expect(updateSettings(db, u, { schoolId: 999999999 })).rejects.toThrow(/Unknown school/);
+  });
+
+  it("makes the school's current or next published term the student's term, once", async () => {
+    const u = await createUser(db);
+    await updateSettings(db, u, { schoolId: 110680 });
+    const expected = schoolTermOn("University of California-San Diego", DateTime.now());
+    const st = await getSettings(db, u);
+    const list = await listTerms(db, u.id);
+    if (expected) expect(list.find((t) => t.id === st.currentTermId)).toMatchObject({ name: expected.name, startDate: expected.startDate });
+    // Picking the school again neither adds the term twice nor replaces a term the student chose.
+    await updateSettings(db, u, { schoolId: 110680 });
+    expect(await listTerms(db, u.id)).toHaveLength(list.length);
+    const own = await createTerm(db, u, { name: "My term", startDate: "2026-09-01", endDate: "2026-12-20", makeCurrent: true });
+    await updateSettings(db, u, { schoolId: 110680 });
+    expect((await getSettings(db, u)).currentTermId).toBe(own.id);
+    // A school with no published calendar here gets no term.
+    const other = await createUser(db);
+    await updateSettings(db, other, { schoolId: 166027 });
+    expect(await listTerms(db, other.id)).toHaveLength(0);
   });
 
   it("stores only the host of a Canvas address", async () => {

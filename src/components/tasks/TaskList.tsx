@@ -11,7 +11,7 @@ import {
 import { Button, Empty, Kbd, Menu, SectionHeading, cn } from "@/components/ui";
 import { useAppData, useTaskActions } from "@/components/app/AppData";
 import { useInspector } from "@/components/app/Inspector";
-import { isComplete, type Group } from "@/lib/tasks";
+import { isComplete, windowEnd, type Group } from "@/lib/tasks";
 import type { TaskDTO } from "@/lib/types";
 import { TaskRow, type RowActions } from "./TaskRow";
 
@@ -285,7 +285,7 @@ export function TaskList({
                     active={inspector.openId === t.id}
                     showCourse={showCourse}
                     inOverdueGroup={g.key === "overdue"}
-                    dateMode={g.dateMode ?? "day"}
+                    dateMode={g.dateMode ?? (g.weekEnd != null && (windowEnd(t) ?? Infinity) <= g.weekEnd ? "week" : "day")}
                     onPointerSelect={onPointerSelect}
                   />
                 ))}

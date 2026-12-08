@@ -220,6 +220,8 @@ struct TaskGroup: Identifiable {
     var items: [TaskItem]
     var collapsed = false
     var emptyText: String?
+    /// Under a week heading, the moment it ends: a week-only task inside it needs no range of its own.
+    var weekEnd: Date?
 }
 
 private func byTime(_ a: TaskItem, _ b: TaskItem) -> Bool {
@@ -304,7 +306,7 @@ enum Grouping {
             else if isThis { label = "This week" }
             else if g.start > today && g.start <= nextWeekStart { label = "Next week" }
             else { label = range }
-            return TaskGroup(id: k, label: label, sub: academic != nil || isThis ? range : nil, tone: g.finals ? .exam : nil, items: g.items)
+            return TaskGroup(id: k, label: label, sub: academic != nil || isThis ? range : nil, tone: g.finals ? .exam : nil, items: g.items, weekEnd: clock.add(days: 1, to: end))
         }
         if !nodate.isEmpty { groups.append(TaskGroup(id: "nodate", label: "No date yet", items: nodate, collapsed: true)) }
         return groups

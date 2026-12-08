@@ -40,8 +40,8 @@ export const TaskRow = memo(function TaskRow({
   active?: boolean;
   showCourse?: boolean;
   inOverdueGroup?: boolean;
-  /** "time": the group already names the day, show only the time. */
-  dateMode?: "day" | "time";
+  /** "time": the group already names the day, show only the time. "week": it names the week a week-only task is in. */
+  dateMode?: "day" | "time" | "week";
   onPointerSelect?: (t: TaskDTO, e: React.MouseEvent) => boolean;
 }) {
   const tn = tone(t, now);
@@ -50,7 +50,9 @@ export const TaskRow = memo(function TaskRow({
   const complete = isComplete(t);
   const change = t.recentChange;
   const moved = !complete && note?.text.startsWith("Moved from") && change?.from && change.to;
-  const right = dateMode === "time" ? due.time || (due.noTime ? "No time" : "") : due.time ? `${due.day} · ${due.time}` : due.day;
+  const right = dateMode === "time" ? due.time || (due.noTime ? "No time" : "")
+    : dateMode === "week" ? ""
+    : due.time ? `${due.day} · ${due.time}` : due.day;
   return (
     <li
       data-task-id={t.id}

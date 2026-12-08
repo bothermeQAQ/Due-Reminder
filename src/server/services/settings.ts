@@ -9,7 +9,7 @@ import { courses, integrations, pushSubscriptions, tasks, terms, userSettings, u
 import { ApiError } from "../errors";
 import { normalizeCourseCode } from "../core/normalize";
 import { courseKey, lockCourseIdentity } from "../engine/courses";
-import { TERM_PRESETS } from "../core/terms";
+import { TERM_PRESETS, schoolTermOn } from "../core/terms";
 import { schoolById } from "../core/schools";
 import { canvasOAuthConfigs } from "../adapters/canvas-api";
 import { googleOAuthConfig } from "../adapters/gmail";
@@ -144,6 +144,8 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   if (Object.keys(set).length) {
     await db.update(userSettings).set({ ...set, updatedAt: new Date() }).where(eq(userSettings.userId, user.id));
   }
+  // A school with a published calendar names the term the student is in, or the next one; they can change it.
+  if (schoolId) await adoptSchoolTerm(db, user, set.school ?? null);
   // A new sync interval applies to already-scheduled syncs too (not only after their next run).
   if (patch.syncIntervalMinutes !== undefined) {
     const auto = and(eq(integrations.userId, user.id), eq(integrations.autoSync, true), sql`${integrations.status} in ('connected', 'error', 'syncing')`);
@@ -205,6 +207,15 @@ export async function createTerm(db: DB, user: User, input: z.infer<typeof termI
     .returning();
   if (input.makeCurrent !== false) await db.update(userSettings).set({ currentTermId: t.id }).where(eq(userSettings.userId, user.id));
   return termDTO(t);
+}
+
+async function adoptSchoolTerm(db: DB, user: User, school: string | null) {
+  const [cur] = await db.select({ currentTermId: userSettings.currentTermId }).from(userSettings).where(eq(userSettings.userId, user.id));
+  const preset = cur?.currentTermId ? undefined : schoolTermOn(school, DateTime.now());
+  if (!preset) return;
+  const same = (await listTerms(db, user.id)).find((t) => t.name === preset.name && t.startDate === preset.startDate);
+  if (same) await db.update(userSettings).set({ currentTermId: same.id }).where(eq(userSettings.userId, user.id));
+  else await createTerm(db, user, { presetId: preset.id, makeCurrent: true });
 }
 
 export async function deleteTerm(db: DB, userId: string, id: string) {

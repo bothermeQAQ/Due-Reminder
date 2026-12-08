@@ -44,6 +44,7 @@ function DateTimeEdit({
   autoFocus,
   allowClear,
   timeRequired,
+  dayStart,
   label,
 }: {
   value: string | null;
@@ -54,6 +55,8 @@ function DateTimeEdit({
   autoFocus?: boolean;
   allowClear?: boolean;
   timeRequired?: boolean;
+  /** A date with no time starts the day (an exam), instead of ending it (a deadline). */
+  dayStart?: boolean;
   label: string;
 }) {
   const d = value ? DateTime.fromISO(value, { zone: allDay ? dateZone : tz }) : null;
@@ -69,7 +72,7 @@ function DateTimeEdit({
       if (!value || day !== savedDate) return; // Wait for a time on the new day.
       setDate("");
     } else if (day) {
-      const at = DateTime.fromISO(`${day}T${clock || "23:59"}`, { zone: clock ? tz : dateZone });
+      const at = DateTime.fromISO(`${day}T${clock || (dayStart ? "00:00" : "23:59")}`, { zone: clock ? tz : dateZone });
       if (!at.isValid) return;
       iso = at.toUTC().toISO();
     } else if (!allowClear) {
@@ -392,7 +395,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                 {exam && !windowStartIso(t) ? (
                   <>
                     <Row label="Starts">
-                      <DateTimeEdit key={`s-${t.id}-${t.startAt ?? t.dueAt}-${t.allDay}`} label="Start" value={t.startAt ?? t.dueAt} tz={tz} dateZone={t.timezone} allDay={t.allDay} autoFocus={focusField === "date"} onCommit={(iso, allDay) => save({ startAt: iso, dueAt: iso, allDay }, { startAt: t.startAt, dueAt: t.dueAt, endAt: t.endAt, dateStatus: t.dateStatus, allDay: t.allDay }, "Exam time changed")} />
+                      <DateTimeEdit key={`s-${t.id}-${t.startAt ?? t.dueAt}-${t.allDay}`} label="Start" dayStart value={t.startAt ?? t.dueAt} tz={tz} dateZone={t.timezone} allDay={t.allDay} autoFocus={focusField === "date"} onCommit={(iso, allDay) => save({ startAt: iso, dueAt: iso, allDay }, { startAt: t.startAt, dueAt: t.dueAt, endAt: t.endAt, dateStatus: t.dateStatus, allDay: t.allDay }, "Exam time changed")} />
                     </Row>
                     <Row label="Ends">
                       <DateTimeEdit key={`e-${t.id}-${t.endAt}`} label="End" timeRequired value={t.endAt} tz={tz} allDay={false} allowClear onCommit={(iso) => save({ endAt: iso }, { endAt: t.endAt })} />
@@ -408,10 +411,11 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                       // A date-only deadline is edited on its own calendar day (see eventDateTime).
                       tz={tz}
                       dateZone={t.timezone}
+                      dayStart={exam}
                       allDay={t.allDay}
                       allowClear
                       autoFocus={focusField === "date"}
-                      onCommit={(iso, allDay) => save({ dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay, startAt: t.startAt, endAt: t.endAt, dateStatus: t.dateStatus }, iso ? `Due ${fmtDate(iso, allDay && t.timezone ? t.timezone : tz, { allDay })}` : "Date removed")}
+                      onCommit={(iso, allDay) => save(exam ? { startAt: iso, dueAt: iso, allDay } : { dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay, startAt: t.startAt, endAt: t.endAt, dateStatus: t.dateStatus }, !iso ? "Date removed" : exam ? "Exam time changed" : `Due ${fmtDate(iso, allDay && t.timezone ? t.timezone : tz, { allDay })}`)}
                     />
                     {t.dateStatus === "time_assumed" && t.allDay && <p className="mt-1 text-meta text-ink-3">No time given · treated as 11:59 PM</p>}
                     {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}

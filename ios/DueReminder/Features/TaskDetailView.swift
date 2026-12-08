@@ -399,18 +399,19 @@ struct DateEditor: View {
         if hasTime {
             value = date
         } else {
-            // The picker displays the selected day in the account zone. Store that day in the course zone.
+            // The picker displays the selected day in the account zone. Store that day in the course zone:
+            // an exam with no time starts the day, a deadline ends it.
             let courseClock = TimeZone(identifier: task.timezone).map { Clock($0) } ?? clock
             var day = clock.cal.dateComponents([.year, .month, .day], from: date)
-            day.hour = 23
-            day.minute = 59
-            guard let endOfDay = courseClock.cal.date(from: day) else { return }
-            value = endOfDay
+            day.hour = task.isExamLike ? 0 : 23
+            day.minute = task.isExamLike ? 0 : 59
+            guard let stored = courseClock.cal.date(from: day) else { return }
+            value = stored
         }
         let iso = ISO.string(value)
         // An exam's date is its start time (the web inspector moves both).
         let patch: [String: Any?] = task.isExamLike ? ["startAt": iso, "dueAt": iso, "allDay": !hasTime] : ["dueAt": iso, "allDay": !hasTime]
-        await commit(patch, message: "Due \(clock.deadline(value, allDay: !hasTime, zone: task.timezone))")
+        await commit(patch, message: task.isExamLike ? "Exam time changed" : "Due \(clock.deadline(value, allDay: !hasTime, zone: task.timezone))")
     }
 
     private func commit(_ patch: [String: Any?], message: String) async {
