@@ -148,7 +148,7 @@ struct TaskSections: View {
                     }
                     ForEach(g.items) { t in
                         // Under a day heading the time is enough; overdue, undated and done lists need the day.
-                        TaskRow(task: t, mode: mode == .time && !["overdue", "nodate", "done", "past"].contains(g.id) ? .time : .day, now: now)
+                        TaskRow(task: t, mode: t.windowStart == nil && mode == .time && !["overdue", "nodate", "done", "past"].contains(g.id) ? .time : .day, now: now)
                             .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 16))
                             .listRowSeparator(.hidden)
                             .listRowBackground(DR.bg)

@@ -67,6 +67,15 @@ describe("accounts", () => {
     expect((await login(db, "CAROL@example.edu", "correct-horse-battery")).id).toBe(u.id);
     await expect(signup(db, { email: "dan@example.edu", password: "short" })).rejects.toThrow(/at least 10/);
   });
+  it("handles simultaneous signups for the same email as one account and one conflict", async () => {
+    const input = { email: "same@example.edu", password: "correct-horse-battery" };
+    const results = await Promise.allSettled([signup(db, input), signup(db, input)]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find(result => result.status === "rejected")).toMatchObject({ reason: { status: 409 } });
+    const settings = await db.select().from(s.userSettings).innerJoin(s.users, eq(s.users.id, s.userSettings.userId)).where(eq(s.users.email, input.email));
+    expect(settings).toHaveLength(1);
+  });
+
   it("deleting an account removes all its data", async () => {
     const u = await createUser(db, "erin@example.edu");
     await ingestCandidates(db, u.id, [cand("Homework 2", "2026-12-01T07:59:00Z")]);

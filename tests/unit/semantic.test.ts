@@ -380,6 +380,19 @@ describe("answers cut off at the output limit", () => {
 });
 
 describe("DSC 190 downstream of a provider (simulated structured output)", () => {
+  it("names each unnumbered weekly quiz in the singular while retaining the evidence and series identity", () => {
+    const docs = caseDocs("ucsd-dsc190-fa26");
+    const fixture = JSON.parse(readFileSync("bench/cases/ucsd-dsc190-fa26/semantic-fixture.json", "utf8"));
+    const series = fixture.obligations[0];
+    series.title = "Weekly Quizzes";
+    delete series.schedule.rule.numbering;
+    const validated = validateExtraction({ ...fixture, obligations: [series] }, docs, vctx);
+    const [first] = materialize(validated.obligations, { timezone: tz, term, sourceType: "github", externalIdPrefix: "gh", documents: docs });
+    expect(first.title).toBe("Weekly Quiz (Oct 2)");
+    expect(first.evidence).toContain("weekly quizzes");
+    expect(first.seriesKey).toBe("weekly quiz:sem-series");
+  });
+
   it("validates and materializes the quiz series, optional redemption quizzes, conditional options and assignments", () => {
     const docs = caseDocs("ucsd-dsc190-fa26");
     const fixture = JSON.parse(readFileSync("bench/cases/ucsd-dsc190-fa26/semantic-fixture.json", "utf8"));

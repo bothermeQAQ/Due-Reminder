@@ -35,10 +35,7 @@ export async function requestPasswordReset(db: DB, email: string, now = new Date
   }
   const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`);
   if (!u || u.isDemo) return {};
-  // One live link at a time.
-  await db.delete(passwordResets).where(eq(passwordResets.userId, u.id));
   const token = randomToken(32);
-  await db.insert(passwordResets).values({ id: sha256(token), userId: u.id, expiresAt: new Date(now.getTime() + ONE_HOUR) });
   await sendEmail(
     u.email,
     "Reset your Due Reminder password",
@@ -46,7 +43,19 @@ export async function requestPasswordReset(db: DB, email: string, now = new Date
     `/reset?token=${token}`,
     { button: "Choose a new password", footer: "You receive this because a password reset was requested for your account." },
   );
-  return process.env.NODE_ENV === "test" ? { token } : {};
+  // Switch links after delivery, without holding a database connection while sending mail.
+  // Serialize with redemption so a slow delivery cannot reopen access after a password change.
+  const activated = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, u.id)).for("update");
+    if (!current || current.passwordHash !== u.passwordHash) return false;
+    const [newer] = await tx.select({ id: passwordResets.id }).from(passwordResets)
+      .where(and(eq(passwordResets.userId, u.id), gt(passwordResets.createdAt, now))).limit(1);
+    if (newer) return false;
+    await tx.delete(passwordResets).where(eq(passwordResets.userId, u.id));
+    await tx.insert(passwordResets).values({ id: sha256(token), userId: u.id, createdAt: now, expiresAt: new Date(now.getTime() + ONE_HOUR) });
+    return true;
+  });
+  return activated && process.env.NODE_ENV === "test" ? { token } : {};
 }
 
 export async function resetPassword(db: DB, token: string, password: string, now = new Date()): Promise<{ userId: string }> {
@@ -58,16 +67,17 @@ export async function resetPassword(db: DB, token: string, password: string, now
   if (!r) throw new ApiError(400, "This reset link is invalid or has expired. Ask for a new one.", "invalid_token");
   const weak = validatePasswordStrength(password);
   if (weak) throw new ApiError(400, weak);
-  await db.transaction(async (txRaw) => {
-    const tx = txRaw as unknown as DB;
+  const passwordHash = await hashPassword(password);
+  await db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, r.userId)).for("update");
     // Single use: only the first concurrent request flips usedAt.
     const used = await tx
       .update(passwordResets)
       .set({ usedAt: now })
-      .where(and(eq(passwordResets.id, id), isNull(passwordResets.usedAt)))
+      .where(and(eq(passwordResets.id, id), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, now)))
       .returning({ id: passwordResets.id });
     if (!used.length) throw new ApiError(400, "This reset link was already used.", "invalid_token");
-    await tx.update(users).set({ passwordHash: await hashPassword(password), updatedAt: now }).where(eq(users.id, r.userId));
+    await tx.update(users).set({ passwordHash, updatedAt: now }).where(eq(users.id, r.userId));
     await tx.delete(sessions).where(eq(sessions.userId, r.userId));
   });
   return { userId: r.userId };

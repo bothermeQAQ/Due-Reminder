@@ -130,7 +130,7 @@ struct SettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .textContentType(.name)
                             .submitLabel(.done)
-                            .onSubmit { Task { await save(["name": name.trimmingCharacters(in: .whitespaces).isEmpty ? nil : name.trimmingCharacters(in: .whitespaces)]); model.show("Name saved") } }
+                            .onSubmit { Task { await save(["name": name.trimmingCharacters(in: .whitespaces).isEmpty ? nil : name.trimmingCharacters(in: .whitespaces)], message: "Name saved") } }
                     }
                 }
                 LabeledContent("Email", value: me.isDemo ? "Sample workspace" : me.email)
@@ -138,7 +138,7 @@ struct SettingsView: View {
                 let device = TimeZone.current.identifier
                 if device != me.timezone, !me.isDemo {
                     Button("Use this iPhone’s time zone (\(device.replacingOccurrences(of: "_", with: " ")))") {
-                        Task { await save(["timezone": device]); model.show("Time zone updated") }
+                        Task { await save(["timezone": device], message: "Time zone updated") }
                     }
                 }
             } header: {
@@ -229,9 +229,10 @@ struct SettingsView: View {
         })
     }
 
-    private func save(_ patch: [String: Any?]) async {
+    private func save(_ patch: [String: Any?], message: String? = nil) async {
         do {
             try await model.saveSettings(patch)
+            if let message { model.show(message) }
             await refreshState()
         } catch { model.show(model.handle(error)) }
     }

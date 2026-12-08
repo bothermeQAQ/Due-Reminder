@@ -20,6 +20,7 @@ import { emailConfigured, pushConfigured, sendEmail, sendPush } from "./channels
 import { queueNotification } from "./queue";
 import { OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
 
+const OVERDUE_ALERT_WINDOW_MS = 7 * 86_400_000;
 const DONE_SUBMISSION = ["submitted", "graded", "excused"];
 const EXAMS = ["exam", "midterm", "final"];
 
@@ -69,6 +70,32 @@ const isExamRow = (t: { type: string; startAt: Date | null }) => EXAMS.includes(
 /** What reminders count to: an exam's start, anything else's due time; nothing for a week given instead of a day. */
 const eventAtOf = (t: { type: string; startAt: Date | null; dueAt: Date | null; dateStatus: string }) => (t.dateStatus === "week_only" ? null : isExamRow(t) ? t.startAt ?? t.dueAt : t.dueAt);
 
+type ReminderTask = Pick<typeof tasks.$inferSelect, "type" | "title" | "startAt" | "allDay" | "timezone" | "lateDueAt" | "lateAllDay">;
+
+function deadlineMessage(t: ReminderTask, eventAt: Date, timezone: string, courseCode: string | null, now: Date, offset: number | null) {
+  const isExam = isExamRow(t);
+  const where = courseCode ? ` (${courseCode})` : "";
+  // A date-only deadline is named by its own calendar day (its import zone), not shifted by travel.
+  const when = t.allDay && t.timezone ? DateTime.fromJSDate(eventAt, { zone: t.timezone }) : DateTime.fromJSDate(eventAt, { zone: timezone });
+  const whenText = t.allDay ? when.toFormat("ccc LLL d") + " (time not specified)" : when.toFormat("ccc LLL d, h:mm a ZZZZ");
+  // A date-only late deadline, like a date-only due date, is named by its own day and no time.
+  const lateText = t.lateDueAt
+    ? DateTime.fromJSDate(t.lateDueAt, { zone: t.lateAllDay && t.timezone ? t.timezone : timezone }).toFormat(t.lateAllDay ? "ccc LLL d" : "ccc LLL d, h:mm a")
+    : null;
+  if (offset !== null) {
+    return {
+      title: `${isExam ? "Starts" : "Due"} in ${humanUntil(eventAt.getTime() - now.getTime())}: ${t.title}${where}`,
+      body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}. (${humanOffset(offset)} reminder)`,
+    };
+  }
+  return {
+    title: `Overdue: ${t.title}${where}`,
+    body: t.lateDueAt && t.lateDueAt > now
+      ? `Was due ${whenText}. Late submissions accepted until ${lateText}.`
+      : `Was due ${whenText}. Mark it done if you've submitted it.`,
+  };
+}
+
 interface Row {
   task: typeof tasks.$inferSelect;
   courseCode: string | null;
@@ -82,7 +109,7 @@ interface Row {
 
 export async function generateReminders(db: DB, now = new Date()): Promise<{ reminders: number; overdue: number }> {
   const horizon = new Date(now.getTime() + 60 * 24 * 3600 * 1000);
-  const past = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+  const past = new Date(now.getTime() - OVERDUE_ALERT_WINDOW_MS);
   const rows: Row[] = (
     await db
       .select({
@@ -120,35 +147,22 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     const isExam = isExamRow(t);
     const eventAt = eventAtOf(t);
     if (!eventAt) continue;
-    const where = r.courseCode ? ` (${r.courseCode})` : "";
-    // A date-only deadline is named by its own calendar day (its import zone), not shifted by travel.
-    const when = t.allDay && t.timezone ? DateTime.fromJSDate(eventAt, { zone: t.timezone }) : DateTime.fromJSDate(eventAt, { zone: r.timezone });
-    const whenText = t.allDay ? when.toFormat("ccc LLL d") + " (time not specified)" : when.toFormat("ccc LLL d, h:mm a ZZZZ");
-    // A date-only late deadline, like a date-only due date, is named by its own day and no time.
-    const lateText = t.lateDueAt
-      ? DateTime.fromJSDate(t.lateDueAt, { zone: t.lateAllDay && t.timezone ? t.timezone : r.timezone }).toFormat(t.lateAllDay ? "ccc LLL d" : "ccc LLL d, h:mm a")
-      : null;
     const off = activeOffset(eventAt, now, t.reminderOffsets ?? r.courseOffsets ?? r.offsets ?? []);
     if (off !== null) {
       const created = await queueNotification(db, t.userId, {
         kind: "reminder",
         taskId: t.id,
-        title: `${isExam ? "Starts" : "Due"} in ${humanUntil(eventAt.getTime() - now.getTime())}: ${t.title}${where}`,
-        body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}. (${humanOffset(off)} reminder)`,
+        ...deadlineMessage(t, eventAt, r.timezone, r.courseCode, now, off),
         url: `/tasks?task=${t.id}`,
         dedupeKey: reminderKey(t.id, off, eventAt),
       });
       if (created) reminders++;
     }
     if (!isExam && t.dueAt && t.dueAt <= now && t.dueAt > past && r.overdueAlerts) {
-      const lateOpen = t.lateDueAt && t.lateDueAt > now;
       const created = await queueNotification(db, t.userId, {
         kind: "overdue",
         taskId: t.id,
-        title: `Overdue: ${t.title}${where}`,
-        body: lateOpen
-          ? `Was due ${whenText}. Late submissions accepted until ${lateText}.`
-          : `Was due ${whenText}. Mark it done if you've submitted it.`,
+        ...deadlineMessage(t, eventAt, r.timezone, r.courseCode, now, null),
         url: `/tasks?task=${t.id}`,
         dedupeKey: overdueKey(t.id, t.dueAt),
       });
@@ -233,7 +247,7 @@ export function staleReason({ d, n, prefs, task, course }: PendingDelivery, now:
     if (course && (course.muted || course.hidden)) return "The course was muted or archived before this was sent.";
   }
   if (n.kind !== "reminder" && n.kind !== "overdue") return null;
-  if (!task) return n.taskId ? "The task was removed before delivery." : null;
+  if (!task) return "The task was removed before delivery.";
   if (task.status === "done" || DONE_SUBMISSION.includes(task.submissionStatus) || task.lifecycle !== "active" || task.deletedAt) return "The task was completed or removed before delivery.";
   const keyed = keyedDeadline(n.kind, n.dedupeKey);
   if (!keyed) return null;
@@ -242,7 +256,9 @@ export function staleReason({ d, n, prefs, task, course }: PendingDelivery, now:
   if (n.kind === "reminder") {
     if (current <= now) return "The deadline had already passed when this could be sent.";
     const offsets = task.reminderOffsets ?? course?.reminderOffsets ?? prefs?.reminderOffsets ?? [];
-    if (keyed.offset !== null && !offsets.includes(keyed.offset)) return "This reminder time was removed before it was sent.";
+    if (activeOffset(current, now, offsets) !== keyed.offset) return "This reminder time no longer applies.";
+  } else if (isExamRow(task) || current > now || now.getTime() - current.getTime() >= OVERDUE_ALERT_WINDOW_MS) {
+    return "This overdue alert no longer applies.";
   }
   return null;
 }
@@ -280,8 +296,9 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
       n: notifications,
       email: users.email,
       prefs: userSettings,
-      task: { type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, reminderOffsets: tasks.reminderOffsets },
-      course: { muted: courses.muted, hidden: courses.hidden, reminderOffsets: courses.reminderOffsets },
+      timezone: users.timezone,
+      task: { title: tasks.title, allDay: tasks.allDay, lateAllDay: tasks.lateAllDay, lateDueAt: tasks.lateDueAt, timezone: tasks.timezone, type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, reminderOffsets: tasks.reminderOffsets },
+      course: { code: courses.code, muted: courses.muted, hidden: courses.hidden, reminderOffsets: courses.reminderOffsets },
     })
     .from(notificationDeliveries)
     .innerJoin(notifications, eq(notifications.id, notificationDeliveries.notificationId))
@@ -308,6 +325,10 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
       skipped++;
       continue;
     }
+    const deadline = keyedDeadline(n.kind, n.dedupeKey);
+    const message = deadline && row.task
+      ? deadlineMessage(row.task, new Date(deadline.at), row.timezone, row.course?.code ?? null, now, deadline.offset)
+      : n;
     try {
       if (d.channel === "email") {
         if (!emailConfigured()) {
@@ -315,7 +336,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           skipped++;
           continue;
         }
-        await sendEmail(prefs?.notificationEmail || email, n.title, n.body, n.url);
+        await sendEmail(prefs?.notificationEmail || email, message.title, message.body, n.url);
         await mark("sent");
         sent++;
       } else if (d.channel === "push") {
@@ -332,7 +353,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
         }
         let ok = 0;
         for (const s of subs) {
-          const r = await sendPush(s, { title: n.title, body: n.body, url: n.url, tag: n.dedupeKey });
+          const r = await sendPush(s, { title: message.title, body: message.body, url: n.url, tag: n.dedupeKey });
           if (r === "gone") await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
           else ok++;
         }

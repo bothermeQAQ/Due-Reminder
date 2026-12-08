@@ -64,6 +64,13 @@
       "when": 1796589955514,
       "tag": "0008_optional_work_and_ai_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796638450073,
+      "tag": "0009_signup_codes",
+      "breakpoints": true
     }
   ]
 }

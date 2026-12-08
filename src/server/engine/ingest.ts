@@ -8,10 +8,12 @@
  * Updates go through `decideDueChange` (apply / conflict / ignore) and every applied change is
  * recorded in task_changes with its evidence. All writes for one call happen in one transaction.
  */
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { DateTime } from "luxon";
+import { isExamLike } from "@/lib/task-rules";
 import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, userSettings, users, type Course, type Task, type TaskSource } from "../db/schema";
+import { linkedExamTimes, retainedExamEnd } from "../core/exam-times";
 import { bestMatch, distinctCanvasAssignments, decideDueChange, MESSAGE_SOURCES, SOURCE_AUTHORITY, STRUCTURED_SOURCES, type MatchableTask } from "../core/matching";
 import { extractNumber, normalizeTitle, stripCourseSuffix } from "../core/normalize";
 import { candidateSchema, SOURCE_LABELS, type Candidate, type SourceType } from "../core/types";
@@ -365,11 +367,20 @@ async function keepReviewedDates(tx: DB, c: Candidate, said: SourceDates, taskId
     Object.assign(source, patch);
   }
   const task = state.tasks.find((t) => t.id === taskId);
-  const dueEdited = !sameInstant(d(said.dueAt), d(c.dueAt)) || !sameInstant(d(said.startAt), d(c.startAt));
+  const dueEdited = !sameInstant(d(said.dueAt), d(c.dueAt)) || !sameInstant(d(said.startAt), d(c.startAt)) || (!!c.dueAt && !!said.allDay !== !!c.allDay);
   // Only when the task now carries the student's date (not when it became a conflict with another source).
   if (task && dueEdited && !task.dueLockedByUser && sameInstant(task.dueAt, d(c.dueAt))) {
     await tx.update(tasks).set({ dueLockedByUser: true }).where(eq(tasks.id, taskId));
     task.dueLockedByUser = true;
+  }
+  const lateEdited = !sameInstant(d(said.lateDueAt), d(c.lateDueAt)) || (!!c.lateDueAt && !!said.lateAllDay !== !!c.lateAllDay);
+  if (task && lateEdited && sameInstant(task.lateDueAt, d(c.lateDueAt)) && task.lateAllDay === !!c.lateAllDay) {
+    await tx.insert(taskChanges).values({
+      userId: task.userId, taskId, field: "late_due_at", kind: "user", sourceType: "manual",
+      oldValue: said.lateDueAt ?? null, newValue: c.lateDueAt ?? null,
+      oldAllDay: said.lateDueAt ? !!said.lateAllDay : null, newAllDay: c.lateDueAt ? !!c.lateAllDay : null,
+      evidence: "Edited in import review",
+    });
   }
 }
 
@@ -618,10 +629,13 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   });
   if (decision.action === "apply" && !incomingDue && task.dueAt) {
     const old = task.dueAt;
+    Object.assign(patch, linkedExamTimes(task, null, false));
+    if (c.startAt === null) patch.startAt = null;
+    if (c.endAt === null) patch.endAt = null;
     patch.dueAt = null;
     patch.dateStatus = "tbd";
     patch.dateText = c.dateText ?? null;
-    if (!c.lateDueAt && source.observedLateDueAt) {
+    if (!c.lateDueAt && source.observedLateDueAt && !(await lateEditedByStudent(tx, task.id, sources))) {
       patch.lateDueAt = null;
       patch.lateAllDay = false;
     }
@@ -644,8 +658,12 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     patch.dateStatus = c.dateStatus === "week_only" || c.dateStatus === "tbd" ? "confirmed" : c.dateStatus;
     patch.allDay = c.inheritTime && old ? task.allDay : c.allDay ?? false;
     patch.dateText = c.dateText ?? null;
-    if (c.startAt !== undefined) patch.startAt = d(c.startAt);
-    if (c.endAt !== undefined) patch.endAt = d(c.endAt);
+    Object.assign(patch, linkedExamTimes(task, incomingDue, patch.allDay));
+    if (c.startAt !== undefined || task.dateStatus === "week_only") patch.startAt = d(c.startAt);
+    if (c.endAt !== undefined || task.dateStatus === "week_only") patch.endAt = d(c.endAt);
+    else if (c.startAt !== undefined && !sameInstant(task.startAt, d(c.startAt)) && isExamLike(task)) {
+      patch.endAt = retainedExamEnd(task, d(c.startAt), patch.allDay);
+    }
     patch.needsReview = c.confidence < 0.6;
     // The same day and time read in another zone (the course's rather than the student's): the source
     // didn't change, only how its words were read, so the deadline moves without an alert. A date with
@@ -670,11 +688,27 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   } else if (decision.action === "conflict" && incomingDue) {
     await addConflict(tx, userId, task, "due_at", task.dueAt?.toISOString() ?? null, incomingDue.toISOString(), source, c, decision.reason, !!opts.notify, { old: task.allDay, new: c.inheritTime && task.dueAt ? task.allDay : !!c.allDay });
     out.conflict = decision.reason;
-  } else if (!task.dueAt && !incomingDue && (c.startAt || c.endAt) && !task.startAt && !task.endAt) {
+  } else if (!incomingDue && c.dateStatus === "week_only" && c.startAt && c.endAt &&
+    owner?.id === source.id && !task.dueLockedByUser &&
+    (task.dateStatus !== "week_only" || !sameInstant(task.startAt, d(c.startAt)) || !sameInstant(task.endAt, d(c.endAt)) || task.dateText !== (c.dateText ?? null))) {
+    // A revised week replaces the previous schedule, including a precise date that was withdrawn.
+    Object.assign(patch, { dueAt: null, startAt: d(c.startAt), endAt: d(c.endAt), dateStatus: "week_only", allDay: true, dateText: c.dateText ?? null });
+    if (c.timezone) patch.timezone = c.timezone;
+    if (task.dueAt) await recordChange(tx, userId, task, "due_at", task.dueAt.toISOString(), null, source, c, now, { old: task.allDay, new: null });
+    out.applied.push("scheduled week changed");
+  } else if (!task.dueAt && (task.startAt || task.endAt) && !incomingDue && !c.startAt && !c.endAt &&
+    c.dateStatus === "tbd" && STRUCTURED_SOURCES.includes(c.sourceType) && owner?.id === source.id && !task.dueLockedByUser) {
+    Object.assign(patch, { startAt: null, endAt: null, dateStatus: "tbd", dateText: c.dateText ?? null });
+    out.applied.push("schedule removed");
+  } else if (!task.dueAt && !incomingDue && (c.startAt || c.endAt) && !task.startAt && !task.endAt && !task.dueLockedByUser) {
     // Only a window is known on both sides — keep the window info.
     patch.startAt = d(c.startAt);
     patch.endAt = d(c.endAt);
     patch.dateText = c.dateText ?? task.dateText;
+    if (c.dateStatus === "week_only") {
+      patch.dateStatus = "week_only";
+      patch.allDay = true;
+    }
   } else if (
     decision.action === "ignore" && incomingDue && sameInstant(task.dueAt, incomingDue) && !task.dueLockedByUser && !c.inheritTime
     && (task.dateStatus === "time_assumed" || task.dateStatus === "derived") && c.dateStatus === "confirmed" && !c.allDay
@@ -692,7 +726,11 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     const lateObsChanged = !knownSource || !sameInstant(source.observedLateDueAt, incomingLate);
     const inAuth = SOURCE_AUTHORITY[c.sourceType];
     const ownerAuth = owner ? SOURCE_AUTHORITY[owner.sourceType as SourceType] : 0;
-    if (lateObsChanged && (!task.lateDueAt || inAuth >= ownerAuth || STRUCTURED_SOURCES.includes(c.sourceType))) {
+    if (lateObsChanged && await lateEditedByStudent(tx, task.id, sources)) {
+      await addConflict(tx, userId, task, "late_due_at", task.lateDueAt?.toISOString() ?? null, incomingLate.toISOString(),
+        source, c, "you edited the late deadline manually", !!opts.notify, { old: task.lateAllDay, new: !!c.lateAllDay });
+      out.conflict = "you edited the late deadline manually";
+    } else if (lateObsChanged && (!task.lateDueAt || inAuth >= ownerAuth || STRUCTURED_SOURCES.includes(c.sourceType))) {
       await recordChange(tx, userId, task, "late_due_at", task.lateDueAt?.toISOString() ?? null, incomingLate.toISOString(), source, c, now, { old: task.lateAllDay, new: !!c.lateAllDay });
       out.applied.push(`late deadline → ${fmtDue(incomingLate, tz, !!c.lateAllDay)}`);
       patch.lateDueAt = incomingLate;
@@ -702,7 +740,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     incomingLate && !!c.lateAllDay !== task.lateAllDay
     // Like a moved late deadline, only when what this source says changed: a student's own choice stays.
     && (!knownSource || !sameInstant(source.observedLateDueAt, incomingLate) || source.observedLateAllDay !== !!c.lateAllDay)
-    && !(await lateEditedByStudent(tx, task.id))
+    && !(await lateEditedByStudent(tx, task.id, sources))
   ) {
     // The same late deadline, stated with a different precision. A stated time confirms a date-only late
     // deadline; a date with no time stops showing a time no source states.
@@ -752,10 +790,11 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
 }
 
 /** The student set or cleared this task's late deadline themselves. */
-async function lateEditedByStudent(tx: DB, taskId: string): Promise<boolean> {
-  const [row] = await tx.select({ id: taskChanges.id }).from(taskChanges)
-    .where(and(eq(taskChanges.taskId, taskId), eq(taskChanges.field, "late_due_at"), eq(taskChanges.kind, "user"))).limit(1);
-  return !!row;
+async function lateEditedByStudent(tx: DB, taskId: string, sources: TaskSource[]): Promise<boolean> {
+  const [row] = await tx.select({ kind: taskChanges.kind }).from(taskChanges)
+    .where(and(eq(taskChanges.taskId, taskId), eq(taskChanges.field, "late_due_at"), inArray(taskChanges.kind, ["user", "conflict_resolved"])))
+    .orderBy(desc(taskChanges.changedAt), desc(taskChanges.id)).limit(1);
+  return row ? row.kind === "user" : sources.some(s => s.sourceType === "manual" && s.observedLateDueAt !== null);
 }
 
 async function saveTask(tx: DB, task: Task, patch: Partial<Task>, now: Date) {

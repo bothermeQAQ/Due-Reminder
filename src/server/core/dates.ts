@@ -305,13 +305,16 @@ export function findRecurrence(rawText: string): Recurrence | null {
     if (!wdWord) continue;
     const weekday = weekdayIndex(wdWord)!;
     const after = text.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 40);
-    const tm = (m[0] + after).match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(noon|midnight)\b/i);
+    const tm = after.match(/^\s*[,(@]?\s*(?:(?:at|by)\s*)?(?:(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*(am|pm)|(noon|midnight)|([01]?\d|2[0-3]):([0-5]\d))\b/i);
     let hour = 23;
     let minute = 59;
     let hasTime = false;
     if (tm) {
       hasTime = true;
-      if (tm[4]) {
+      if (tm[5]) {
+        hour = Number(tm[5]);
+        minute = Number(tm[6]);
+      } else if (tm[4]) {
         if (tm[4].toLowerCase() === "noon") {
           hour = 12;
           minute = 0;

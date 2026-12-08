@@ -191,6 +191,7 @@ struct Dashboard: Decodable {
     let exams: [TaskItem]
     let completed: [TaskItem]
     let needsDate: [TaskItem]
+    let windows: [TaskItem]?
     let past: [TaskItem]
     let recentChanges: [DashboardChange]
     let conflicts: [ConflictItem]

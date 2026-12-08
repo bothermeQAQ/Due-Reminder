@@ -5,6 +5,8 @@ struct SignInView: View {
     @State private var creating = false
     @State private var email = ""
     @State private var password = ""
+    @State private var verifying = false
+    @State private var code = ""
     @State private var name = ""
     @State private var busy: String?
     @State private var error: String?
@@ -12,7 +14,7 @@ struct SignInView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focus: Field?
 
-    private enum Field { case name, email, password }
+    private enum Field { case name, email, password, code }
 
     var body: some View {
         ScrollView {
@@ -24,36 +26,47 @@ struct SignInView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 14)
 
-                Text(creating ? "Create your account" : "Sign in").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink)
+                Text(verifying ? "Verify your email" : creating ? "Create your account" : "Sign in").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink)
 
                 VStack(spacing: 12) {
-                    if creating {
-                        field("Name (optional)") {
-                            TextField("Name (optional)", text: $name, prompt: Text(""))
-                                .textContentType(.name)
-                                .focused($focus, equals: .name)
+                    if verifying {
+                        Text("Enter the six-digit code sent to \(email).").font(.drSmall)
+                        field("Verification code") {
+                            TextField("Verification code", text: $code)
+                                .textContentType(.oneTimeCode)
+                                .keyboardType(.numberPad)
+                                .focused($focus, equals: .code)
+                        }
+                    } else {
+                        if creating {
+                            field("Name (optional)") {
+                                TextField("Name (optional)", text: $name, prompt: Text(""))
+                                    .textContentType(.name)
+                                    .focused($focus, equals: .name)
+                                    .submitLabel(.next)
+                                    .onSubmit { focus = .email }
+                            }
+                        }
+                        field("Email") {
+                            TextField("Email", text: $email, prompt: Text(""))
+                                .textContentType(.username)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .focused($focus, equals: .email)
                                 .submitLabel(.next)
-                                .onSubmit { focus = .email }
+                                .onSubmit { focus = .password }
+                        }
+                        field("Password") {
+                            SecureField(creating ? "Password (at least 10 characters)" : "Password", text: $password, prompt: Text(creating ? "At least 10 characters" : ""))
+                                .textContentType(creating ? .newPassword : .password)
+                                .focused($focus, equals: .password)
+                                .submitLabel(.go)
+                                .onSubmit { Task { await submit() } }
                         }
                     }
-                    field("Email") {
-                        TextField("Email", text: $email, prompt: Text(""))
-                            .textContentType(.username)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($focus, equals: .email)
-                            .submitLabel(.next)
-                            .onSubmit { focus = .password }
-                    }
-                    field("Password") {
-                        SecureField(creating ? "Password (at least 10 characters)" : "Password", text: $password, prompt: Text(creating ? "At least 10 characters" : ""))
-                            .textContentType(creating ? .newPassword : .password)
-                            .focused($focus, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit { Task { await submit() } }
-                    }
                 }
+                .disabled(busy != nil)
                 .textFieldStyle(.dr)
 
                 if let error {
@@ -64,24 +77,31 @@ struct SignInView: View {
                 }
 
                 Button { Task { await submit() } } label: {
-                    HStack { if busy == "account" { ProgressView().tint(DR.actionInk) }; Text(creating ? "Create account" : "Sign in") }
+                    HStack { if busy == "account" { ProgressView().tint(DR.actionInk) }; Text(verifying ? "Verify and create account" : creating ? "Create account" : "Sign in") }
                 }
                 .buttonStyle(.dr(.primary, full: true))
-                .disabled(busy != nil || email.isEmpty || password.isEmpty)
+                .disabled(busy != nil || email.isEmpty || password.isEmpty || (verifying && code.count != 6))
 
                 let links = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
                 links {
-                    Button(creating ? "I already have an account" : "Create an account") {
-                        withAnimation { creating.toggle(); error = nil; notice = nil }
-                    }
-                    .frame(minHeight: 44)
-                    if !creating {
-                        if !typeSize.isAccessibilitySize { Spacer() }
-                        Button("Forgot password?") { Task { await forgot() } }
-                            .frame(minHeight: 44)
-                            .disabled(busy != nil)
+                    if verifying {
+                        Button("Change email") { verifying = false; code = ""; notice = nil; error = nil }
+                        Spacer()
+                        Button("Resend code") { Task { await submit(resend: true) } }
+                    } else {
+                        Button(creating ? "I already have an account" : "Create an account") {
+                            withAnimation { creating.toggle(); error = nil; notice = nil }
+                        }
+                        .frame(minHeight: 44)
+                        if !creating {
+                            if !typeSize.isAccessibilitySize { Spacer() }
+                            Button("Forgot password?") { Task { await forgot() } }
+                                .frame(minHeight: 44)
+                                .disabled(busy != nil)
+                        }
                     }
                 }
+                .disabled(busy != nil)
                 .buttonStyle(.plain)
                 .font(.drSmall.weight(.medium))
                 .foregroundStyle(DR.accentText)
@@ -108,10 +128,18 @@ struct SignInView: View {
         }
     }
 
-    private func submit() async {
-        guard !email.isEmpty, !password.isEmpty else { return }
+    private func submit(resend: Bool = false) async {
+        guard busy == nil, !email.isEmpty, !password.isEmpty else { return }
         await run("account") {
-            if creating { try await model.signUp(email: email.trimmingCharacters(in: .whitespaces), password: password, name: name) }
+            if creating {
+                let signedIn = try await model.signUp(email: email.trimmingCharacters(in: .whitespaces), password: password, name: name, code: verifying && !resend ? code : nil)
+                if !signedIn {
+                    verifying = true
+                    focus = .code
+                    code = ""
+                    if resend { notice = "New code sent." }
+                }
+            }
             else { try await model.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password) }
         }
     }

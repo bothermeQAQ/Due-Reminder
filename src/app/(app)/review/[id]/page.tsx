@@ -82,8 +82,8 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
         setErr(null);
         void onSave({
           title, type, courseCode: courseCode || null,
-          ...(sameDayTime(due, due0) ? {} : { dueAt: fromDayTime(due, dueZone), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
-          ...(sameDayTime(late, late0) ? {} : { lateDueAt: fromDayTime(late, lateZone), lateAllDay: !!late.day && !late.time }),
+          ...(sameDayTime(due, due0) ? {} : { dueAt: fromDayTime(due, zoneOf(c, tz, !due.time)), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
+          ...(sameDayTime(late, late0) ? {} : { lateDueAt: fromDayTime(late, zoneOf(c, tz, !late.time)), lateAllDay: !!late.day && !late.time }),
         }, setErr);
       }}
     >
@@ -105,7 +105,7 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
           )}
         </Field>
         <Field label="Course code">{(id) => <Input disabled={busy} id={id} maxLength={60} value={courseCode} onChange={(e) => setCourseCode(e.target.value)} />}</Field>
-        <Field label="Due" hint={dueZone.replace(/_/g, " ")} className="col-span-2">
+        <Field label="Due" hint={zoneOf(c, tz, !due.time).replace(/_/g, " ")} className="col-span-2">
           {(id) => <DayTimeInput id={id} label="Due" disabled={busy} value={due} onChange={setDue} />}
         </Field>
         <Field label="Late deadline" hint="Optional" className="col-span-2">

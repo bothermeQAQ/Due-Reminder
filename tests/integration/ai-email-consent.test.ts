@@ -113,6 +113,8 @@ describe("with AI help turned on", () => {
     await db.update(s.userSettings).set({ calendarToken: "example-private-feed" }).where(eq(s.userSettings.userId, u.id));
     const exported = await exportData(db, u.id);
     expect(exported.privateExtractions).toHaveLength(1);
+    expect(exported.privateExtractions[0]).not.toHaveProperty("model");
+    expect(exported.privateExtractions[0]).not.toHaveProperty("provider");
     expect(exported.imports).toHaveLength(1);
     expect(exported.settings[0]).not.toHaveProperty("calendarToken");
     await updateSettings(db, u, { allowAiProcessing: false });

@@ -45,22 +45,37 @@ export function htmlToBlocks(html: string, opts: { keepLinks?: boolean } = {}): 
   };
   const emitTable = (table: Element) => {
     let header: string[] | undefined;
+    const spans = new Map<number, { text: string; remaining: number }>();
+    let group: AnyNode | null = null;
     $(table)
       .find("tr")
-      .each((i, tr) => {
+      .filter((_, tr) => $(tr).closest("table")[0] === table)
+      .each((_, tr) => {
         const raw = $(tr).children("th,td").toArray();
         if (raw.length === 0) return;
-        const isHeader = $(tr).children("th").length === raw.length || (i === 0 && $(tr).parent().is("thead"));
-        // A cell spanning several columns keeps the columns aligned: a header repeats over the columns it
-        // covers, a data cell is followed by empty cells.
+        const isHeader = $(tr).children("th").length === raw.length && !$(tr).children('[scope="row"]').length || $(tr).parent().is("thead");
+        // HTML row spans end at the row-group boundary, including rowspan="0".
+        if (group !== tr.parent) spans.clear();
+        group = tr.parent;
         const cells: string[] = [];
-        for (const c of raw) {
-          const span = Math.min(Math.max(Number($(c).attr("colspan")) || 1, 1), 20);
-          const t = cellText(c);
-          cells.push(t);
-          for (let k = 1; k < span; k++) cells.push(isHeader ? t : "");
+        for (const [i, span] of spans) {
+          cells[i] = span.text;
+          if (--span.remaining === 0) spans.delete(i);
         }
-        if (isHeader && !header) {
+        let col = 0;
+        for (const c of raw) {
+          while (cells[col] !== undefined) col++;
+          const width = Math.min(Math.max(Number.parseInt($(c).attr("colspan") ?? "1", 10) || 1, 1), 20);
+          const height = Number.parseInt($(c).attr("rowspan") ?? "1", 10);
+          const t = cellText(c);
+          for (let k = 0; k < width; k++, col++) {
+            cells[col] = isHeader || k === 0 ? t : "";
+            if (height > 1 || height === 0) spans.set(col, { text: cells[col], remaining: height === 0 ? Infinity : height - 1 });
+          }
+        }
+        // Malformed tables can leave holes before a carried cell.
+        for (let i = 0; i < cells.length; i++) cells[i] ??= "";
+        if (isHeader) {
           header = cells;
           return;
         }

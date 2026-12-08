@@ -11,7 +11,7 @@ import type { DB } from "../../src/server/db/client";
 import * as s from "../../src/server/db/schema";
 import { ingestCandidates } from "../../src/server/engine/ingest";
 import type { Candidate } from "../../src/server/core/types";
-import { getTaskDetail, updateTask } from "../../src/server/services/tasks";
+import { getTaskDetail, resolveConflict, updateTask } from "../../src/server/services/tasks";
 import { commitBatch, getBatch, updateItem } from "../../src/server/services/imports";
 import { importText } from "../../src/server/services/uploads";
 import { generateReminders } from "../../src/server/notifications/scheduler";
@@ -166,6 +166,12 @@ describe("Review", () => {
     expect(src).toMatchObject({ observedLateAllDay: true });
     await ingestCandidates(db, userId, [{ ...page({ sourceType: src.sourceType as Candidate["sourceType"], externalId: src.externalId }) }]);
     expect(await only()).toMatchObject({ lateAllDay: false });
+    const moved = "2026-12-14T01:00:00.000Z";
+    await ingestCandidates(db, userId, [page({ sourceType: src.sourceType as Candidate["sourceType"], externalId: src.externalId, lateDueAt: moved })]);
+    expect((await only()).lateDueAt?.toISOString()).toBe(LATE);
+    expect((await getTaskDetail(db, userId, t.id)).conflicts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: "late_due_at", proposedValue: moved, status: "pending" }),
+    ]));
   });
 });
 
@@ -192,4 +198,20 @@ describe("reminders and the calendar feed", () => {
     const cal = new ICAL.Component(ICAL.parse(await buildCalendar(db, userId, new Date("2026-12-01T00:00:00Z"))));
     expect(new ICAL.Event(cal.getFirstSubcomponent("vevent")!).description).toContain("Late submissions until Thu Dec 10, 5:00 PM");
   });
+});
+
+it("asks before replacing a student's late deadline and follows their decision", async () => {
+  const original = page({ sourceType: "canvas_api" });
+  await ingestCandidates(db, userId, [original]);
+  const id = (await only()).id;
+  await updateTask(db, userId, id, { lateDueAt: null });
+  const changed = { ...original, lateDueAt: "2026-12-12T07:59:00.000Z" };
+  await ingestCandidates(db, userId, [changed]);
+  expect((await only()).lateDueAt).toBeNull();
+  const [proposal] = (await getTaskDetail(db, userId, id)).conflicts;
+  expect(proposal).toMatchObject({ field: "late_due_at", proposedValue: changed.lateDueAt, proposedAllDay: true });
+  await resolveConflict(db, userId, proposal.id, true);
+  expect((await only()).lateDueAt?.toISOString()).toBe(changed.lateDueAt);
+  await ingestCandidates(db, userId, [original]);
+  expect((await only()).lateDueAt?.toISOString()).toBe(LATE);
 });

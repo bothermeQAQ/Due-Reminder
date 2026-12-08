@@ -15,15 +15,19 @@ struct SetupView: View {
 
     private let steps = ["School and term", "Canvas", "Your courses", "Course materials", "Reminders"]
 
+    private var visibleSteps: [Int] {
+        steps.indices.filter { $0 != 2 || !model.courses.isEmpty }
+    }
+
     var body: some View {
+        let progress = visibleSteps.prefix { $0 <= step }.count
         NavigationStack {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Step \(step + 1) of \(steps.count)").font(.drMeta.weight(.medium)).foregroundStyle(DR.accentText)
-                        ProgressView(value: Double(step + 1), total: Double(steps.count)).tint(DR.accent)
+                        Text("Step \(progress) of \(visibleSteps.count)").font(.drMeta.weight(.medium)).foregroundStyle(DR.accentText)
+                        ProgressView(value: Double(progress), total: Double(visibleSteps.count)).tint(DR.accent)
                         Text(title).font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink).padding(.top, 6)
-                        if let subtitle { Text(subtitle).font(.drBody).foregroundStyle(DR.ink2).fixedSize(horizontal: false, vertical: true) }
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
@@ -35,7 +39,9 @@ struct SetupView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if step > 0 { Button("Back") { withAnimation { step -= 1 } }.disabled(finishing) }
+                    if let previous = visibleSteps.last(where: { $0 < step }) {
+                        Button("Back") { withAnimation { step = previous } }.disabled(finishing)
+                    }
                 }
                 ToolbarItem(placement: .principal) { LogoMark(size: 24).accessibilityHidden(true) }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -70,10 +76,6 @@ struct SetupView: View {
         case 3: "Course materials"
         default: "Reminders"
         }
-    }
-
-    private var subtitle: String? {
-        step == 2 && model.courses.isEmpty ? "No courses yet" : nil
     }
 
     @ViewBuilder private var content: some View {
@@ -161,7 +163,9 @@ struct SetupView: View {
         VStack(spacing: 0) {
             Divider().overlay(DR.line)
             Button {
-                if step == steps.count - 1 { Task { await finish() } } else { withAnimation { step += 1 } }
+                if let next = visibleSteps.first(where: { $0 > step }) {
+                    withAnimation { step = next }
+                } else { Task { await finish() } }
             } label: {
                 HStack {
                     if finishing { ProgressView().tint(DR.actionInk) }

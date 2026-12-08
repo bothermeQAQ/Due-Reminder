@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       </header>
       <main className="page-width max-w-[720px] pb-16 pt-6 text-body leading-relaxed text-ink-2 [&_h2]:mb-2 [&_h2]:mt-9 [&_h2]:text-[20px] [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
         <h1 className="text-[34px] font-[650] leading-tight tracking-[-0.03em] text-ink">Privacy</h1>
-        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 6, 2026.</p>
+        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 7, 2026.</p>
         <p className="mt-6">Due Reminder keeps your course deadlines in one list. It stores only what it needs for that, shows no ads, has no analytics or tracking, and never sells data.</p>
 
         <h2>What is stored</h2>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
 
         <h2>Where your information goes</h2>
         <p>The app sends account and course data to the Due Reminder service hosted on Render. Its PostgreSQL database stores your workspace. The service contacts the course sites you connect, including Canvas, GitHub and Google, to retrieve the sources you select. Website and shared sheet addresses are stored with your connections. Public course pages, document versions and extracted deadlines can be reused by other subscribers. Uploaded files, private imports, email and personal task decisions stay outside that shared store.</p>
-        <p>Password reset and reminder emails go through the configured email provider. Browser notifications use your browser’s push service. To operate the service and limit abuse, we keep session and browser details, extraction timings, sync and delivery errors, and short-lived request counters keyed by network address, account or email.</p>
+        <p>Registration codes, password reset links and reminder emails go through the configured email provider. Browser notifications use your browser’s push service. To operate the service and limit abuse, we keep session and browser details, extraction timings, sync and delivery errors, and short-lived request counters keyed by network address, account or email.</p>
 
         <h2>What is never asked for</h2>
         <p>Your school password, Duo or other two-factor codes, and your Gradescope password. Canvas is read through your private calendar feed or a read-only token.</p>
@@ -37,8 +37,8 @@ export default function PrivacyPage() {
         <p>If you connect Gmail, access is read-only. The server searches only for course platforms and the course codes you choose. For matched messages, the server keeps identifying details such as the subject and sender, plus short evidence excerpts. Automatic Gmail sync uses built-in rules and does not send email text to an AI provider.</p>
 
         <h2>AI help</h2>
-        <p>AI extraction is optional and off by default. With your permission in Settings, Due Reminder sends Google Gemini text from syllabi you import and public course pages or GitHub sources you follow, together with course, term, time zone and date context, to identify deadlines. A separate permission covers the subject and text of emails you paste or upload. Gemini returns deadlines with supporting excerpts. Due Reminder checks each against the source before adding it, and leaves unclear ones for you to review.</p>
-        <p>Turn off AI extraction or email permission in Settings to stop future transfers, including retries. This cannot recall a request already sent. Under Google’s paid API terms, Google processes inputs and responses under its data processing addendum and may log them temporarily for safety, security or legal purposes. Processing may occur in countries where Google or its agents operate. <a className="underline" href="https://ai.google.dev/gemini-api/terms">Google’s Gemini API terms</a></p>
+        <p>AI extraction is optional and off by default. With your permission in Settings, Due Reminder sends its third-party AI service text from syllabi you import and public course pages or GitHub sources you follow, together with course, term, time zone and date context, to identify deadlines. A separate permission covers the subject and text of emails you paste or upload. The AI service returns deadlines with supporting excerpts. Due Reminder checks each against the source before adding it, and leaves unclear ones for you to review.</p>
+        <p>Turn off AI extraction or email permission in Settings to stop future transfers, including retries. This cannot recall a request already sent. The AI service processes inputs and responses under a data processing agreement and may log them temporarily for safety, security or legal purposes. Processing may occur in countries where the service or its agents operate.</p>
 
         <h2>On your iPhone</h2>
         <ul>

@@ -57,7 +57,7 @@ struct TodayView: View {
     @ViewBuilder private func content(_ d: Dashboard) -> some View {
         attention(d)
         let groups = groups(d)
-        if d.overdue.isEmpty && d.today.isEmpty && d.week.isEmpty && d.needsDate.isEmpty && d.completed.isEmpty {
+        if d.overdue.isEmpty && d.today.isEmpty && d.week.isEmpty && d.needsDate.isEmpty && d.completed.isEmpty && d.past.isEmpty && (d.windows ?? []).isEmpty {
             let hasSources = d.sources.contains { $0.status == "connected" || $0.status == "syncing" }
             VStack(alignment: .leading, spacing: 12) {
                 Text(hasSources ? "Nothing due this week" : "No deadlines yet")
@@ -104,6 +104,7 @@ struct TodayView: View {
         let anythingElse = !(d.overdue.isEmpty && d.week.isEmpty)
         g.append(TaskGroup(id: "today", label: "Today", items: d.today, emptyText: anythingElse ? "Nothing due today" : nil))
         g += Grouping.byDay(d.week, clock: model.clock, now: now)
+        g += Grouping.byWeek(d.windows ?? [], clock: model.clock, weeks: TermWeeks(model.term, clock: model.clock), now: now)
         if !d.needsDate.isEmpty { g.append(TaskGroup(id: "nodate", label: "No date yet", items: d.needsDate, collapsed: d.needsDate.count > 3)) }
         if !d.completed.isEmpty { g.append(TaskGroup(id: "done", label: "Done recently", items: d.completed, collapsed: true)) }
         if !d.past.isEmpty { g.append(TaskGroup(id: "past", label: "Past, status unknown", sub: "older than 2 weeks", items: d.past, collapsed: true)) }
@@ -231,7 +232,7 @@ struct TodayView: View {
         now = Date()
         if model.me == nil { try? await model.loadShared() }
         do {
-            let d: Dashboard = try await model.api.get("/api/dashboard")
+            let d: Dashboard = try await model.api.get("/api/dashboard?windows=1")
             if data == nil, DebugLaunch.openFirstTask, let first = (d.today + d.week + d.overdue).first { model.openTaskId = first.id }
             data = d
             error = nil

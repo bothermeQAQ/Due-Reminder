@@ -76,9 +76,14 @@ export function parseScheduleTable(text: string, ctx: DateContext, label: string
   if (rows.length > MAX_ROWS + 1) throw new ApiError(413, "Import up to 500 schedule rows at a time.");
   const headers = (rows.shift() ?? []).map(h => h.trim().toLowerCase().replace(/[_-]+/g, " "));
   const titleCol = headers.findIndex(h => /^(title|name|assignment(?: name)?|task(?: name)?|deliverable|作业|标题)$/.test(h));
-  const dueCol = headers.findIndex(h => /^(due(?: date| at)?|deadline|date|截止日期|截止时间)$/.test(h));
+  const explicitDue = headers.findIndex(h => /^(due(?: date| at)?|deadline|截止日期|截止时间)$/.test(h));
+  const scheduleDate = headers.indexOf("date");
+  const dueCol = explicitDue >= 0 ? explicitDue : scheduleDate;
   const courseCol = headers.findIndex(h => /^(course(?: code)?|class|subject|课程)$/.test(h));
-  const timeCol = headers.findIndex(h => /^(due time|time|时间)$/.test(h));
+  const dueTime = headers.indexOf("due time");
+  // With a separate schedule date, an unqualified time can belong to the class meeting.
+  const hasOtherDate = headers.some((header, i) => i !== dueCol && /\bdate\b/.test(header));
+  const timeCol = dueTime < 0 && !hasOtherDate ? headers.findIndex(h => /^(time|时间)$/.test(h)) : dueTime;
   if (titleCol < 0 || dueCol < 0) throw new ApiError(422, "Include a Title and a Due date column. Course and Time are optional.");
   const candidates: Candidate[] = [];
   const seen = new Map<string, number>();

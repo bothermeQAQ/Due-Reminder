@@ -7,9 +7,9 @@ import { AI_NOTICE, type SettingsDTO } from "@/lib/types";
 
 /**
  * Asked before any AI processing, and again of anyone who said yes to an earlier notice (the server reports
- * them as undecided). One answer counts on every device. The provider is named in the privacy policy, not here.
+ * them as undecided). One answer counts on every device.
  */
-export function GeminiConsent({ settings, children }: { settings: SettingsDTO; children: ReactNode }) {
+export function AIConsent({ settings, children }: { settings: SettingsDTO; children: ReactNode }) {
   const [answered, setAnswered] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

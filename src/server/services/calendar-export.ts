@@ -10,7 +10,7 @@ import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, tasks, userSettings, users } from "../db/schema";
 import { ApiError } from "../errors";
-import { isComplete, isExamLike } from "@/lib/task-rules";
+import { isComplete, isExamLike, windowEnd } from "@/lib/task-rules";
 
 const TYPE_LABEL: Record<string, string> = { homework: "Homework", assignment: "Assignment", quiz: "Quiz", exam: "Exam", midterm: "Midterm", final: "Final exam", project: "Project", presentation: "Presentation", paper: "Paper", reading: "Reading", lab: "Lab", discussion: "Discussion", other: "Task" };
 
@@ -52,7 +52,8 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
 
   for (const { t, code, courseName } of rows) {
     const exam = isExamLike({ type: t.type, startAt: t.startAt });
-    const at = exam ? t.startAt ?? t.dueAt : t.dueAt;
+    const window = windowEnd(t) !== null;
+    const at = window ? t.startAt : exam ? t.startAt ?? t.dueAt : t.dueAt;
     if (!at) continue;
     const ev = new ICAL.Component("vevent");
     ev.updatePropertyWithValue("uid", `${t.id}@due-reminder`);
@@ -61,10 +62,10 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
     ev.updatePropertyWithValue("summary", `${done ? "✓ " : ""}${code ? `${code}: ` : ""}${t.title}`);
     // Date-only items (including an exam with a date but no time) are all-day events on their own
     // calendar day; a multi-day exam window spans its days.
-    if (t.allDay) {
+    if (t.allDay || window) {
       const zone = t.timezone || u.timezone;
       const day = icalDate(at, zone);
-      const next = (exam && t.endAt && t.endAt > at ? icalDate(t.endAt, zone) : day).clone();
+      const next = ((exam || window) && t.endAt && t.endAt > at ? icalDate(t.endAt, zone) : day).clone();
       next.adjust(1, 0, 0, 0);
       ev.updatePropertyWithValue("dtstart", day);
       ev.updatePropertyWithValue("dtend", next);
@@ -75,6 +76,7 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
     const lines = [
       `${TYPE_LABEL[t.type] ?? "Task"}${courseName ? ` · ${courseName}` : code ? ` · ${code}` : ""}`,
       t.lateDueAt ? `Late submissions until ${DateTime.fromJSDate(t.lateDueAt, { zone: t.lateAllDay ? t.timezone || u.timezone : u.timezone }).toFormat(t.lateAllDay ? "ccc LLL d" : "ccc LLL d, h:mm a")}` : null,
+      window ? (t.dateText ?? "Exact day not announced.") : null,
       t.dateStatus === "time_assumed" ? "The source didn't give a time." : null,
       t.url ? `Source: ${t.url}` : null,
       `Open in Due Reminder: ${appUrl}/tasks?task=${t.id}`,

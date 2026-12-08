@@ -361,6 +361,7 @@ export interface DashboardDTO {
   /** Completed in the last 3 days (for a quick undo). */
   completed: TaskDTO[];
   needsDate: TaskDTO[];
+  windows?: TaskDTO[];
   /** Older past items with unknown status (never alerted). */
   past: TaskDTO[];
   /** timezone: the task's own zone, for a date with no time. */

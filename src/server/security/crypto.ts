@@ -3,7 +3,7 @@
  * Used for OAuth tokens, Canvas API tokens and private ICS feed URLs.
  * Format: "v1.<iv b64url>.<tag b64url>.<ciphertext b64url>"
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 function key(): Buffer {
   const raw = process.env.ENCRYPTION_KEY;
@@ -11,6 +11,10 @@ function key(): Buffer {
   const buf = Buffer.from(raw, "base64");
   if (buf.length !== 32) throw new Error("ENCRYPTION_KEY must be 32 bytes, base64-encoded.");
   return buf;
+}
+
+export function signupCodeDigest(email: string, code: string): string {
+  return createHmac("sha256", key()).update(`signup-code:${email}:${code}`).digest("hex");
 }
 
 export function encryptSecret(plain: string): string {

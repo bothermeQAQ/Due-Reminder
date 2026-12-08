@@ -80,8 +80,9 @@ describe("migration from the previous release", () => {
   it("stamps each release's new migration after the newest one production ran", () => {
     const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: Array<{ tag: string; when: number }> };
     const added = journal.entries.slice(journal.entries.findIndex((e) => e.tag === "0006_ai_consent_choice") + 1);
-    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice"]);
+    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice", "0009_signup_codes"]);
     for (const e of added) expect(e.when).toBeGreaterThan(1796510612588);
+    expect(added[2].when).toBeGreaterThan(added[1].when);
     expect(added[1].when).toBeGreaterThan(1796538828229);
   });
 

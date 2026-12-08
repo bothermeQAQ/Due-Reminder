@@ -20,11 +20,14 @@ struct CalendarScreen: View {
                     .accessibilityLabel(clock.format(anchor, "MMMM yyyy"))
                 controls(clock)
                 if loadedRange == range(clock) {
+                    let weekTasks = TaskSections(groups: Grouping.byWeek(windows(clock), clock: clock, weeks: TermWeeks(model.term, clock: clock)))
+                    if view == "week" { weekTasks }
                     switch view {
                     case "month": month(clock)
                     case "week": week(clock)
                     default: agenda(clock)
                     }
+                    if view != "week" { weekTasks }
                 } else {
                     LoadState(error: error, loading: true) { await load() }
                 }
@@ -84,8 +87,16 @@ struct CalendarScreen: View {
 
     // MARK: Data
 
+    private func windows(_ clock: Clock) -> [TaskItem] {
+        let period = view == "week" ? range(clock) : clock.cal.dateInterval(of: .month, for: anchor)!
+        return (tasks ?? []).filter { task in
+            guard task.isActive, task.course?.archived != true, let window = task.windowRange(in: clock) else { return false }
+            return window.lowerBound < period.end && window.upperBound >= period.start
+        }
+    }
+
     private func byDay(_ clock: Clock) -> [String: [TaskItem]] {
-        Dictionary(grouping: (tasks ?? []).filter { $0.eventISO != nil && $0.lifecycle != "removed_at_source" }) { t in
+        Dictionary(grouping: (tasks ?? []).filter { $0.eventISO != nil && $0.isActive && $0.course?.archived != true }) { t in
             t.eventDate(in: clock).map(clock.dayKey) ?? ""
         }
     }
@@ -209,9 +220,9 @@ struct CalendarScreen: View {
     @ViewBuilder private func agenda(_ clock: Clock) -> some View {
         let list = (tasks ?? []).filter { t in
             guard let d = t.eventDate(in: clock) else { return false }
-            return clock.cal.isDate(d, equalTo: anchor, toGranularity: .month) && t.lifecycle != "removed_at_source"
+            return clock.cal.isDate(d, equalTo: anchor, toGranularity: .month) && t.isActive && t.course?.archived != true
         }
-        if tasks != nil && list.isEmpty {
+        if tasks != nil && list.isEmpty && windows(clock).isEmpty {
             Text("Nothing this month").font(.drBody).foregroundStyle(DR.ink2).listRowSeparator(.hidden)
         }
         TaskSections(groups: Grouping.byDay(list, clock: clock), mode: .time)

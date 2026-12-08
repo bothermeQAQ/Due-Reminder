@@ -52,7 +52,7 @@ function StepTitle({ title, sub }: { title: string; sub?: ReactNode }) {
   );
 }
 
-function Nav({ onBack, onNext, nextLabel = "Continue", skip, busy, disabled }: { onBack?: () => void; onNext: () => void; nextLabel?: string; skip?: () => void; busy?: boolean; disabled?: boolean }) {
+function Nav({ onBack, onNext, nextLabel = "Continue", busy, disabled }: { onBack?: () => void; onNext: () => void; nextLabel?: string; busy?: boolean; disabled?: boolean }) {
   return (
     <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-5">
       {onBack && (
@@ -61,11 +61,6 @@ function Nav({ onBack, onNext, nextLabel = "Continue", skip, busy, disabled }: {
         </Button>
       )}
       <div className="flex-1" />
-      {skip && (
-        <Button variant="ghost" onClick={skip}>
-          Skip this step
-        </Button>
-      )}
       <Button variant="primary" onClick={onNext} loading={busy} disabled={disabled}>
         {nextLabel}
       </Button>
@@ -123,6 +118,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
   const gmail = catalog?.find((c) => c.kind === "gmail");
   const gmailAvailable = !!gmail?.methods.find((m) => m.id === "gmail_oauth")?.available;
   const hidden = gmailAvailable || gmail?.connections.length ? [] : [STEPS.indexOf("Email")];
+  if (!courses?.length) hidden.push(STEPS.indexOf("Your courses"));
   const next = () => {
     setErr(null);
     setStep((x) => {
@@ -255,7 +251,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
               </form>
             </div>
           )}
-          <Nav onBack={back} onNext={next} skip={canvasConnected ? undefined : next} nextLabel={canvasConnected ? "Continue" : "Continue without Canvas"} />
+          <Nav onBack={back} onNext={next} disabled={busy} nextLabel={canvasConnected ? "Continue" : "Continue without Canvas"} />
         </>
       )}
 
@@ -313,7 +309,7 @@ function Flow({ initial }: { initial: SettingsDTO }) {
               Connect Gmail
             </Button>
           )}
-          <Nav onBack={back} onNext={next} skip={next} />
+          <Nav onBack={back} onNext={next} nextLabel={gmail?.connections.length ? "Continue" : "Continue without Gmail"} />
         </>
       )}
 

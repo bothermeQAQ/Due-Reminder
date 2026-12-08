@@ -33,6 +33,7 @@ export const users = pgTable(
     email: text("email").notNull(),
     name: text("name"),
     passwordHash: text("password_hash"),
+    emailVerifiedAt: ts("email_verified_at"),
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
     isDemo: boolean("is_demo").notNull().default(false),
     demoExpiresAt: ts("demo_expires_at"),
@@ -41,6 +42,12 @@ export const users = pgTable(
   },
   (t) => [uniqueIndex("users_email_unique").on(sql`lower(${t.email})`)],
 );
+
+export const signupCodes = pgTable("signup_codes", {
+  emailKey: text("email_key").primaryKey(),
+  digest: text("digest").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+});
 
 export const sessions = pgTable(
   "sessions",

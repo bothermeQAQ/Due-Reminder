@@ -1,6 +1,6 @@
 {
   "name": "due-reminder",
-  "version": "0.1.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Due Reminder — unified academic deadline tracker for university students (Canvas, Gradescope, Gmail, syllabi, course websites).",
   "license": "MIT",

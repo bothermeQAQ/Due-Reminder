@@ -12,6 +12,17 @@ describe("course spreadsheet imports", () => {
     const again = read("\uFEFFTitle\tDue date\tCourse\nPlants, part 2\t2027-03-19T17:30\tBIO 101").candidates[0];
     expect(again.externalId).toBe(c.externalId);
   });
+  it("prefers explicit deadline columns over generic schedule dates and times", () => {
+    const rows = read("Title,Date,Time,Due date,Due time\nEssay,2027-03-12,08:00,2027-03-19,17:30\nQuiz,2027-03-13,09:00,,").candidates;
+    expect(rows[0]).toMatchObject({ dueAt: "2027-03-20T00:30:00.000Z", dateStatus: "confirmed" });
+    expect(rows[1]).toMatchObject({ dueAt: null, dateStatus: "tbd" });
+  });
+
+  it("keeps class time with its own date column when the due date has no time", () => {
+    const [row] = read("Title,Date,Time,Deadline\nEssay,2027-03-12,08:00,2027-03-19").candidates;
+    expect(row).toMatchObject({ dueAt: "2027-03-20T06:59:00.000Z", allDay: true });
+  });
+
   it("keeps uncertain dates open and omits private unused columns from evidence", () => {
     const rows = read("Title,Deadline,Comments\nLab,03/04/2027,private grade\nPortfolio,TBD,private grade\nQuiz,2027-04-08,private grade").candidates;
     expect(rows.map(c => c.dateStatus)).toEqual(["tbd", "tbd", "time_assumed"]);

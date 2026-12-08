@@ -56,6 +56,40 @@ test("inspector shows merged sources with evidence and history; completing offer
   await expect(panel.getByRole("button", { name: "Mark “Homework 3” done" })).toBeVisible();
 });
 
+test("inspecting a deadline makes no edit, and a failed date change can be retried", async ({ page }) => {
+  await startDemo(page);
+  const created = await page.request.post("/api/tasks", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { title: "Lab report", type: "assignment", dueAt: "2026-12-10T18:00:00.000Z", allDay: false },
+  });
+  expect(created.ok()).toBe(true);
+  const { id } = await created.json();
+  let writes = 0;
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() === "PATCH" && ++writes === 1) {
+      await route.fulfill({ status: 503, json: { error: "Save unavailable" } });
+    } else await route.continue();
+  });
+  await page.goto(`/tasks?task=${id}`);
+  const due = page.getByLabel("Due date", { exact: true });
+  const time = page.getByLabel("Due time", { exact: true });
+  const late = page.getByLabel("Late deadline time", { exact: true });
+  await expect(time).toBeVisible();
+  const original = await due.inputValue();
+  await time.focus();
+  await late.focus();
+  await late.blur();
+  await due.fill("2026-12-14");
+  await expect(due).toHaveValue(original);
+  expect(writes).toBe(1);
+  const saved = page.waitForResponse((res) => res.url().endsWith(`/api/tasks/${id}`) && res.request().method() === "PATCH" && res.ok());
+  await due.fill("2026-12-14");
+  await saved;
+  await page.reload();
+  await expect(due).toHaveValue("2026-12-14");
+  expect(writes).toBe(2);
+});
+
 test("keyboard: j moves, x completes, undo restores; ⌘K navigates", async ({ page }) => {
   test.skip(isMobile(page), "keyboard flow is desktop-only");
   await startDemo(page);
@@ -190,6 +224,11 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Connect Canvas" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText(/UC San Diego|UCSD|canvas\.ucsd\.edu/);
+  await expect(page.getByRole("button", { name: "Skip this step" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue without Canvas" }).click();
+  await expect(page.getByRole("heading", { name: /^(Course materials|Course emails)$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Connect Canvas" })).toBeVisible();
   await page.getByRole("button", { name: "Skip setup" }).click();
   await expect(page).toHaveURL(/\/today/);
   // A new account has no sources yet, so the empty Today says so instead of implying nothing is due.

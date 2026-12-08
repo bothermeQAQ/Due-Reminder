@@ -64,7 +64,7 @@ struct RootView: View {
             case .signedIn:
                 Group {
                     if let settings = model.settings {
-                        GeminiConsent(settings: settings) { workspace }.id(settings.user.id)
+                        AIConsent(settings: settings) { workspace }.id(settings.user.id)
                     } else { workspace }
                 }
                 .task(id: scenePhase) {

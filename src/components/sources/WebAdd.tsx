@@ -6,6 +6,7 @@ import { importResultText, type ImportCounts } from "@/lib/import-result";
 
 export function WebAdd({ sheet, onBatch, onBusy }: { sheet?: boolean; onBatch?: (id: string) => void; onBusy?: (busy: boolean) => void }) {
   const toast = useToast();
+  const [results, setResults] = useState<{ source: string; message: string; titles: string[] }[]>([]);
   const [url, setUrl] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,10 +20,11 @@ export function WebAdd({ sheet, onBatch, onBusy }: { sheet?: boolean; onBatch?: 
         onBusy?.(true);
         setErr(null);
         try {
-          const r = await api<ImportCounts & { batchId: string | null; error: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null, ...(sheet ? { sheet: true } : {}) } });
+          const r = await api<ImportCounts & { integration: { label: string }; taskTitles?: string[]; batchId: string | null; error: string | null }>("/api/integrations/web", { method: "POST", json: { url, courseCode: code || null, ...(sheet ? { sheet: true } : {}) } });
           setUrl("");
           await refreshAll();
-          if (r.error) toast.error(r.error);
+          if (onBatch) setResults((old) => [...old, { source: r.integration.label, message: r.error ?? importResultText(r, true), titles: r.taskTitles ?? [] }]);
+          else if (r.error) toast.error(r.error);
           else toast(importResultText(r, true));
           if (r.batchId && onBatch) onBatch(r.batchId);
           else if (r.batchId) window.location.assign(`/review/${r.batchId}`);
@@ -42,6 +44,15 @@ export function WebAdd({ sheet, onBatch, onBusy }: { sheet?: boolean; onBatch?: 
         </Button>
       </div>
       <ErrorText error={err} />
+      <div aria-live="polite" className="space-y-2">
+        {results.map((result, i) => <div key={i} className="text-small">
+          <p>{result.source} · {result.message}</p>
+          {result.titles.length > 0 && <details>
+            <summary className="cursor-pointer text-accent-text">View tasks ({result.titles.length})</summary>
+            <ul className="mt-1 list-inside list-disc">{result.titles.map((title, index) => <li key={index}>{title}</li>)}</ul>
+          </details>}
+        </div>)}
+      </div>
     </form>
   );
 }

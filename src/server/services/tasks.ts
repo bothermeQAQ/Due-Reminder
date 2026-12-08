@@ -5,10 +5,11 @@ import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, type Course, type Task } from "../db/schema";
 import { ApiError } from "../errors";
 import { extractNumber, normalizeCourseCode, normalizeTitle } from "../core/normalize";
-import { resolveCourse } from "../engine/courses";
+import { linkedExamTimes, retainedExamEnd } from "../core/exam-times";
+import { resolveCourse, lockCourseIdentity } from "../engine/courses";
 import { DATE_STATUSES, SUBMISSION_STATUSES, TASK_TYPES } from "../core/types";
 import type { ChangeDTO, ConflictDTO, CourseRef, SourceDTO, TaskDTO, TaskDetailDTO } from "@/lib/types";
-import { eventTime, isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
+import { eventTime, windowEnd, isExamLike, isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -109,14 +110,16 @@ export async function listTasks(db: DB, userId: string, f: z.infer<typeof taskFi
   if (status === "open") list = list.filter((t) => isOpen(t));
   else if (status === "done") list = list.filter((t) => isComplete(t));
   else if (status === "overdue") list = list.filter((t) => overdueRule(t, now));
-  else if (status === "needs_date") list = list.filter((t) => !t.dueAt && isOpen(t));
+  else if (status === "needs_date") list = list.filter((t) => isOpen(t) && eventTime(t) === null && windowEnd(t) === null);
   else if (status === "cancelled") list = list.filter((t) => t.lifecycle !== "active");
   if (f.from || f.to) {
     const from = f.from ? Date.parse(f.from) : -Infinity;
     const to = f.to ? Date.parse(f.to) : Infinity;
     list = list.filter((task) => {
       const time = eventTime(task);
-      return time !== null && time >= from && time <= to;
+      if (time !== null) return time >= from && time <= to;
+      const end = windowEnd(task);
+      return end !== null && end >= from && Date.parse(task.startAt!) <= to;
     });
   }
   const key = (t: TaskDTO) => t.dueAt ?? t.startAt ?? t.endAt ?? "9999";
@@ -191,7 +194,8 @@ export async function getTaskDetail(db: DB, userId: string, id: string): Promise
         evidenceAt: iso(s.evidenceAt),
         observedTitle: s.observedTitle,
         observedDueAt: iso(s.observedDueAt),
-        observedAllDay: s.observedAllDay === true,
+        // Older manual sources omitted precision. The owned deadline still has it.
+        observedAllDay: s.observedAllDay ?? (s.sourceType === "manual" && s.id === t.dueSourceId && !!s.observedDueAt && s.observedDueAt.getTime() === t.dueAt?.getTime() && t.allDay),
         observedLateDueAt: iso(s.observedLateDueAt),
         observedLateAllDay: s.observedLateAllDay === true,
         confidence: s.confidence,
@@ -246,6 +250,10 @@ async function assertCourse(db: DB, userId: string, courseId: string | null | un
   if (!c) throw new ApiError(400, "Unknown course.");
 }
 
+function reminderOffsets(offsets?: number[] | null) {
+  return offsets == null ? null : [...new Set(offsets)].sort((a, b) => b - a);
+}
+
 export async function createManualTask(db: DB, userId: string, input: z.infer<typeof taskInputSchema>, tz: string, isDemo: boolean) {
   await assertCourse(db, userId, input.courseId);
   const now = new Date();
@@ -274,17 +282,25 @@ export async function createManualTask(db: DB, userId: string, input: z.infer<ty
         releaseAt: input.releaseAt ? new Date(input.releaseAt) : null,
         allDay: input.allDay ?? false,
         timezone: tz,
-        dateStatus: input.dueAt ? "confirmed" : input.dateStatus ?? "tbd",
+        dateStatus: input.dueAt ? "confirmed" : input.dateStatus ?? (input.startAt && isExamLike({ type: input.type, startAt: input.startAt }) ? "confirmed" : "tbd"),
         dateText: input.dateText ?? null,
         url: input.url ?? null,
         confidence: 1,
+        reminderOffsets: reminderOffsets(input.reminderOffsets),
+        submissionStatus: input.submissionStatus,
         isDemo,
         dueLockedByUser: !!input.dueAt,
       })
       .returning();
     const [src] = await tx
       .insert(taskSources)
-      .values({ userId, taskId: t.id, sourceType: "manual", externalId: `manual:${t.id}`, sourceLabel: "Added manually", evidence: "Created by you", observedTitle: t.title, observedDueAt: t.dueAt, confidence: 1, evidenceAt: now })
+      .values({
+        userId, taskId: t.id, sourceType: "manual", externalId: `manual:${t.id}`,
+        sourceLabel: "Added manually", evidence: "Created by you", observedTitle: t.title,
+        observedDueAt: t.dueAt, observedAllDay: t.dueAt ? t.allDay : null,
+        observedLateDueAt: t.lateDueAt, observedLateAllDay: t.lateDueAt ? t.lateAllDay : null,
+        confidence: 1, evidenceAt: now,
+      })
       .returning();
     await tx.update(tasks).set({ dueSourceId: src.id }).where(eq(tasks.id, t.id));
     return t.id;
@@ -298,81 +314,90 @@ export const taskPatchSchema = taskInputSchema.partial().extend({
 });
 
 export async function updateTask(db: DB, userId: string, id: string, patch: z.infer<typeof taskPatchSchema>) {
-  const t = await ownedTask(db, userId, id);
-  await assertCourse(db, userId, patch.courseId);
-  const now = new Date();
-  const set: Partial<Task> = { updatedAt: now };
-  const changes: Array<{ field: string; oldValue: string | null; newValue: string | null; oldAllDay?: boolean | null; newAllDay?: boolean | null }> = [];
-  /** allDay: for a deadline, whether the old and new values are dates with no time. */
-  const track = (field: string, oldV: unknown, newV: unknown, allDay?: { old: boolean; new: boolean }) => {
-    const o = oldV instanceof Date ? oldV.toISOString() : oldV == null ? null : String(oldV);
-    const n = newV instanceof Date ? newV.toISOString() : newV == null ? null : String(newV);
-    if (o !== n) changes.push({ field, oldValue: o, newValue: n, ...(allDay && { oldAllDay: o === null ? null : allDay.old, newAllDay: n === null ? null : allDay.new }) });
-  };
-  if (patch.title !== undefined) {
-    track("title", t.title, patch.title);
-    set.title = patch.title;
-    set.normalizedTitle = normalizeTitle(patch.title);
-    set.taskNumber = extractNumber(patch.title);
-  }
-  if (patch.type !== undefined) set.type = patch.type;
-  if (patch.reminderOffsets !== undefined) set.reminderOffsets = patch.reminderOffsets === null ? null : [...new Set(patch.reminderOffsets)].sort((a, b) => b - a);
-  if (patch.courseId !== undefined) set.courseId = patch.courseId;
-  if (patch.description !== undefined) set.description = patch.description;
-  if (patch.url !== undefined) set.url = patch.url;
-  if (patch.dueAt !== undefined) {
-    const nd = patch.dueAt ? new Date(patch.dueAt) : null;
-    track("due_at", t.dueAt, nd, { old: t.allDay, new: patch.allDay ?? t.allDay });
-    set.dueAt = nd;
-    set.dueLockedByUser = true; // later automatic updates become conflicts instead of overwriting
-    set.dateStatus = nd ? "confirmed" : patch.dateStatus ?? "tbd";
-    set.needsReview = false;
-  }
-  if (patch.dateStatus !== undefined && patch.dueAt === undefined) set.dateStatus = patch.dateStatus;
-  if (patch.dateText !== undefined) set.dateText = patch.dateText;
-  if (patch.allDay !== undefined) set.allDay = patch.allDay;
-  for (const k of ["startAt", "endAt", "lateDueAt", "releaseAt"] as const) {
-    if (patch[k] !== undefined) {
-      const nd = patch[k] ? new Date(patch[k]!) : null;
-      if (k === "lateDueAt") {
-        set.lateAllDay = !!nd && !!patch.lateAllDay;
-        track("late_due_at", t.lateDueAt, nd, { old: t.lateAllDay, new: set.lateAllDay });
-      }
-      set[k] = nd;
-    }
-  }
-  if (patch.submissionStatus !== undefined) {
-    track("submission_status", t.submissionStatus, patch.submissionStatus);
-    set.submissionStatus = patch.submissionStatus;
-  }
-  if (patch.status !== undefined) {
-    track("status", t.status, patch.status);
-    set.status = patch.status;
-    set.completedAt = patch.status === "done" ? now : null;
-  }
-  if (patch.lifecycle !== undefined) {
-    track("lifecycle", t.lifecycle, patch.lifecycle);
-    set.lifecycle = patch.lifecycle;
-  }
   await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
+    await lockCourseIdentity(tx, userId);
+    const t = await ownedTask(tx, userId, id);
+    await assertCourse(tx, userId, patch.courseId);
+    const now = new Date();
+    const set: Partial<Task> = { updatedAt: now };
+    const changes: Array<{ field: string; oldValue: string | null; newValue: string | null; oldAllDay?: boolean | null; newAllDay?: boolean | null }> = [];
+    /** allDay: for a deadline, whether the old and new values are dates with no time. */
+    const track = (field: string, oldV: unknown, newV: unknown, allDay?: { old: boolean; new: boolean }) => {
+      const o = oldV instanceof Date ? oldV.toISOString() : oldV == null ? null : String(oldV);
+      const n = newV instanceof Date ? newV.toISOString() : newV == null ? null : String(newV);
+      if (o !== n || (o !== null && allDay && allDay.old !== allDay.new)) changes.push({ field, oldValue: o, newValue: n, ...(allDay && { oldAllDay: o === null ? null : allDay.old, newAllDay: n === null ? null : allDay.new }) });
+    };
+    if (patch.title !== undefined) {
+      track("title", t.title, patch.title);
+      set.title = patch.title;
+      set.normalizedTitle = normalizeTitle(patch.title);
+      set.taskNumber = extractNumber(patch.title);
+    }
+    if (patch.type !== undefined) set.type = patch.type;
+    if (patch.reminderOffsets !== undefined) set.reminderOffsets = reminderOffsets(patch.reminderOffsets);
+    if (patch.courseId !== undefined) set.courseId = patch.courseId;
+    if (patch.description !== undefined) set.description = patch.description;
+    if (patch.url !== undefined) set.url = patch.url;
+    const editsDue = patch.dueAt !== undefined || (patch.allDay !== undefined && t.dueAt !== null && t.allDay !== patch.allDay);
+    if (editsDue) {
+      const nd = patch.dueAt === undefined ? t.dueAt : patch.dueAt ? new Date(patch.dueAt) : null;
+      track("due_at", t.dueAt, nd, { old: t.allDay, new: patch.allDay ?? t.allDay });
+      Object.assign(set, linkedExamTimes(t, nd, patch.allDay ?? t.allDay));
+      if (windowEnd(t) !== null) {
+        // Once a day is chosen, the old range boundaries must never become exam times.
+        set.startAt = null;
+        set.endAt = null;
+      }
+      set.dueAt = nd;
+      set.dueLockedByUser = true; // later automatic updates become conflicts instead of overwriting
+      set.dateStatus = patch.dateStatus ?? (nd ? "confirmed" : "tbd");
+      set.needsReview = false;
+    }
+    if (patch.dateStatus !== undefined && patch.dueAt === undefined) set.dateStatus = patch.dateStatus;
+    if (patch.dateText !== undefined) set.dateText = patch.dateText;
+    if (patch.allDay !== undefined) set.allDay = patch.allDay;
+    for (const k of ["startAt", "endAt", "lateDueAt", "releaseAt"] as const) {
+      if (patch[k] !== undefined) {
+        const nd = patch[k] ? new Date(patch[k]!) : null;
+        if (k === "lateDueAt") {
+          set.lateAllDay = !!nd && !!patch.lateAllDay;
+          track("late_due_at", t.lateDueAt, nd, { old: t.lateAllDay, new: set.lateAllDay });
+        }
+        set[k] = nd;
+      }
+    }
+    if (patch.startAt !== undefined && patch.endAt === undefined && isExamLike(t)) {
+      set.endAt = retainedExamEnd(t, set.startAt ?? null, set.allDay ?? t.allDay);
+    }
+    if (patch.submissionStatus !== undefined) {
+      track("submission_status", t.submissionStatus, patch.submissionStatus);
+      set.submissionStatus = patch.submissionStatus;
+    }
+    if (patch.status !== undefined) {
+      track("status", t.status, patch.status);
+      set.status = patch.status;
+      set.completedAt = patch.status === "done" ? now : null;
+    }
+    if (patch.lifecycle !== undefined) {
+      track("lifecycle", t.lifecycle, patch.lifecycle);
+      set.lifecycle = patch.lifecycle;
+    }
     await tx.update(tasks).set(set).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
     if (changes.length) {
       await tx.insert(taskChanges).values(changes.map((c) => ({ ...c, userId, taskId: id, kind: "user", sourceType: "manual", evidence: "Edited by you", changedAt: now })));
     }
-    if (patch.dueAt !== undefined) {
-      // A manual deadline is owned by a "manual" source so the engine respects it.
-      const [m] = await tx.select().from(taskSources).where(and(eq(taskSources.taskId, id), eq(taskSources.sourceType, "manual")));
-      const srcId = m
-        ? m.id
-        : (
-            await tx
-              .insert(taskSources)
-              .values({ userId, taskId: id, sourceType: "manual", externalId: `manual:${id}`, sourceLabel: "Edited by you", evidence: "Deadline set manually", confidence: 1, evidenceAt: now })
-              .returning()
-          )[0].id;
-      await tx.update(taskSources).set({ observedDueAt: set.dueAt ?? null, evidenceAt: now, lastSeenAt: now }).where(eq(taskSources.id, srcId));
-      await tx.update(tasks).set({ dueSourceId: srcId }).where(eq(tasks.id, id));
+    if (editsDue || patch.lateDueAt !== undefined) {
+      const observations = {
+        ...(editsDue && { observedDueAt: set.dueAt, observedAllDay: set.dueAt ? (set.allDay ?? t.allDay) : null }),
+        ...(patch.lateDueAt !== undefined && { observedLateDueAt: set.lateDueAt, observedLateAllDay: set.lateDueAt ? set.lateAllDay : null }),
+        evidenceAt: now, lastSeenAt: now,
+      };
+      const [source] = await tx.insert(taskSources)
+        .values({ userId, taskId: id, sourceType: "manual", externalId: `manual:${id}`, sourceLabel: "Edited by you", evidence: "Deadline set manually", confidence: 1, ...observations })
+        .onConflictDoUpdate({ target: [taskSources.userId, taskSources.sourceType, taskSources.externalId], set: observations })
+        .returning({ id: taskSources.id });
+      if (editsDue) await tx.update(tasks).set({ dueSourceId: source.id }).where(eq(tasks.id, id));
     }
   });
 }
@@ -384,20 +409,26 @@ export async function deleteTask(db: DB, userId: string, id: string) {
 }
 
 export async function resolveConflict(db: DB, userId: string, conflictId: string, accept: boolean) {
-  const [c] = await db.select().from(taskConflicts).where(and(eq(taskConflicts.id, conflictId), eq(taskConflicts.userId, userId)));
-  if (!c) throw new ApiError(404, "Conflict not found.");
-  if (c.status !== "pending") throw new ApiError(409, "Already resolved.");
-  const t = await ownedTask(db, userId, c.taskId);
-  const now = new Date();
   await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
+    await lockCourseIdentity(tx, userId);
+    const [c] = await tx.select().from(taskConflicts).where(and(eq(taskConflicts.id, conflictId), eq(taskConflicts.userId, userId)));
+    if (!c) throw new ApiError(404, "Conflict not found.");
+    if (c.status !== "pending") throw new ApiError(409, "Already resolved.");
+    const t = await ownedTask(tx, userId, c.taskId);
+    const now = new Date();
     await tx.update(taskConflicts).set({ status: accept ? "accepted" : "rejected", resolvedAt: now }).where(eq(taskConflicts.id, c.id));
     if (!accept) return;
     if (c.field === "due_at") {
       const nd = c.proposedValue ? new Date(c.proposedValue) : null;
       // The source's date with its own precision: a date with no time stays one, a stated time stays stated.
       const allDay = !!nd && c.proposedAllDay === true;
-      await tx.update(tasks).set({ dueAt: nd, allDay, dueSourceId: c.sourceId, dateStatus: nd ? (allDay ? "time_assumed" : "confirmed") : t.dateStatus, dueLockedByUser: false, updatedAt: now }).where(eq(tasks.id, t.id));
+      await tx.update(tasks).set({ ...(windowEnd(t) !== null ? { startAt: null, endAt: null } : linkedExamTimes(t, nd, allDay)), dueAt: nd, allDay, dueSourceId: c.sourceId, dateStatus: nd ? (allDay ? "time_assumed" : "confirmed") : "tbd", dueLockedByUser: false, updatedAt: now }).where(eq(tasks.id, t.id));
+    } else if (c.field === "late_due_at") {
+      await tx.update(tasks).set({
+        lateDueAt: c.proposedValue ? new Date(c.proposedValue) : null,
+        lateAllDay: !!c.proposedValue && c.proposedAllDay === true, updatedAt: now,
+      }).where(eq(tasks.id, t.id));
     } else if (c.field === "lifecycle") {
       await tx.update(tasks).set({ lifecycle: c.proposedValue ?? "active", updatedAt: now }).where(eq(tasks.id, t.id));
     }

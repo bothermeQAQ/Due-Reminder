@@ -231,7 +231,7 @@ export async function finishCanvasOAuth(db: DB, user: User, code: string, state:
   return row.id;
 }
 
-export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; batchId: string | null; found: number; added: number; updated: number; toReview: number; error: string | null }> {
+export async function addWebSource(db: DB, user: User, url: string, course?: { code?: string | null; name?: string | null }, opts: { sheet?: boolean } = {}): Promise<{ integration: IntegrationDTO; taskTitles: string[]; batchId: string | null; found: number; added: number; updated: number; toReview: number; error: string | null }> {
   let u: URL;
   try {
     u = new URL(url.trim());
@@ -253,6 +253,10 @@ export async function addWebSource(db: DB, user: User, url: string, course?: { c
   const r = await runSync(db, row.id, user.id, "connect");
   return {
     integration: (await listIntegrations(db, user.id)).find((i) => i.id === row.id)!,
+    taskTitles: (await db.selectDistinct({ id: tasks.id, title: tasks.title }).from(taskSources)
+      .innerJoin(tasks, eq(tasks.id, taskSources.taskId))
+      .where(and(eq(taskSources.integrationId, row.id), eq(tasks.userId, user.id), isNull(tasks.deletedAt), isNull(taskSources.removedAt)))
+      .orderBy(tasks.title, tasks.id)).map((task) => task.title),
     batchId: r.batchId ?? null,
     found: r.stats.found ?? 0,
     added: r.stats.created ?? 0,

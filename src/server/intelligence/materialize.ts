@@ -44,6 +44,13 @@ function at(p: Point, zone: string, exam: boolean): { at: DateTime; allDay: bool
   return { at: exam ? day.startOf("day") : day.set({ hour: 23, minute: 59 }), allDay: true };
 }
 
+/** Only inflect known assignment nouns. Keep proper names and source evidence intact. */
+function occurrenceTitle(title: string): string {
+  return title.replace(/\b(quizzes|assignments|labs|projects|reports|reflections|worksheets|exercises|essays|papers|readings|exams|tests|discussions|posts|sets)$/i, (noun) => {
+    return noun.toLowerCase() === "quizzes" ? noun.slice(0, -3) : noun.slice(0, -1);
+  });
+}
+
 export function materialize(items: ValidatedObligation[], ctx: MaterializeContext): Candidate[] {
   const zone = ctx.timezone;
   const docs = new Map(ctx.documents.map((d) => [d.id, d]));
@@ -139,7 +146,7 @@ export function materialize(items: ValidatedObligation[], ctx: MaterializeContex
         continue;
       }
       for (const occ of x.occurrences) {
-        const title = r.numbering && occ.number != null ? r.numbering.template.replace("{n}", String(occ.number)) : `${o.title} (${occ.at.toFormat("LLL d")})`;
+        const title = r.numbering && occ.number != null ? r.numbering.template.replace("{n}", String(occ.number)) : `${occurrenceTitle(o.title)} (${occ.at.toFormat("LLL d")})`;
         const allDay = !occ.hasTime;
         const due = allDay && exam ? occ.at.startOf("day") : occ.at;
         const status: DateStatus = occ.basis === "explicit" ? (allDay ? "time_assumed" : "confirmed") : "derived";

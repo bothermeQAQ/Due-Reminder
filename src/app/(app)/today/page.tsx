@@ -5,7 +5,7 @@ import { DateTime } from "luxon";
 import { useMemo } from "react";
 import { useApi } from "@/lib/api";
 import { fmtChangeValue, relative, SOURCE_NAMES } from "@/lib/format";
-import { dueParts, eventDateTime, eventIso, groupByDay, isComplete } from "@/lib/tasks";
+import { dueParts, eventDateTime, eventIso, groupByDay, groupByWeek, termWeeks, isComplete } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { DashboardDTO } from "@/lib/types";
 import { CourseDot, Empty, LinkButton, PageTitle, Skeleton, StatusLine, cn } from "@/components/ui";
@@ -74,8 +74,8 @@ function SourcesHealth({ d }: { d: DashboardDTO }) {
 }
 
 export default function TodayPage() {
-  const { tz } = useAppData();
-  const { data: d, error, mutate: retry } = useApi<DashboardDTO>("/api/dashboard", { refreshInterval: 60_000 });
+  const { tz, term } = useAppData();
+  const { data: d, error, mutate: retry } = useApi<DashboardDTO>("/api/dashboard?windows=1", { refreshInterval: 60_000 });
   const inspector = useInspector();
   const now = useNow();
 
@@ -86,11 +86,12 @@ export default function TodayPage() {
     const anythingElse = d.overdue.length + d.week.length > 0;
     g.push({ key: "today", label: "Today", items: d.today, dateMode: "time", emptyText: anythingElse ? "Nothing due today" : undefined });
     for (const day of groupByDay(d.week, tz, now)) g.push({ ...day, dateMode: "time" });
+    g.push(...groupByWeek(d.windows ?? [], tz, now, termWeeks(term, tz)));
     if (d.needsDate.length) g.push({ key: "nodate", label: "No date yet", items: d.needsDate, collapsed: d.needsDate.length > 3 });
     if (d.completed.length) g.push({ key: "done", label: "Done recently", items: d.completed, collapsed: true });
     if (d.past.length) g.push({ key: "past", label: "Past, status unknown", items: d.past, collapsed: true, aside: "older than 2 weeks" });
     return g;
-  }, [d, tz, now]);
+  }, [d, tz, now, term]);
 
   const changesByTask = new Map<string, DashboardDTO["recentChanges"]>();
   for (const change of d?.recentChanges ?? []) {

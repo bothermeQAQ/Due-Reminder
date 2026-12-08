@@ -48,7 +48,16 @@ describe("a queued email reminder", () => {
   it("is sent when nothing changed", async () => {
     const { now } = await setup();
     expect((await deliverPending(db, new Date(now.getTime() + 60_000))).sent).toBe(1);
-    expect(vi.mocked(sendEmail).mock.calls[0][1]).toContain("Due in 1 hour");
+    expect(vi.mocked(sendEmail).mock.calls[0][1]).toContain("Due in 59 min");
+  });
+
+  it("delivers only the current reminder after a backlog", async () => {
+    const { now, u } = await setup();
+    await updateSettings(db, u, { reminderOffsets: [60, 15] });
+    const later = new Date(now.getTime() + 50 * 60_000);
+    expect((await generateReminders(db, later)).reminders).toBe(1);
+    expect(await deliverPending(db, later)).toMatchObject({ sent: 1, skipped: 1 });
+    expect(vi.mocked(sendEmail).mock.calls[0][1]).toContain("Due in 10 min");
   });
 
   it("is dropped when the deadline was extended before it went out", async () => {

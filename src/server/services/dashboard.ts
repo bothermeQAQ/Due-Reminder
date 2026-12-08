@@ -7,11 +7,11 @@ import { userContext } from "./context";
 import { getCatalog } from "./catalog";
 import { pendingReviewCount } from "./imports";
 import { changeDTO, courseRef, listPendingConflicts, loadTaskDTOs } from "./tasks";
-import { eventTime, isComplete, isExamLike, isOpen, isOverdue, isStalePast } from "@/lib/task-rules";
+import { eventTime, isComplete, isExamLike, isOpen, isOverdue, isStalePast, windowEnd } from "@/lib/task-rules";
 import { eventDateTime, eventIso } from "@/lib/tasks";
 import type { DashboardDTO, TaskDTO } from "@/lib/types";
 
-export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
+export async function getDashboard(db: DB, user: User, separateWindows = true): Promise<DashboardDTO> {
   const now = DateTime.now().setZone(user.timezone);
   const nowMs = now.toMillis();
   // Lists go by the day a task is shown on, the same day its label says ("Today", "Friday"). A
@@ -39,13 +39,18 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
   const week = open.filter((t) => within(t, eod + 1, in7)).sort(byDate);
   const exams = open.filter((t) => isExamLike(t) && within(t, sod, in30)).sort(byDate);
   const overdue = open.filter((t) => isOverdue(t, nowMs) && (at(t) ?? 0) < sod).sort(byDate);
-  const past = open.filter((t) => isStalePast(t, nowMs)).sort((a, b) => byDate(b, a));
+  const past = open.filter((t) => windowEnd(t) !== null ? eventDateTime(t, t.endAt!, user.timezone).toMillis() < sod : isStalePast(t, nowMs)).sort((a, b) => byDate(b, a));
   const completed = active
     .filter((t) => isComplete(t) && Date.parse(t.completedAt ?? t.updatedAt) > nowMs - 3 * 86_400_000)
     .sort((a, b) => (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt))
     .slice(0, 10);
   // A week that has ended is in the past, not waiting for a date.
-  const needsDate = open.filter((t) => at(t) === null && !isStalePast(t, nowMs)).slice(0, 20);
+  const needsDate = open.filter((t) => at(t) === null && (separateWindows ? windowEnd(t) === null : !isStalePast(t, nowMs))).slice(0, 20);
+  const windows = open.filter((t) => {
+    if (windowEnd(t) === null) return false;
+    return eventDateTime(t, t.startAt!, user.timezone).toMillis() <= in7
+      && eventDateTime(t, t.endAt!, user.timezone).toMillis() >= sod;
+  });
 
   const since = new Date(Date.now() - 14 * 86400000);
   const latest = db
@@ -103,6 +108,7 @@ export async function getDashboard(db: DB, user: User): Promise<DashboardDTO> {
     exams,
     completed,
     needsDate,
+    windows,
     past: past.slice(0, 30),
     recentChanges,
     conflicts,

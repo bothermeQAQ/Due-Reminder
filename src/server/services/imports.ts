@@ -20,6 +20,7 @@ import { z } from "zod";
 import type { DB } from "../db/client";
 import { importBatches, importItems, integrations, userSettings, type ImportBatch, type ImportItem } from "../db/schema";
 import { ApiError } from "../errors";
+import { linkedExamTimes } from "../core/exam-times";
 import { extractNumber } from "../core/normalize";
 import { candidateSchema, DATE_STATUSES, TASK_TYPES, type Candidate, type SourceType } from "../core/types";
 import { ingestCandidates, previewCandidates, type IngestItemResult, type SourceDates } from "../engine/ingest";
@@ -43,10 +44,10 @@ type ReviewCandidate = Candidate & { edited?: boolean; originalTitle?: string; m
 
 const sameValue = (a: string | null | undefined, b: string | null | undefined) =>
   (!a && !b) || (!!a && !!b && Math.abs(Date.parse(a) - Date.parse(b)) < 60_000);
-/** The student changed a date, or only whether the late deadline has a time. */
-type ReviewDates = { [K in (typeof DATE_FIELDS)[number]]?: string | null } & { lateAllDay?: boolean };
+/** The student changed a date, or whether a deadline has a time. */
+type ReviewDates = { [K in (typeof DATE_FIELDS)[number]]?: string | null } & { allDay?: boolean; lateAllDay?: boolean };
 const datesDiffer = (a: ReviewDates, b: ReviewDates) =>
-  DATE_FIELDS.some((k) => !sameValue(a[k], b[k])) || (!!a.lateDueAt && !!a.lateAllDay !== !!b.lateAllDay);
+  DATE_FIELDS.some((k) => !sameValue(a[k], b[k])) || (!!a.dueAt && !!a.allDay !== !!b.allDay) || (!!a.lateDueAt && !!a.lateAllDay !== !!b.lateAllDay);
 
 function previewNote(p: IngestItemResult, committed = false): string | null {
   const target = p.matchedTitle ?? p.title;
@@ -175,7 +176,7 @@ export async function routeCandidates(
       // Conditional work ("if you miss a quiz") applies only to some students: they say whether it's theirs.
       // Optional work is added, marked optional.
       else if (c.requirement === "conditional" && p.action !== "unchanged") review.push(c);
-      else if (c.extractor === "structured") auto.push(c);
+      else if (c.extractor === "structured" && !(c.sourceType === "schedule_table" && c.dateStatus === "tbd")) auto.push(c);
       // No date at all: nothing to plan around until the source or the student gives one. A week is added as
       // the week it is, without a made-up day.
       else if (c.dateStatus === "tbd" && p.action !== "unchanged") review.push(c);
@@ -338,8 +339,22 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
     // having said that (so an unchanged page doesn't "change" the date back), and the student's
     // date is theirs: a later real change at the source becomes a question, not an overwrite.
     const lateAllDay = patch.lateDueAt !== undefined ? !!patch.lateDueAt && !!patch.lateAllDay : !!c.lateAllDay;
-    if (DATE_FIELDS.some((k) => patch[k] !== undefined && !sameValue(patch[k], c[k])) || (!!c.lateDueAt && lateAllDay !== !!c.lateAllDay)) {
+    if (datesDiffer(c, { ...c, ...patch, lateAllDay })) {
       c.sourceDates ??= { dueAt: c.dueAt ?? null, allDay: !!c.allDay, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, lateAllDay: !!c.lateAllDay, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
+    }
+    if (patch.dueAt !== undefined && !sameValue(c.dueAt, patch.dueAt)) {
+      if (c.dateStatus === "week_only" && patch.dueAt) {
+        c.startAt = null;
+        c.endAt = null;
+      } else if (c.startAt && c.dueAt) {
+        const exam = { type: c.type, startAt: new Date(c.startAt), dueAt: new Date(c.dueAt),
+          endAt: c.endAt && c.timezone ? new Date(c.endAt) : null, timezone: c.timezone ?? "UTC" };
+        const linked = linkedExamTimes(exam, patch.dueAt ? new Date(patch.dueAt) : null, patch.allDay ?? !!c.allDay);
+        if ("startAt" in linked) {
+          c.startAt = linked.startAt?.toISOString() ?? null;
+          c.endAt = linked.endAt?.toISOString() ?? null;
+        }
+      }
     }
     if (patch.title !== undefined && patch.title !== c.title) {
       c.originalTitle ??= c.title;

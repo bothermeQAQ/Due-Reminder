@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { SourceIcon } from "@/components/ui/SourceIcon";
 import { fmtChangeValue, fmtDate, relative, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
-import { isComplete, isExamLike, isSubmitted } from "@/lib/tasks";
+import { eventIso, windowStartIso, isComplete, isExamLike, isSubmitted } from "@/lib/tasks";
 import type { SourceDTO, TaskDetailDTO, TaskType } from "@/lib/types";
 import { Button, CourseDot, ErrorText, IconButton, Menu, Note, Segmented, Select, Sheet, Skeleton, cn, useToast } from "@/components/ui";
 import { useAppData, useTaskActions } from "@/components/app/AppData";
@@ -38,38 +38,59 @@ function Row({ label, children, className }: { label: ReactNode; children: React
 function DateTimeEdit({
   value,
   tz,
+  dateZone = tz,
   allDay,
   onCommit,
   autoFocus,
   allowClear,
+  timeRequired,
   label,
 }: {
   value: string | null;
   tz: string;
+  dateZone?: string;
   allDay: boolean;
-  onCommit: (iso: string | null, allDay: boolean) => void;
+  onCommit: (iso: string | null, allDay: boolean) => Promise<boolean>;
   autoFocus?: boolean;
   allowClear?: boolean;
+  timeRequired?: boolean;
   label: string;
 }) {
-  const d = value ? DateTime.fromISO(value, { zone: tz }) : null;
-  const [date, setDate] = useState(d ? d.toISODate()! : "");
-  const [time, setTime] = useState(d && !allDay ? d.toFormat("HH:mm") : "");
-  const commit = (nd: string, nt: string) => {
-    if (!nd) {
-      if (allowClear) onCommit(null, false);
+  const d = value ? DateTime.fromISO(value, { zone: allDay ? dateZone : tz }) : null;
+  const savedDate = d?.toISODate() ?? "";
+  const savedTime = d && !allDay ? d.toFormat("HH:mm") : "";
+  const [date, setDate] = useState(savedDate);
+  const [time, setTime] = useState(savedTime);
+  const [saving, setSaving] = useState(false);
+  const commit = async (day: string, clock: string) => {
+    if (saving || (day === savedDate && clock === savedTime)) return;
+    let iso: string | null = null;
+    if (day && timeRequired && !clock) {
+      if (!value || day !== savedDate) return; // Wait for a time on the new day.
+      setDate("");
+    } else if (day) {
+      const at = DateTime.fromISO(`${day}T${clock || "23:59"}`, { zone: clock ? tz : dateZone });
+      if (!at.isValid) return;
+      iso = at.toUTC().toISO();
+    } else if (!allowClear) {
+      setDate(savedDate);
+      setTime(savedTime);
+      return;
+    } else if (!value) {
       return;
     }
-    const at = DateTime.fromISO(`${nd}T${nt || "23:59"}`, { zone: tz });
-    if (!at.isValid) return;
-    const iso = at.toUTC().toISO({ suppressMilliseconds: true })!;
-    if (iso === value && !nt === allDay) return;
-    onCommit(iso, !nt);
+    setSaving(true);
+    if (!(await onCommit(iso, !!day && !clock))) {
+      setDate(savedDate);
+      setTime(savedTime);
+    }
+    setSaving(false);
   };
   const input = "h-8 rounded-control border border-line-strong bg-surface px-2 text-body text-ink tnum focus:border-accent focus:outline-none pointer-coarse:h-10";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <input
+        disabled={saving}
         type="date"
         aria-label={`${label} date`}
         className={input}
@@ -80,9 +101,10 @@ function DateTimeEdit({
           commit(e.target.value, time);
         }}
       />
-      <input type="time" aria-label={`${label} time`} className={cn(input, "w-[110px]")} value={time} onChange={(e) => setTime(e.target.value)} onBlur={() => commit(date, time)} />
-      {time && (
+      <input disabled={saving} type="time" aria-label={`${label} time`} className={cn(input, "w-[110px]")} value={time} onChange={(e) => setTime(e.target.value)} onBlur={() => commit(date, time)} />
+      {time && !timeRequired && (
         <button
+          disabled={saving}
           type="button"
           className="text-small text-ink-3 hover:text-ink"
           onClick={() => {
@@ -95,12 +117,13 @@ function DateTimeEdit({
       )}
       {allowClear && date && (
         <button
+          disabled={saving}
           type="button"
           className="text-small text-ink-3 hover:text-danger"
           onClick={() => {
             setDate("");
             setTime("");
-            onCommit(null, false);
+            void commit("", "");
           }}
         >
           Remove
@@ -185,12 +208,27 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
   }, [focusField, t]);
 
   const save = async (patch: Record<string, unknown>, undo?: Record<string, unknown>, message?: string) => {
-    if (!t) return;
+    if (!t) return false;
     try {
       await update(t, patch, { undo, message });
       await mutate();
+      return true;
     } catch {
-      /* toast shown by update */
+      return false; // update shows the error.
+    }
+  };
+
+  const [resolving, setResolving] = useState<string | null>(null);
+  const resolve = async (conflictId: string, accept: boolean) => {
+    setResolving(conflictId);
+    try {
+      await api(`/api/conflicts/${conflictId}`, { method: "POST", json: { accept } });
+      await refreshAll();
+    } catch (error) {
+      toast.error(error);
+      await mutate();
+    } finally {
+      setResolving(null);
     }
   };
 
@@ -316,21 +354,15 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={async () => {
-                      await api(`/api/conflicts/${c.id}`, { method: "POST", json: { accept: true } });
-                      await refreshAll();
-                      await mutate();
-                    }}
+                    disabled={resolving !== null}
+                    onClick={() => resolve(c.id, true)}
                   >
                     Use the new value
                   </Button>
                   <Button
                     size="sm"
-                    onClick={async () => {
-                      await api(`/api/conflicts/${c.id}`, { method: "POST", json: { accept: false } });
-                      await refreshAll();
-                      await mutate();
-                    }}
+                    disabled={resolving !== null}
+                    onClick={() => resolve(c.id, false)}
                   >
                     Keep current
                   </Button>
@@ -357,13 +389,13 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
 
             {tab === "details" && (
               <div className="mt-2">
-                {exam ? (
+                {exam && !windowStartIso(t) ? (
                   <>
                     <Row label="Starts">
-                      <DateTimeEdit key={`s-${t.id}-${t.startAt ?? t.dueAt}`} label="Start" value={t.startAt ?? t.dueAt} tz={tz} allDay={t.allDay} autoFocus={focusField === "date"} onCommit={(iso) => save({ startAt: iso, dueAt: iso }, { startAt: t.startAt, dueAt: t.dueAt }, "Exam time changed")} />
+                      <DateTimeEdit key={`s-${t.id}-${t.startAt ?? t.dueAt}-${t.allDay}`} label="Start" value={t.startAt ?? t.dueAt} tz={tz} dateZone={t.timezone} allDay={t.allDay} autoFocus={focusField === "date"} onCommit={(iso, allDay) => save({ startAt: iso, dueAt: iso, allDay }, { startAt: t.startAt, dueAt: t.dueAt, endAt: t.endAt, dateStatus: t.dateStatus, allDay: t.allDay }, "Exam time changed")} />
                     </Row>
                     <Row label="Ends">
-                      <DateTimeEdit key={`e-${t.id}-${t.endAt}`} label="End" value={t.endAt} tz={tz} allDay={false} allowClear onCommit={(iso) => save({ endAt: iso }, { endAt: t.endAt })} />
+                      <DateTimeEdit key={`e-${t.id}-${t.endAt}`} label="End" timeRequired value={t.endAt} tz={tz} allDay={false} allowClear onCommit={(iso) => save({ endAt: iso }, { endAt: t.endAt })} />
                       {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}
                     </Row>
                   </>
@@ -374,11 +406,12 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                       label="Due"
                       value={t.dueAt}
                       // A date-only deadline is edited on its own calendar day (see eventDateTime).
-                      tz={t.allDay && t.timezone ? t.timezone : tz}
+                      tz={tz}
+                      dateZone={t.timezone}
                       allDay={t.allDay}
                       allowClear
                       autoFocus={focusField === "date"}
-                      onCommit={(iso, allDay) => save({ dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay }, iso ? `Due ${fmtDate(iso, t.allDay && t.timezone ? t.timezone : tz, { allDay })}` : "Date removed")}
+                      onCommit={(iso, allDay) => save({ dueAt: iso, allDay }, { dueAt: t.dueAt, allDay: t.allDay, startAt: t.startAt, endAt: t.endAt, dateStatus: t.dateStatus }, iso ? `Due ${fmtDate(iso, allDay && t.timezone ? t.timezone : tz, { allDay })}` : "Date removed")}
                     />
                     {t.dateStatus === "time_assumed" && t.allDay && <p className="mt-1 text-meta text-ink-3">No time given · treated as 11:59 PM</p>}
                     {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}
@@ -386,10 +419,10 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                 )}
                 {!exam && (
                   <Row label="Late until">
-                    <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}-${t.lateAllDay}`} label="Late deadline" value={t.lateDueAt} tz={t.lateAllDay && t.timezone ? t.timezone : tz} allDay={t.lateAllDay} allowClear onCommit={(iso, allDay) => save({ lateDueAt: iso, lateAllDay: allDay }, { lateDueAt: t.lateDueAt, lateAllDay: t.lateAllDay })} />
+                    <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}-${t.lateAllDay}`} label="Late deadline" value={t.lateDueAt} tz={tz} dateZone={t.timezone} allDay={t.lateAllDay} allowClear onCommit={(iso, allDay) => save({ lateDueAt: iso, lateAllDay: allDay }, { lateDueAt: t.lateDueAt, lateAllDay: t.lateAllDay })} />
                   </Row>
                 )}
-                <Row label="Reminders">
+                {eventIso(t) ? <Row label="Reminders">
                   <Segmented
                     size="sm"
                     label="Reminders for this task"
@@ -420,7 +453,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     </div>
                   )}
                   {reminderMode === "default" && <p className="mt-1 text-meta text-ink-3 tnum">{defaults.length ? `Before: ${defaults.map((m) => REMINDER_CHOICES.find((r) => r.m === m)?.label ?? `${m} min`).join(", ")}` : "No default reminders"}</p>}
-                </Row>
+                </Row> : <Row label="Reminders"><span className="text-small text-ink-2">Set a date to enable reminders.</span></Row>}
                 {t.course && (
                   <Row label="Course">
                     <Link href={`/courses/${t.course.id}`} className="group block py-1.5 text-body text-ink">

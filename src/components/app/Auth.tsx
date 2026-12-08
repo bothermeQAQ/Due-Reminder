@@ -75,12 +75,35 @@ export function SignInForm() {
 export function SignUpForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [code, setCode] = useState("");
+  const [notice, setNotice] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  async function submit(verifyCode?: string) {
+    setBusy(true);
+    setErr(null);
+    setNotice("");
+    try {
+      const result = await api<{ verificationRequired?: boolean }>("/api/auth/signup", { method: "POST", json: {
+        email, password, name: name || undefined, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, supportsEmailCode: true, code: verifyCode,
+      } });
+      if (result.verificationRequired) {
+        if (verifying) setNotice("New code sent.");
+        setCode("");
+        setVerifying(true);
+      } else window.location.assign("/welcome");
+    } catch (error) {
+      setErr(error);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <AuthLayout
-      title="Create your account"
+      title={verifying ? "Verify your email" : "Create your account"}
+      sub={verifying ? `Enter the six-digit code sent to ${email}.` : undefined}
       footer={
         <>
           Already have an account?{" "}
@@ -92,32 +115,34 @@ export function SignUpForm() {
     >
       <form
         className="space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setErr(null);
-          try {
-            await api("/api/auth/signup", { method: "POST", json: { email, password, name: name || undefined, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } });
-            window.location.assign("/welcome");
-          } catch (e2) {
-            setErr(e2);
-            setBusy(false);
-          }
-        }}
+        onSubmit={(e) => { e.preventDefault(); void submit(verifying ? code : undefined); }}
       >
-        <Field label="Name" hint="Optional">
-          {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        <Field label="Email">
-          {(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
-        </Field>
-        <Field label="Password" hint="At least 10 characters">
-          {(id) => <Input id={id} type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />}
-        </Field>
+        {verifying ? (
+          <Field label="Verification code">
+            {(id) => <Input id={id} autoFocus disabled={busy} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} />}
+          </Field>
+        ) : (
+          <fieldset disabled={busy} className="space-y-4">
+            <Field label="Name" hint="Optional">
+              {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
+            </Field>
+            <Field label="Email">
+              {(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
+            </Field>
+            <Field label="Password" hint="At least 10 characters">
+              {(id) => <Input id={id} type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />}
+            </Field>
+          </fieldset>
+        )}
+        {notice && <p role="status" className="text-small">{notice}</p>}
         <ErrorText error={err} />
         <Button type="submit" variant="primary" loading={busy} className="w-full">
-          Create account
+          {verifying ? "Verify and create account" : "Create account"}
         </Button>
+        {verifying && <div className="flex justify-between">
+          <Button type="button" disabled={busy} onClick={() => { setVerifying(false); setCode(""); setNotice(""); setErr(null); }}>Change email</Button>
+          <Button type="button" disabled={busy} onClick={() => void submit()}>Resend code</Button>
+        </div>}
       </form>
     </AuthLayout>
   );

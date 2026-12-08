@@ -4,7 +4,7 @@ import { DateTime } from "luxon";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { coursePigment, courseSurface } from "@/lib/course-colors";
 import { useApi } from "@/lib/api";
-import { academicWeek, eventDateTime, eventIso, groupByDay, isComplete, isExamLike, termWeeks, tone } from "@/lib/tasks";
+import { academicWeek, eventDateTime, eventIso, groupByWeek, windowStartIso, groupByDay, isComplete, isExamLike, termWeeks, tone } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO } from "@/lib/types";
 import { Button, IconButton, PageTitle, Segmented, Skeleton, cn } from "@/components/ui";
@@ -77,7 +77,7 @@ export default function CalendarPage() {
   const byDay = useMemo(() => {
     const m = new Map<string, TaskDTO[]>();
     for (const t of data ?? []) {
-      if (t.lifecycle === "cancelled" || t.course?.archived) continue;
+      if (t.lifecycle !== "active" || t.course?.archived) continue;
       const at = eventIso(t);
       if (!at) continue;
       const k = eventDateTime(t, at, tz).toISODate()!;
@@ -115,6 +115,10 @@ export default function CalendarPage() {
 
   const title = view === "month" ? c.toFormat("LLLL yyyy") : view === "week" ? `${range.start.toFormat("LLL d")} – ${range.end.toFormat(range.end.month === range.start.month ? "d, yyyy" : "LLL d, yyyy")}` : `From ${c.toFormat("LLL d")}`;
   const aw = academicWeek(view === "month" ? c.startOf("month") : c, weeks);
+  const windows = (data ?? []).filter((t) => t.lifecycle === "active" && !t.course?.archived && windowStartIso(t)
+    && eventDateTime(t, t.startAt!, tz) <= range.end && eventDateTime(t, t.endAt!, tz) >= range.start);
+  const windowGroups = groupByWeek(windows, tz, now, weeks);
+  const windowList = windowGroups.length > 0 && <TaskList groups={windowGroups} primary={false} now={now} />;
   const selectedItems = byDay.get(selected) ?? [];
   const selDate = DateTime.fromISO(selected, { zone: tz });
 
@@ -279,6 +283,7 @@ export default function CalendarPage() {
         </div>
       )}
 
+      {view === "week" && windowList}
       {data && view === "week" && (
         <>
           {/* Desktop: seven columns of due items (deadlines are points in time, not blocks). */}
@@ -338,9 +343,10 @@ export default function CalendarPage() {
         </>
       )}
 
+      {view === "month" && windowList}
       {data && view === "agenda" && (
         <div className="max-w-[760px]">
-          <TaskList now={now} groups={groupByDay([...byDay.values()].flat(), tz, now).map((g) => ({ ...g, dateMode: "time" as const }))} />
+          <TaskList now={now} groups={[...groupByDay([...byDay.entries()].filter(([day]) => day >= range.start.toISODate()! && day <= range.end.toISODate()!).flatMap(([, items]) => items), tz, now).map((g) => ({ ...g, dateMode: "time" as const })), ...windowGroups]} />
         </div>
       )}
     </div>

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Asked before any AI processing, and again of anyone who said yes to an earlier notice (the server reports
-/// them as undecided). One answer counts on every device. The provider is named in the privacy policy, not here.
-struct GeminiConsent<Content: View>: View {
+/// them as undecided). One answer counts on every device.
+struct AIConsent<Content: View>: View {
     @Environment(AppModel.self) private var model
     let settings: Settings
     @ViewBuilder var content: () -> Content

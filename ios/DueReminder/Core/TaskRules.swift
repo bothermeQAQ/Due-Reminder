@@ -125,6 +125,13 @@ extension TaskItem {
         return ownDay(d, allDay: lateAllDay == true, in: clock)
     }
 
+    func windowRange(in clock: Clock) -> ClosedRange<Date>? {
+        guard let start = windowStart, let end = windowEnd else { return nil }
+        let first = ownDay(start, allDay: true, in: clock)
+        let last = ownDay(end, allDay: true, in: clock)
+        return first <= last ? first...last : nil
+    }
+
     private func ownDay(_ d: Date, allDay: Bool, in clock: Clock) -> Date {
         if allDay, timezone != clock.tz.identifier, let own = TimeZone(identifier: timezone) {
             var ownCal = Calendar(identifier: .gregorian)
@@ -152,7 +159,8 @@ extension TaskItem {
     /// "Today" / "Tomorrow" / "Friday" / "Dec 12", and "11:59 PM" or an exam's "10–11:20 AM".
     func dueParts(_ clock: Clock, now: Date = Date()) -> (day: String, time: String) {
         guard let d = eventDate(in: clock) else {
-            if let s = ISO.date(startAt), let e = ISO.date(endAt) {
+            if let window = windowRange(in: clock) {
+                let (s, e) = (window.lowerBound, window.upperBound)
                 return (dateText ?? "\(clock.format(s, "MMM d")) – \(clock.format(e, "MMM d"))", "")
             }
             return (dateText ?? "No date", "")
@@ -275,7 +283,7 @@ enum Grouping {
         var nodate: [TaskItem] = []
         for t in list.sorted(by: byTime) {
             // A week the source gives instead of a day goes in that week.
-            guard let d = t.eventDate(in: clock) ?? t.windowStart else { nodate.append(t); continue }
+            guard let d = t.eventDate(in: clock) ?? t.windowRange(in: clock)?.lowerBound else { nodate.append(t); continue }
             let finals = weeks.inFinals(d, clock: clock)
             let start: Date
             if finals, let fs = weeks.finalsStart { start = fs }
@@ -313,7 +321,7 @@ enum Grouping {
 
     /// Shown today or later (by the day it's shown on). Undated tasks count too, and a week that hasn't ended.
     static func shownFromToday(_ t: TaskItem, clock: Clock, now: Date = Date()) -> Bool {
-        if let end = t.windowEnd { return end >= clock.startOfDay(now) }
+        if let end = t.windowRange(in: clock)?.upperBound { return end >= clock.startOfDay(now) }
         guard let d = t.eventDate(in: clock) else { return true }
         return d >= clock.startOfDay(now)
     }

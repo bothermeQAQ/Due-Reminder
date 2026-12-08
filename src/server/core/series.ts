@@ -11,7 +11,7 @@
  * to a course: every fact must be written in the document, and a series is only built when the
  * document says it repeats.
  */
-import { findDates, normalizeDateText, weekdayIndex, type DateContext } from "./dates";
+import { findRecurrence, findDates, normalizeDateText, weekdayIndex, type DateContext } from "./dates";
 import type { TextBlock } from "./extract";
 import { inferType } from "./normalize";
 import type { TaskType } from "./types";
@@ -232,6 +232,7 @@ export function policyFor(policies: PolicyInfo[], title: string, type: TaskType,
 }
 
 interface Facts {
+  statedTime?: Clock;
   noun: string;
   count: number | null;
   weekly: boolean;
@@ -311,6 +312,13 @@ export function findSeries(blocks: TextBlock[], ctx: DateContext): { series: Ser
       if (lead) {
         const f = facts.get(lead);
         if (f) {
+          const recurrence = findRecurrence(s);
+          if (recurrence && nouns.length === 1 && !OTHER_SERIES.test(s) && !/\b(?:biweekly|bi-weekly|every other)\b/i.test(s)) {
+            f.weekly = true;
+            if (!f.weekdays.includes(recurrence.weekday)) f.weekdays.push(recurrence.weekday);
+            if (recurrence.hasTime) f.statedTime = { hour: recurrence.hour, minute: recurrence.minute };
+            note(f, s);
+          }
           const mm = meetingRe.exec(s);
           if (mm && /\b(held|given|taken|take place|at the (?:beginning|start|end)|during)\b/i.test(s)) {
             f.meeting = { name: singular(mm[2].toLowerCase().replace(/\s+sections?$/, "")), at: mm[1] ? (mm[1].toLowerCase() === "end" ? "end" : "start") : "during" };
@@ -365,7 +373,10 @@ export function findSeries(blocks: TextBlock[], ctx: DateContext): { series: Ser
     let time: Clock | null = null;
     let timeBasis: SeriesInfo["timeBasis"] = "none";
     let duration = f.durationMinutes;
-    if (meeting && weekdays.every((w) => meeting.weekdays.includes(w))) {
+    if (f.statedTime) {
+      time = f.statedTime;
+      timeBasis = "stated";
+    } else if (meeting && weekdays.every((w) => meeting.weekdays.includes(w))) {
       time = f.meeting!.at === "end" && meeting.end ? meeting.end : meeting.start;
       timeBasis = "meeting";
       if (f.meeting!.at === "during" && !duration && meeting.end) duration = (meeting.end.hour * 60 + meeting.end.minute) - (meeting.start.hour * 60 + meeting.start.minute);

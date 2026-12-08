@@ -60,13 +60,13 @@ struct TaskDetailView: View {
             .task(id: model.revision) { await load() }
             .confirmationDialog("Delete this task?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    // Close first, so the sheet never shows the deleted task's "not found".
-                    if let t = detail?.task { dismiss(); Task { await model.delete(t) } }
+                    if let t = detail?.task { Task { if await model.delete(t) { dismiss() } } }
                 }
             } message: {
                 Text("It won’t come back on the next sync.")
             }
         }
+        .overlay(alignment: .bottom) { ToastView() }
         .presentationDragIndicator(.visible)
         // Swiping the sheet away while renaming still keeps the new title.
         .onDisappear { if let t = detail?.task, titleFocused || title != t.title { saveTitle(t) } }
@@ -115,7 +115,10 @@ struct TaskDetailView: View {
         guard !new.isEmpty, new != t.title else { title = t.title; return }
         guard new != savedTitle else { return }
         savedTitle = new
-        Task { await model.update(t, ["title": new], message: "Title saved") }
+        Task {
+            _ = await model.update(t, ["title": new], message: "Title saved")
+            if savedTitle == new { savedTitle = nil }
+        }
     }
 
     private func conflict(_ c: ConflictItem, zone: String) -> some View {
@@ -164,7 +167,7 @@ struct TaskDetailView: View {
             if t.isExamLike, t.eventTime != nil, !t.allDay, let s = ISO.date(t.startAt) {
                 row("Time") { Text("\(clock.full(s))\(ISO.date(t.endAt).map { " – \(clock.time($0))" } ?? "")").monospacedDigit() }
             }
-            if t.dateStatus != "confirmed" {
+            if t.dateStatus != "confirmed" && t.dateStatus != "week_only" {
                 row("Date") { Text(dateStatusLabel(t.dateStatus)).foregroundStyle(DR.ink2) }
             }
             row("Type") {
@@ -188,7 +191,10 @@ struct TaskDetailView: View {
             if t.submissionStatus != "unknown" {
                 row("Submission") { Text(t.submissionStatus.replacingOccurrences(of: "_", with: " ").capitalized) }
             }
-            row("Remind me") { reminderMenu(t) }
+            row("Reminders") {
+                if t.eventTime != nil { reminderMenu(t) }
+                else { Text("Set a date to enable reminders.").foregroundStyle(DR.ink2) }
+            }
             if let s = t.url, let url = URL(string: s), url.scheme?.hasPrefix("http") == true {
                 row("Link") { Button("Open") { openURL(url) } }
             }
@@ -207,7 +213,7 @@ struct TaskDetailView: View {
 
     private func reminderMenu(_ t: TaskItem) -> some View {
         let current = t.reminderOffsets
-        let defaults = model.settings?.reminderOffsets ?? []
+        let defaults = model.courses.first { $0.id == t.course?.id }?.reminderOffsets ?? model.settings?.reminderOffsets ?? []
         let shown = current ?? defaults
         return Menu {
             Button("Use my defaults") { Task { await model.update(t, ["reminderOffsets": nil], message: "Reminders reset") } }
@@ -361,6 +367,7 @@ struct DateEditor: View {
     var done: () -> Void
     @State private var date = Date()
     @State private var hasTime = true
+    @State private var saving = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -371,28 +378,45 @@ struct DateEditor: View {
             HStack {
                 Button("Save") { Task { await save() } }.buttonStyle(.drPrimary)
                 Button("Remove date") {
-                    Task { await model.update(task, ["dueAt": nil, "allDay": false], message: "Date removed"); done() }
+                    Task { await commit(["dueAt": nil, "startAt": nil, "endAt": nil, "allDay": false], message: "Date removed") }
                 }
                 .buttonStyle(.drSecondary)
                 Spacer()
                 Button("Cancel", action: done).buttonStyle(.drQuiet)
             }
         }
+        .disabled(saving)
         .listRowSeparator(.hidden)
         .onAppear {
-            date = ISO.date(task.eventISO) ?? model.clock.cal.date(bySettingHour: 23, minute: 59, second: 0, of: Date()) ?? Date()
+            date = task.eventDate(in: model.clock) ?? task.windowRange(in: model.clock)?.lowerBound ?? model.clock.cal.date(bySettingHour: 23, minute: 59, second: 0, of: Date()) ?? Date()
             hasTime = !task.allDay
         }
     }
 
     private func save() async {
         let clock = model.clock
-        // Date-only deadlines are stored as 11:59 PM, as the web app does.
-        let value = hasTime ? date : (clock.cal.date(bySettingHour: 23, minute: 59, second: 0, of: date) ?? date)
+        let value: Date
+        if hasTime {
+            value = date
+        } else {
+            // The picker displays the selected day in the account zone. Store that day in the course zone.
+            let courseClock = TimeZone(identifier: task.timezone).map { Clock($0) } ?? clock
+            var day = clock.cal.dateComponents([.year, .month, .day], from: date)
+            day.hour = 23
+            day.minute = 59
+            guard let endOfDay = courseClock.cal.date(from: day) else { return }
+            value = endOfDay
+        }
         let iso = ISO.string(value)
         // An exam's date is its start time (the web inspector moves both).
-        let patch: [String: Any?] = task.isExamLike ? ["startAt": iso, "dueAt": iso] : ["dueAt": iso, "allDay": !hasTime]
-        await model.update(task, patch, message: "Due \(clock.full(value, allDay: !hasTime))")
-        done()
+        let patch: [String: Any?] = task.isExamLike ? ["startAt": iso, "dueAt": iso, "allDay": !hasTime] : ["dueAt": iso, "allDay": !hasTime]
+        await commit(patch, message: "Due \(clock.deadline(value, allDay: !hasTime, zone: task.timezone))")
+    }
+
+    private func commit(_ patch: [String: Any?], message: String) async {
+        guard !saving else { return }
+        saving = true
+        defer { saving = false }
+        if await model.update(task, patch, message: message) { done() }
     }
 }

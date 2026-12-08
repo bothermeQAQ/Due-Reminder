@@ -36,7 +36,7 @@ export function windowStartIso(t: TaskDTO): string | null {
 /** Shown today or later (by the day it is shown on, in the account's zone). Undated tasks count too, and a week that hasn't ended. */
 export function shownFromToday(t: TaskDTO, tz: string, now: number): boolean {
   const end = windowEnd(t);
-  if (end !== null) return end >= DateTime.fromMillis(now, { zone: tz }).startOf("day").toMillis();
+  if (end !== null) return eventDateTime(t, t.endAt!, tz).toMillis() >= DateTime.fromMillis(now, { zone: tz }).startOf("day").toMillis();
   const at = eventIso(t);
   return at === null || eventDateTime(t, at, tz).toMillis() >= DateTime.fromMillis(now, { zone: tz }).startOf("day").toMillis();
 }
@@ -80,8 +80,8 @@ export function dueParts(t: TaskDTO, tz: string, now: number): { day: string; ti
   const at = eventIso(t);
   if (!at) {
     if (t.startAt && t.endAt) {
-      const s = DateTime.fromISO(t.startAt, { zone: tz });
-      const e = DateTime.fromISO(t.endAt, { zone: tz });
+      const s = eventDateTime(t, t.startAt, tz);
+      const e = eventDateTime(t, t.endAt, tz);
       return { day: t.dateText ?? `${s.toFormat("LLL d")} – ${e.toFormat("LLL d")}`, time: "", noTime: true };
     }
     return { day: t.dateText ?? "No date", time: "", noTime: true };

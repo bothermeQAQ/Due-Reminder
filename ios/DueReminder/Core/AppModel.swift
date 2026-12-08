@@ -86,14 +86,19 @@ final class AppModel {
     }
 
     /// Opens setup as soon as the account exists; the rest loads while the student reads step 1.
-    func signUp(email: String, password: String, name: String?) async throws {
+    func signUp(email: String, password: String, name: String?, code: String? = nil) async throws -> Bool {
+        struct Response: Decodable { let verificationRequired: Bool? }
         var body: [String: Any?] = ["email": email, "password": password, "timezone": TimeZone.current.identifier]
         if let name, !name.isEmpty { body["name"] = name }
-        let _: OK = try await api.post("/api/auth/signup", body)
+        body["supportsEmailCode"] = true
+        if let code { body["code"] = code }
+        let result: Response = try await api.post("/api/auth/signup", body)
+        if result.verificationRequired == true { return false }
         guard api.isSignedIn else { throw APIError(status: 0, message: "Couldn’t sign you in. Try again.") }
         needsSetup = true
         phase = .signedIn
         Task { try? await loadShared() }
+        return true
     }
 
     /// Setup finished or skipped: the workspace opens, and reminders start.
@@ -262,7 +267,8 @@ final class AppModel {
         }
     }
 
-    func delete(_ t: TaskItem) async {
+    @discardableResult
+    func delete(_ t: TaskItem) async -> Bool {
         do {
             let _: OK = try await api.post("/api/tasks/bulk", ["ids": [t.id], "action": "delete"])
             show("Deleted “\(t.title)”") { [weak self] in
@@ -270,15 +276,18 @@ final class AppModel {
                 await self.undo { let _: OK = try await self.api.post("/api/tasks/bulk", ["ids": [t.id], "action": "restore"]) }
             }
             await changed()
-        } catch { show(handle(error)) }
+            return true
+        } catch { show(handle(error)); return false }
     }
 
-    func update(_ t: TaskItem, _ patch: [String: Any?], message: String? = nil) async {
+    @discardableResult
+    func update(_ t: TaskItem, _ patch: [String: Any?], message: String? = nil) async -> Bool {
         do {
             let _: OK = try await api.patch("/api/tasks/\(t.id)", patch)
             if let message { show(message) }
             await changed()
-        } catch { show(handle(error)) }
+            return true
+        } catch { show(handle(error)); return false }
     }
 
     /// Runs an undo; if the server can't be reached, says so instead of pretending it worked.

@@ -56,6 +56,9 @@ export interface ExtractContext extends DateContext {
 }
 
 /** Words that make an item optional work: "Optional extra credit due …". */
+const MEETING_OFFSET = /\b(?:\d+|one|two|an?|half an?)\s+(?:minutes?|hours?|days?|weeks?)\s+(?:before|after)\s+(?:(?:the|your|our|their|each|next|following|scheduled|first|last|start of|end of)\s+)*(?:lab(?:oratory)?|class|section|lecture|meeting|tutorial)\b/i;
+const CONDITION = /\b(?:only if|if (?:you|a student|students?) (?:miss(?:ed)?|choose|chose|opt(?:ed)?|need|qualify|are eligible|did not|didn't))\b/i;
+const MAKEUP = /\b(?:make[- ]?up|retake)\b/i;
 const OPTIONAL_WORK = /\b(optional|not required|extra[- ]credit|bonus)\b/i;
 // Title keywords: matches "Homework 1: Shell", "HW3", "Assignment 08", "Final Project", "Midterm 2"…
 const TITLE_CORE =
@@ -65,7 +68,12 @@ const TITLE_RE = new RegExp(
   "gi",
 );
 /** A table cell that is only a time or a time range: "7:00pm- 10:00pm", "3PM-4:50PM", "11:59 pm". */
+const CLOCK_24H = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
 const TIME_CELL = /^\W*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:[-–—]|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|^\W*\d{1,2}(?::\d{2})?\s*(?:am|pm)\W*$/i;
+function isTimeCell(cell: string) {
+  const text = cell.trim();
+  return TIME_CELL.test(text) || CLOCK_24H.test(text);
+}
 const DEADLINE_WORDS = /\b(due|deadline|submit|submission|turn(?:ed)?\s+in|hand\s+in|exam|midterm|final|quiz|test|presentation|deliverable|by\s+\d|closes|until)\b/i;
 const CHANGE_WORDS = /\b(extended|extension|postponed|pushed|moved|rescheduled|delayed|cancel(?:l)?ed|changed)\b/i;
 const NON_DEADLINE = /\b(office\s+hours?|lecture\s+\d|no\s+class|holiday|class\s+(?:meets|cancelled)|section\s+meets|lecture:|textbook|recommended reading|grade\s+breakdown|weight(?:ed)?|worth\s+\d+%|% of (?:your|the) grade|percent)\b/i;
@@ -141,6 +149,12 @@ function findTitles(text: string): TitleHit[] {
     const tail = text.slice(m.index + m[0].length).match(/^(\s*[-–]\s*\d{1,3})?\s+(checkpoint|milestone|proposal|report|draft|write-?up|presentation|resubmissions?|revisions?|regrades?|corrections?)\b/i);
     // "Q1 Project report checkpoint": a checkpoint, milestone or draft word right after a title belongs to it.
     if (tail && (/\d\s*$/.test(raw) || (!tail[1] && /^(checkpoint|milestone|draft)$/i.test(tail[2])))) raw = `${raw}${(tail[1] ?? "").replace(/\s+/g, "")} ${tail[2]}`;
+    const compound = text.slice(m.index + m[0].length).match(/^\s+((?:quiz|exam|test)\s+(?:make[- ]?up|retake))\b/i);
+    const makeup = text.slice(0, m.index).match(/\b(make[- ]?up|retake)\s+$/i);
+    if (compound) {
+      raw += compound[0];
+      TITLE_RE.lastIndex += compound[0].length;
+    } else if (makeup) raw = makeup[0] + raw;
     let title = cleanTitle(raw).replace(/^(midterm\s+\d+)\s+exam$/i, "$1");
     if (/^final$/i.test(title)) {
       // "Final Submission", "final draft", "final version" are not the final exam.
@@ -225,16 +239,25 @@ interface Resolved {
   warnings: string[];
   previousDueAt?: DateTime | null;
   inheritTime?: boolean;
+  rowEvidence?: string;
 }
 
 function resolveDates(
   segment: string,
   type: TaskType,
   ctx: ExtractContext,
-  inherited: { week: number | null; rowDate: FoundDate | null; dueColumn?: boolean; titleIndex?: number },
+  inherited: { week: number | null; rowDate: FoundDate | null; dueCell?: string; dueColumn?: boolean; titleIndex?: number },
 ): Resolved | null {
   const isExam = EXAM_TYPES.includes(type) && type !== "quiz" ? true : type === "quiz" && /\bexam|in-class|in class\b/i.test(segment);
   const warnings: string[] = [];
+  const offset = MEETING_OFFSET.exec(segment) ?? MEETING_OFFSET.exec(inherited.dueCell ?? "");
+  if (offset) {
+    return {
+      dueAt: null, startAt: null, endAt: null, lateDueAt: null, releaseAt: null, allDay: true,
+      status: "tbd", dateText: offset[0], confidence: 0.45, rowEvidence: inherited.dueCell,
+      warnings: ["The deadline depends on your section’s meeting time."],
+    };
+  }
   const dates = findDates(segment, ctx);
 
   // Message-mode changes: "from Friday to Sunday", "extended to Sunday at 11:59pm".
@@ -367,7 +390,8 @@ function resolveDates(
       warnings: ["Only “finals week” is given."],
     };
   }
-  if (mentionsTbd(segment)) {
+  const statedTbd = mentionsTbd(segment);
+  if (statedTbd || (inherited.dueCell !== undefined && mentionsTbd(inherited.dueCell))) {
     return {
       dueAt: null,
       startAt: null,
@@ -379,6 +403,7 @@ function resolveDates(
       dateText: "TBD",
       confidence: 0.5,
       warnings: ["Date marked TBD/TBA in the source."],
+      rowEvidence: statedTbd ? undefined : inherited.dueCell,
     };
   }
   // Inherited table-row date or week context.
@@ -386,7 +411,20 @@ function resolveDates(
     const r = baseFromDate(inherited.rowDate, isExam, warnings);
     r.confidence -= 0.1;
     r.warnings.push("Date taken from the schedule row.");
+    r.rowEvidence = inherited.dueCell ?? inherited.rowDate.text;
     return r;
+  }
+  if (inherited.dueCell !== undefined) {
+    // Keep the uncertainty the deadline column gives, even when the row has a release or lecture date.
+    const stated = inherited.dueCell;
+    if (mentionsFinalsWeek(stated) || findWeekRefs(stated).length) {
+      const weekDate = resolveDates(stated, type, ctx, { week: null, rowDate: null });
+      if (weekDate) return { ...weekDate, rowEvidence: stated };
+    }
+    return {
+      dueAt: null, startAt: null, endAt: null, lateDueAt: null, releaseAt: null, allDay: true,
+      rowEvidence: stated, status: "tbd", dateText: null, confidence: 0.45, warnings: ["No deadline could be read from the due-date column."],
+    };
   }
   if (inherited.week !== null && (DEADLINE_WORDS.test(segment) || inherited.dueColumn)) {
     const w = weekWindow(inherited.week, ctx);
@@ -471,16 +509,29 @@ function baseFromDate(d: FoundDate, isExam: boolean, warnings: string[]): Resolv
 interface TableColumns {
   week?: number;
   date?: number;
+  deadline?: number;
+  bareDue?: number;
+  dueTime?: number;
+  notes?: number;
+  ignored: Set<number>;
   due: number[];
 }
 
 function analyzeHeader(header: string[]): TableColumns {
-  const cols: TableColumns = { due: [] };
+  const cols: TableColumns = { due: [], ignored: new Set() };
   header.forEach((h, i) => {
-    const t = h.toLowerCase();
-    if (/^\s*(week|wk)\b/.test(t)) cols.week = i;
+    const t = h.trim().toLowerCase().replace(/\s*\([^()]*\)\s*$/, "").trim();
+    if (/^(?:(?:date|time)\s+)?(?:releas(?:e|ed)|assigned|posted|available|opens?|opening|late(?:\s+(?:due|submission))?)(?:\s+(?:date|day|time|deadline|on|at|from|until))*$/.test(t)) {
+      cols.ignored.add(i);
+      return;
+    }
+    if (/^(?:notes?|remarks?|comments?)$/.test(t)) cols.notes = i;
+    if (/^(?:due time|time due|deadline time)$/.test(t)) cols.dueTime = i;
+    else if (/^(?:(?:assignment|homework|project)\s+)?(?:due date|date due|submission date|submission deadline|deadline date|due by)$/.test(t)) cols.deadline = i;
+    else if (/^(?:due|deadline)$/.test(t)) cols.bareDue = i;
+    else if (/^\s*(week|wk)\b/.test(t)) cols.week = i;
     else if (/\b(date|day)\b/.test(t) && cols.date === undefined) cols.date = i;
-    if (/\b(due|deadline|assignment|homework|hw|deliverable|assessment|quiz|exam|project|lab|what'?s due|work)\b/.test(t)) cols.due.push(i);
+    if (/\b(due|deadlines?|assignments?|homework|hw|deliverables?|assessments?|quiz(?:zes)?|exams?|projects?|labs?|what'?s due|work)\b/.test(t)) cols.due.push(i);
   });
   return cols;
 }
@@ -507,12 +558,20 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   let skips: Exclusion[] = [];
   const SUB_ITEM = /^(checkpoint|milestone|part|phase|proposal|report|draft|write-?up|presentation|submission|final submission|demo)\b/i;
 
-  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false, column?: string) => {
+  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false, column?: string, dueCell?: string, rowQualifier?: string) => {
     if (/\b\d+\s+(?:hours?|days?)\s+(?:after|before)\s+(?:the\s+)?(?:due date|deadline)[.!]?$/i.test(segment)) return;
     if (/\bsection:\s*problem set\s+\d+,?\s+questions?\s+\d/i.test(segment) && !/\b(?:due|submit)\b/i.test(segment)) return;
     if (/^\s*(?:midterm(?:\s+\d+)?(?:\s+exam)?|final\s+exam)\s+review\s*:/i.test(segment)) return;
     // "PA 1", "MA 4": spelled out when the document or the column heading defines the abbreviation.
     let titles = dropRepeatedTitles(findTitles(segment)).map((t) => ({ ...t, title: expandTitleAbbreviation(t.title, abbreviations, column) }));
+    const condition = CONDITION.exec(segment);
+    if (condition?.index === 0 && segment.includes(",")) {
+      // In "If you miss Quiz 3, take the makeup exam", Quiz 3 is the condition.
+      titles = titles.filter(t => t.index > segment.indexOf(","));
+    }
+    const compactId = !titles.length && column && /\b(?:projects?|assignments?|homework|deliverables?|due)\b/i.test(column)
+      ? segment.match(/^([A-Z]{1,4}\d+(?:[A-Z]{1,4}\d+)+(?:\s+[A-Z]{1,4}\s*\d+)?)\s*(?=$|[(:]|\bdue\b)/) : null;
+    if (compactId) titles.push({ title: compactId[1], raw: compactId[1], index: 0, weak: false });
     /** `at`: where the title starts in the whole segment. */
     const parts: Array<{ title: string | null; text: string; titleIndex: number; at: number; weak?: boolean }> = [];
     if (section && block.kind !== "heading" && block.kind !== "table_row") {
@@ -552,14 +611,15 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       if (/\blecture\b/i.test(part.title)) continue;
       // "No homework" in a week's row or under its heading is a week without one, not an item.
       if (ctx.mode === "document" && negatedAt(segment, part.at)) continue;
-      const type = inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
+      const type = compactId ? (/project/i.test(column!) ? "project" : "assignment")
+        : inferType(part.title) === "other" ? inferType(part.text) : inferType(part.title);
       const intentful = ctx.mode === "message" && itemContext.intent === "cancellation";
       // In tables the row date applies; otherwise a date must appear in this part (or the whole segment when single).
       // Under a day line ("Fri Oct 10"), only an item that *starts* the line takes that day ("HW 1 due …",
       // "QUIZ 1 Quiz 1 covers…"); a topic list that merely mentions "midterm exam scores" does not.
       const row = dayHeader ? (part.titleIndex <= 12 || /\b(due|deadline)\b/i.test(part.text) ? inheritedRow : null) : inheritedRow;
-      const fromPart = resolveDates(part.text, type, itemContext, { week: weekCtx, rowDate: row, dueColumn, titleIndex: part.titleIndex });
-      const resolved = fromPart ?? (parts.length === 1 || perItem ? null : resolveDates(segment, type, itemContext, { week: weekCtx, rowDate: row, dueColumn }));
+      const fromPart = resolveDates(part.text, type, itemContext, { week: weekCtx, rowDate: row, dueCell, dueColumn, titleIndex: part.titleIndex });
+      const resolved = fromPart ?? (parts.length === 1 || perItem ? null : resolveDates(segment, type, itemContext, { week: weekCtx, rowDate: row, dueCell, dueColumn }));
       const evidenceText = fromPart || parts.length === 1 ? part.text : segment;
       if (part.weak && !dueColumn && !intentful) {
         // Prose mentions ("now you're working on a Python project…") are not deadlines unless the
@@ -593,7 +653,11 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const changeMsg = ctx.mode === "message" && (itemContext.intent === "extension" || itemContext.intent === "change" || itemContext.intent === "cancellation");
       if (!DEADLINE_WORDS.test(part.text) && !EXAM_TYPES.includes(type) && !changeMsg && !dueColumn) confidence -= 0.1;
       if (count > 1) confidence -= 0.1;
-      const evidence = evidenceText.trim().slice(0, 400);
+      const rowEvidence = block.kind === "table_row" ? resolved?.rowEvidence : undefined;
+      const evidence = [evidenceText.trim(), rowEvidence, rowQualifier].filter(Boolean).join(" | ").slice(0, 400);
+      const optional = OPTIONAL_WORK.test(part.text) || OPTIONAL_WORK.test(rowQualifier ?? "");
+      const conditional = !optional && (CONDITION.test(part.text) || MAKEUP.test(part.title) || CONDITION.test(rowQualifier ?? ""));
+      const conditionText = conditional ? (rowQualifier ?? (condition?.index === 0 ? segment.split(",")[0] : part.text)).slice(0, 300) : null;
       candidates.push({
         sourceType: ctx.sourceType,
         externalId: `${ctx.externalIdPrefix}:${norm}${count > 1 ? `#${count}` : ""}`,
@@ -624,8 +688,9 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         confidence: Math.max(0.1, Math.min(0.97, Number(confidence.toFixed(2)))),
         // Work its own line calls optional is the student's call, as a series' is. Review says why it's there,
         // as it does for a reading's optional item.
-        warnings: OPTIONAL_WORK.test(part.text) ? ["Optional.", ...(resolved?.warnings ?? [])] : resolved?.warnings ?? [],
-        ...(OPTIONAL_WORK.test(part.text) && { requirement: "optional" as const }),
+        warnings: [...(optional ? ["Optional."] : conditional ? ["Only applies in some cases."] : []), ...(resolved?.warnings ?? [])],
+        ...(optional && { requirement: "optional" as const }),
+        ...(conditional && { requirement: "conditional" as const, condition: conditionText }),
         extractor: "rules",
       });
     }
@@ -790,26 +855,52 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         const n = (block.cells[cols.week] ?? "").match(/^\D*?(\d{1,2})\b(?!\s*[/.-]\s*\d)/);
         if (n) weekCtx = Number(n[1]);
       }
-      let rowDate: FoundDate | null = null;
-      if (cols.date !== undefined && block.cells[cols.date]) rowDate = findDates(block.cells[cols.date], ctx)[0] ?? null;
-      // Header-less tables ("Final Exam | Friday 9/5/2025 | 7:00pm- 10:00pm | room" in a real Canvas
-      // syllabus): the date lives in whichever cell has one, and the time may be its own cell.
-      const dateIdx = cols.date ?? block.cells.findIndex((c) => !findTitles(c).some((t) => !t.weak) && findDates(c, ctx).some((d) => d.dayCertain));
-      if (!rowDate && dateIdx >= 0) rowDate = findDates(block.cells[dateIdx], ctx)[0] ?? null;
-      if (rowDate && !rowDate.hasTime && dateIdx >= 0) {
-        const timeCell = block.cells.find((c, i) => i !== dateIdx && TIME_CELL.test(c.trim()));
-        if (timeCell) rowDate = findDates(`${block.cells[dateIdx]} ${timeCell.replace(/[^\w:\-– ]+$/g, "").trim()}`, ctx)[0] ?? rowDate;
+      // "Due" can hold either task names on a schedule or dates in a list of assignments.
+      const bare = cols.bareDue;
+      const deadline = cols.deadline ?? (bare !== undefined && !findTitles(block.cells[bare] ?? "").length ? bare : undefined);
+      const dateIdx = deadline ?? cols.date ?? block.cells.findIndex((cell, i) =>
+        !cols.ignored.has(i) && !findTitles(cell).some((t) => !t.weak) && findDates(cell, ctx).some((d) => d.dayCertain));
+      const dateCell = block.cells[dateIdx] ?? "";
+      let rowDate = dateCell ? findDates(dateCell, ctx)[0] ?? null : null;
+      // A week or TBD in a deadline column must keep its stated precision. A weekday inside
+      // "Friday of Week 5" is relative to that week, not to the day the document was imported.
+      if (deadline !== undefined && (findWeekRefs(dateCell).length || mentionsFinalsWeek(dateCell) || mentionsTbd(dateCell))) rowDate = null;
+      let dueCell = deadline === undefined ? undefined : dateCell;
+      const singleDateColumn = deadline === undefined || (cols.date === undefined && cols.ignored.size === 0);
+      if (rowDate && !rowDate.hasTime) {
+        const timeCell = cols.dueTime !== undefined ? block.cells[cols.dueTime] : block.cells.find((cell, i) =>
+          i !== dateIdx && singleDateColumn && /^(?:time)?$/i.test(block.header?.[i]?.trim() ?? "") && isTimeCell(cell));
+        if (timeCell && isTimeCell(timeCell)) {
+          const datedTime = `${dateCell} ${timeCell.trim()}`;
+          rowDate = findDates(datedTime, ctx)[0] ?? rowDate;
+          if (deadline !== undefined) dueCell = datedTime;
+        }
       }
+      const note = cols.notes === undefined ? "" : block.cells[cols.notes]?.trim() ?? "";
+      // Only a note made entirely of a date/time can supply the schedule for a single exam.
+      // Office hours or another task mentioned in prose are separate events.
+      const noteDates = note && deadline === undefined ? findDates(note, ctx) : [];
+      const parsedNote = noteDates.length === 1 ? noteDates[0] : null;
+      const pureTimeNote = parsedNote?.dayCertain && parsedNote.hasTime &&
+        !normalizeDateText(note).replace(parsedNote.text, "").replace(/[\s.,()]/g, "");
+      const examTitles = pureTimeNote ? block.cells.flatMap(cell => findTitles(cell)).filter(t => EXAM_TYPES.includes(inferType(t.title))) : [];
+      const qualifier = /^(?:optional|extra[- ]credit|bonus|not required)[.!]?$/i.test(note) || CONDITION.test(note) && /^only if\b/i.test(note) ? note : undefined;
       if (mayStateSkip(text)) skipStatements.push({ text: block.cells.join(" | "), short: true, week: weekCtx, date: rowDate });
       // A merged lesson cell may contain its own explicit deadline outside the due column.
+      const hasWorkColumn = cols.due.some(i => i !== deadline && i !== cols.dueTime);
       for (const [ci, value] of block.cells.entries()) {
         const cell = value.trim();
-        if (ci === cols.week || (!cols.due.includes(ci) && (ci === cols.date || (cols.due.length && !/\b(?:due|deadline)\b/i.test(cell))))) continue;
+        if (cols.ignored.has(ci) || ci === cols.week || ci === cols.dueTime || (ci === cols.notes && (pureTimeNote || qualifier))) continue;
+        if (ci === deadline && !findTitles(cell).length) continue;
+        if (!cols.due.includes(ci) && (ci === cols.date || (hasWorkColumn && !/\b(?:due|deadline)\b/i.test(cell) && !findTitles(cell).some(t => EXAM_TYPES.includes(inferType(t.title)) && !t.weak)))) continue;
         if (!cell || /^[-–—]+$/.test(cell)) continue;
         const isDueCol = cols.due.includes(ci) && /\b(due|deadline|deliverable|what'?s due|assignment|homework|hw)\b/i.test(block.header[ci] ?? "");
         for (const item of cell.split(/\s*(?:<br>|\n|;|•)\s*/)) {
           if (!item.trim()) continue;
-          emit(weekNumbered(item.trim(), abbreviations), block, rowDate, isDueCol, false, block.header[ci]);
+          const titles = examTitles.length === 1 ? findTitles(item) : [];
+          const examNote = titles.length === 1 && titles[0].title === examTitles[0].title;
+          const timing = examNote ? note : (ci === deadline ? undefined : dueCell);
+          emit(weekNumbered(item.trim(), abbreviations), block, examNote ? parsedNote : rowDate, isDueCol, false, block.header[ci], timing, qualifier);
         }
       }
       continue;

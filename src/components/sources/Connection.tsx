@@ -21,14 +21,11 @@ export function connectionState(c: IntegrationDTO): { tone: "ok" | "warn" | "err
 
 function stats(s: Record<string, number>) {
   return [
-    s.found !== undefined && `${s.found} found`,
-    s.created && `${s.created} new`,
+    s.created && `Added ${s.created} task${s.created === 1 ? "" : "s"}`,
     s.updated && `${s.updated} updated`,
     s.removed && `${s.removed} removed`,
     s.conflicts && `${s.conflicts} disagreements`,
     s.toReview && `${s.toReview} to review`,
-    s.messagesProcessed !== undefined && `${s.messagesProcessed} emails read`,
-    s.changedPages !== undefined && `${s.changedPages} of ${s.pages} pages changed`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -91,6 +88,11 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
   const [deleteData, setDeleteData] = useState(false);
   const [log, setLog] = useState<null | { runs: Array<{ id: string; status: string; startedAt: string; error: string | null; stats: Record<string, number> }>; messages: Array<{ subject: string; sender: string; classification: string; itemsFound: number; sentAt: string }> }>(null);
   const st = connectionState(conn);
+  const summary = [
+    conn.lastRun?.status === "ok" && stats(conn.lastRun.stats),
+    conn.autoSync && conn.nextSyncAt && Date.parse(conn.nextSyncAt) > now && `next sync scheduled ${relative(conn.nextSyncAt)}`,
+    !conn.autoSync && "automatic sync off",
+  ].filter(Boolean).join(" · ");
 
   const sync = async () => {
     setBusy(true);
@@ -115,12 +117,7 @@ export function Connection({ conn, tz, onReconnect }: { conn: IntegrationDTO; tz
           <div className="mt-1">
             <StatusLine tone={st.tone}>{st.text}</StatusLine>
           </div>
-          <p className="mt-0.5 text-meta text-ink-3 tnum">
-            {conn.lastRun?.status === "ok" && stats(conn.lastRun.stats)}
-            {/* A time already passed means it is due now: the server runs it on its next pass, so no "3 min ago". */}
-            {conn.autoSync && conn.nextSyncAt && Date.parse(conn.nextSyncAt) > now && ` · next sync ${relative(conn.nextSyncAt)}`}
-            {!conn.autoSync && " · automatic sync off"}
-          </p>
+          {summary && <p className="mt-0.5 text-meta text-ink-3 tnum">{summary}</p>}
           {conn.lastError && <p className={cn("mt-1 text-small", conn.status === "connected" ? "text-warn" : "text-danger")}>{conn.lastError}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

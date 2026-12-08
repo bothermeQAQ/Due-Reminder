@@ -60,6 +60,41 @@ describe("syllabus PDF (text layer)", async () => {
   });
 });
 
+describe("assignment tables with separate date columns", () => {
+  function read(header: string[], cells: string[]) {
+    return extractSyllabus([{ kind: "table_row", header, cells, text: cells.join(" | ") }], ctx).candidates;
+  }
+
+  it("reads the submission day and time even when a release appears first", () => {
+    const rows = read(["Assignment", "Release date", "Release time", "Due date", "Due time"],
+      ["Homework 4", "Oct 12, 2026", "8 AM", "Oct 19, 2026", "5 PM"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ title: "Homework 4", dueAt: "2026-10-20T00:00:00Z", allDay: false });
+    expect(rows[0].evidence).toContain("Oct 19, 2026");
+    expect(rows[0].evidence).toContain("5 PM");
+  });
+
+  it("keeps a date-only deadline when the only clock belongs to the release", () => {
+    const [row] = read(["Assignment", "Due date", "Release time"], ["Homework 4", "Oct 19, 2026", "8 AM"]);
+    expect(row).toMatchObject({ dateStatus: "time_assumed", allDay: true });
+  });
+
+  it.each(["TBD", "TBD (was Oct 18)", ""])("keeps an unfilled due date in Review (%j)", (due) => {
+    const [row] = read(["Assignment", "Assigned date", "Due date"], ["Homework 4", "Oct 12, 2026", due]);
+    expect(row).toMatchObject({ dueAt: null, dateStatus: "tbd" });
+  });
+
+  it("reads an explicit 24-hour due time", () => {
+    const [row] = read(["Title", "Deadline", "Due time"], ["Homework 4", "Oct 19, 2026", "17:30"]);
+    expect(row).toMatchObject({ dueAt: "2026-10-20T00:30:00Z", allDay: false });
+  });
+
+  it("preserves week-only deadlines in a due-date column", () => {
+    const [row] = read(["Assignment", "Release date", "Due date"], ["Homework 4", "Oct 12, 2026", "Week 5"]);
+    expect(row).toMatchObject({ dueAt: null, dateStatus: "week_only", dateText: "Week 5" });
+  });
+});
+
 describe("scanned syllabus PDF (OCR)", async () => {
   const hasOcr = !!(await findTesseract());
   it.skipIf(!hasOcr)("OCRs image-only pages and extracts the same deadlines", async () => {

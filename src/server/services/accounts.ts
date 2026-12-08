@@ -16,21 +16,21 @@ export const signupSchema = z.object({
   timezone: z.string().max(64).optional(),
 });
 
-export async function signup(db: DB, input: z.infer<typeof signupSchema>): Promise<s.User> {
+export async function signup(db: DB, input: z.infer<typeof signupSchema>, emailVerifiedAt: Date | null = null): Promise<s.User> {
   const weak = validatePasswordStrength(input.password);
   if (weak) throw new ApiError(400, weak);
   if (input.email.endsWith("@demo.local")) throw new ApiError(400, "This email domain is reserved.");
-  // Hash while the database checks the email: the hash is most of a sign-up's time.
-  const [existing, passwordHash] = await Promise.all([db.select({ id: s.users.id }).from(s.users).where(sql`lower(${s.users.email}) = ${input.email}`), hashPassword(input.password)]);
-  if (existing.length) throw new ApiError(409, "An account with this email already exists.");
-  const [u] = await db
-    .insert(s.users)
-    // The browser's own zone; UTC only if it sent none we recognise. Setup shows it so it can be changed.
-    .values({ email: input.email, name: input.name ?? null, passwordHash, timezone: input.timezone && IANAZone.isValidZone(input.timezone) ? input.timezone : "UTC" })
-    .returning();
-  // No school, term or calendar is assumed: the student names their school and term dates in setup.
-  await db.insert(s.userSettings).values({ userId: u.id });
-  return u;
+  const passwordHash = await hashPassword(input.password);
+  const timezone = input.timezone && IANAZone.isValidZone(input.timezone) ? input.timezone : "UTC";
+  return db.transaction(async (tx) => {
+    const [user] = await tx.insert(s.users)
+      .values({ email: input.email, emailVerifiedAt, name: input.name ?? null, passwordHash, timezone })
+      .onConflictDoNothing()
+      .returning();
+    if (!user) throw new ApiError(409, "An account with this email already exists.");
+    await tx.insert(s.userSettings).values({ userId: user.id });
+    return user;
+  });
 }
 
 export async function login(db: DB, email: string, password: string): Promise<s.User> {
@@ -101,10 +101,11 @@ export async function exportData(db: DB, userId: string) {
   const by = (col: Parameters<typeof eq>[0]) => eq(col, userId);
   const { calendarToken, ...settingsColumns } = getTableColumns(s.userSettings);
   void calendarToken;
+  const r = s.extractionRuns;
   return {
     exportedAt: new Date().toISOString(),
     user: { id: u.id, email: u.email, name: u.name, timezone: u.timezone, createdAt: u.createdAt },
-    settings: await db.select(settingsColumns).from(s.userSettings).where(by(s.userSettings.userId)),
+    settings: (await db.select(settingsColumns).from(s.userSettings).where(by(s.userSettings.userId))).map((row) => ({ ...row, aiNotice: row.aiNotice === "gemini-v1" ? "ai-v1" : row.aiNotice })),
     terms: await db.select().from(s.terms).where(by(s.terms.userId)),
     courses: await db.select().from(s.courses).where(by(s.courses.userId)),
     courseMerges: await db.select().from(s.courseMerges).where(by(s.courseMerges.userId)),
@@ -118,7 +119,7 @@ export async function exportData(db: DB, userId: string) {
     }),
     imports: await db.select().from(s.importBatches).where(by(s.importBatches.userId)),
     reviewItems: await db.select().from(s.importItems).where(by(s.importItems.userId)),
-    privateExtractions: await db.select().from(s.extractionRuns).where(by(s.extractionRuns.userId)),
+    privateExtractions: await db.select({ id: r.id, context: r.context, status: r.status, result: r.result, createdAt: r.createdAt, finishedAt: r.finishedAt }).from(r).where(by(r.userId)),
     syncHistory: await db.select().from(s.syncRuns).where(by(s.syncRuns.userId)),
     deliveries: await db.select().from(s.notificationDeliveries).where(by(s.notificationDeliveries.userId)),
     processedEmails: await db.select().from(s.processedMessages).where(by(s.processedMessages.userId)),
@@ -128,6 +129,7 @@ export async function exportData(db: DB, userId: string) {
 
 export async function purgeExpiredDemos(db: DB) {
   const r = await db.delete(s.users).where(and(eq(s.users.isDemo, true), lt(s.users.demoExpiresAt, new Date()))).returning({ id: s.users.id });
+  await db.delete(s.signupCodes).where(lt(s.signupCodes.expiresAt, new Date()));
   await db.delete(s.oauthStates).where(lt(s.oauthStates.expiresAt, new Date()));
   return r.length;
 }

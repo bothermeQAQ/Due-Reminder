@@ -192,6 +192,7 @@ export function ImportPanel({ defaultKind = "auto", pasteFirst = false, compact,
           {(id) => <Input id={id} type="date" required={isPost} value={refDate} onChange={(e) => setRefDate(e.target.value)} />}
         </Field>
       </div>
+      {busy && <p role="status" className="text-small text-ink-2">{mode === "text" && textKind === "syllabus" ? "Reading your syllabus and checking dates…" : "Checking for deadlines…"}</p>}
       <ErrorText error={err} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {mode === "file" && samples && <p className="text-meta text-ink-3">
