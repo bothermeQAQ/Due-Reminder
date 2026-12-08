@@ -71,6 +71,13 @@
       "when": 1796638450073,
       "tag": "0009_signup_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796760611952,
+      "tag": "0010_auth_identities",
+      "breakpoints": true
     }
   ]
 }

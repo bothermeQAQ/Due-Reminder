@@ -140,42 +140,34 @@ function CanvasConnect({ disabledReason }: { disabledReason?: string }) {
   );
 }
 
-/** `host`: the Canvas address the student's calendar feed already uses, if any. */
-function CanvasToken({ host }: { host?: string }) {
-  const toast = useToast();
-  const [base, setBase] = useState(host ? `https://${host}` : "");
-  const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
+/** Canvas sign-in, for schools whose Canvas administrators approved Due Reminder. */
+function CanvasOAuth() {
+  const { data } = useApi<{ institutions: Array<{ baseUrl: string; name: string }> }>("/api/integrations/canvas/oauth/institutions");
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
+  if (!data?.institutions.length) return null;
   return (
-    <form
-      className="space-y-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setErr(null);
-        try {
-          await api("/api/integrations/canvas-token", { method: "POST", json: { baseUrl: base, token } });
-          setToken("");
-          await refreshAll();
-          toast("Canvas API connected");
-        } catch (e2) {
-          setErr(e2);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <p className="text-small text-ink-2">Canvas → Account → Settings → New Access Token. Not every school allows this.</p>
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <Field label="Canvas address">{(id) => <Input id={id} value={base} onChange={(e) => setBase(e.target.value)} spellCheck={false} />}</Field>
-        <Field label="Access token">{(id) => <Input id={id} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />}</Field>
-        <Button type="submit" loading={busy} disabled={token.length < 10 || base.trim().length < 8}>
-          Connect
+    <div className="mt-5 flex flex-wrap items-center gap-2">
+      {data.institutions.map((i) => (
+        <Button
+          key={i.baseUrl}
+          loading={busy === i.baseUrl}
+          onClick={async () => {
+            setBusy(i.baseUrl);
+            setErr(null);
+            try {
+              window.location.assign((await api<{ url: string }>("/api/integrations/canvas/oauth/start", { method: "POST", json: { baseUrl: i.baseUrl } })).url);
+            } catch (e) {
+              setErr(e);
+              setBusy(null);
+            }
+          }}
+        >
+          Sign in with {i.name} Canvas
         </Button>
-      </div>
+      ))}
       <ErrorText error={err} />
-    </form>
+    </div>
   );
 }
 
@@ -240,11 +232,7 @@ export default function SourcesPage() {
                 </li>
               </ol>
             )}
-            {!user.isDemo && (
-              <Disclosure summary="Canvas API token">
-                <CanvasToken host={canvas!.connections.map((c) => c.config.host).find((h): h is string => typeof h === "string")} />
-              </Disclosure>
-            )}
+            {!user.isDemo && method(canvas, "canvas_oauth")?.available && !canvas!.connections.some((c) => c.kind === "canvas_api" && c.status !== "authorization_required") && <CanvasOAuth />}
           </Section>
 
           <Section id="gradescope" title="Gradescope" state={<StatusLine tone="info">Import only</StatusLine>}>

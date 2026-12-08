@@ -69,7 +69,8 @@ describe("email registration", () => {
     const second = await requestPasswordReset(db, user.email);
     await expect(resetPassword(db, first.token!, input.password)).rejects.toThrow(/invalid/);
     vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
-    await expect(requestPasswordReset(db, user.email)).rejects.toThrow();
+    // The answer is the same as for an unknown address, so a failed send never reveals the account.
+    await expect(requestPasswordReset(db, user.email)).resolves.toEqual({});
     expect(await resetPassword(db, second.token!, input.password)).toEqual({ userId: user.id });
   });
 

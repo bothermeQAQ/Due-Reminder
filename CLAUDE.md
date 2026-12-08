@@ -2,7 +2,7 @@
 
 A deadline manager for university students: a Next.js web app (`src/`) and a native SwiftUI iPhone and iPad app (`ios/`) on the same JSON API. Design rules live in `docs/DESIGN_SYSTEM.md`.
 
-`main` is 1.3, built on the submitted 1.2. Email signup verification and Resend delivery are configuration-gated in 1.3. 2.0 (accounts, sign-in and Canvas OAuth) lives on `dev/2.0` and is never merged here; don't build 2.0 features on `main`. Versions and branches: `docs/RELEASES.md`.
+This branch, `dev/2.0`, is the next release after 1.2: the fixes first prepared as 1.3, plus accounts, sign-in and Canvas OAuth. `main` stays at the submitted 1.2 for fixes, which are merged into `dev/2.0`; nothing goes from here to `main` until 2.0 ships. Versions and branches: `docs/RELEASES.md`.
 
 ## Interface copy
 

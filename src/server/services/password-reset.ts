@@ -10,6 +10,7 @@ import { ApiError } from "../errors";
 import { hashPassword, validatePasswordStrength } from "../auth/password";
 import { randomToken, sha256 } from "../security/crypto";
 import { emailConfigured, sendEmail } from "../notifications/channels";
+import { notifySecurityEvent } from "./account-email";
 
 const ONE_HOUR = 3600 * 1000;
 
@@ -36,13 +37,19 @@ export async function requestPasswordReset(db: DB, email: string, now = new Date
   const [u] = await db.select().from(users).where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`);
   if (!u || u.isDemo) return {};
   const token = randomToken(32);
-  await sendEmail(
-    u.email,
-    "Reset your Due Reminder password",
-    "Someone (hopefully you) asked to reset the password for this Due Reminder account.\nThe link below works once and expires in one hour. If you didn't ask for this, you can ignore this email.",
-    `/reset?token=${token}`,
-    { button: "Choose a new password", footer: "You receive this because a password reset was requested for your account." },
-  );
+  try {
+    await sendEmail(
+      u.email,
+      "Reset your Due Reminder password",
+      "Someone (hopefully you) asked to reset the password for this Due Reminder account.\nThe link below works once and expires in one hour. If you didn't ask for this, you can ignore this email.",
+      `/reset?token=${token}`,
+      { button: "Choose a new password", footer: "You receive this because a password reset was requested for your account." },
+    );
+  } catch (e) {
+    // The answer stays the same whether or not the account exists, so a failed delivery is only logged.
+    console.error("[email] reset delivery failed", e instanceof Error ? e.name : "UnknownError");
+    return {};
+  }
   // Switch links after delivery, without holding a database connection while sending mail.
   // Serialize with redemption so a slow delivery cannot reopen access after a password change.
   const activated = await db.transaction(async (tx) => {
@@ -77,8 +84,14 @@ export async function resetPassword(db: DB, token: string, password: string, now
       .where(and(eq(passwordResets.id, id), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, now)))
       .returning({ id: passwordResets.id });
     if (!used.length) throw new ApiError(400, "This reset link was already used.", "invalid_token");
-    await tx.update(users).set({ passwordHash, updatedAt: now }).where(eq(users.id, r.userId));
+    // The link reached the inbox, so the address is proven too.
+    await tx
+      .update(users)
+      .set({ passwordHash, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, ${now.toISOString()}::timestamptz)`, updatedAt: now })
+      .where(eq(users.id, r.userId));
     await tx.delete(sessions).where(eq(sessions.userId, r.userId));
   });
+  const [u] = await db.select().from(users).where(eq(users.id, r.userId));
+  if (u) await notifySecurityEvent(u, { kind: "password_changed" });
   return { userId: r.userId };
 }
