@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useApi } from "@/lib/api";
 import { TYPE_LABELS } from "@/lib/format";
 import { DateTime } from "luxon";
-import { groupByCourse, sortByTime, termWeeks, groupByWeek } from "@/lib/tasks";
+import { groupByCourse, sortByTime, termWeeks, groupByWeek, isStalePast } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO, TaskType } from "@/lib/types";
 import { Empty, PageTitle, Segmented, Select, Skeleton } from "@/components/ui";
@@ -61,7 +61,11 @@ function TasksInner() {
         return { key: k, label: k === today ? "Completed today" : `Completed ${d.toFormat("ccc LLL d")}`, items };
       });
     }
-    return groupByWeek(filtered, tz, now, termWeeks(term, tz));
+    if (status !== "open") return groupByWeek(filtered, tz, now, termWeeks(term, tz));
+    // As on Today: open items long past start folded at the end, so the list starts near this week.
+    const past = filtered.filter((t) => isStalePast(t, now));
+    const weeks: ListGroup[] = groupByWeek(filtered.filter((t) => !isStalePast(t, now)), tz, now, termWeeks(term, tz));
+    return past.length ? [...weeks, { key: "past", label: "Past, status unknown", items: past, collapsed: true, aside: "older than 2 weeks" }] : weeks;
   }, [filtered, group, status, tz, now, term]);
 
   const setStatus = (s: Status) => {

@@ -62,7 +62,8 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(hasSources ? "Nothing due this week" : "No deadlines yet")
                     .font(.drBody).foregroundStyle(DR.ink2)
-                if !hasSources {
+                // "Continue setup" below already lists each way to add one.
+                if !hasSources && setupSteps(d).isEmpty {
                     NavigationLink(value: "sources") { Text("Connect a source") }
                         .buttonStyle(.drPrimary)
                 }
@@ -80,9 +81,8 @@ struct TodayView: View {
 
     /// New accounts: the web's "Continue setup" steps, each opening the matching page here.
     @ViewBuilder private func setup(_ d: Dashboard) -> some View {
-        // On iPhone, reminders come from this phone, so the web's "turn on email or push" step doesn't apply.
-        let steps = d.setup.filter { !$0.done && $0.id != "notify" }
-        if !d.user.isDemo, !steps.isEmpty {
+        let steps = setupSteps(d)
+        if !steps.isEmpty {
             Section {
                 ForEach(steps) { step in
                     NavigationLink(value: ["term": "settings", "import": "review"][step.id] ?? "sources") {
@@ -96,6 +96,11 @@ struct TodayView: View {
             } header: { MarginHeading(text: "Continue setup") }
             .listSectionSeparator(.hidden)
         }
+    }
+
+    private func setupSteps(_ d: Dashboard) -> [Dashboard.Setup] {
+        // On iPhone, reminders come from this phone, so the web's "turn on email or push" step doesn't apply.
+        d.user.isDemo ? [] : d.setup.filter { !$0.done && $0.id != "notify" }
     }
 
     private func groups(_ d: Dashboard) -> [TaskGroup] {

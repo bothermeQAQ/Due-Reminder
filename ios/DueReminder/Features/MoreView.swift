@@ -162,8 +162,11 @@ struct ReviewBatchView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("\(SourceNames.name(b.sourceType)) · \(b.items?.count ?? 0) \((b.items?.count ?? 0) == 1 ? "item" : "items")").font(.drSmall).foregroundStyle(DR.ink2)
                     HStack {
-                        Button("Include all") { Task { await decideAll("accepted") } }.buttonStyle(.drSecondary)
-                        Button("Include none") { Task { await decideAll("rejected") } }.buttonStyle(.drSecondary)
+                        // One item has its own checkbox; all/none is for several.
+                        if (b.items?.count ?? 0) > 1 {
+                            Button("Include all") { Task { await decideAll("accepted") } }.buttonStyle(.drSecondary)
+                            Button("Include none") { Task { await decideAll("rejected") } }.buttonStyle(.drSecondary)
+                        }
                         Spacer()
                         Button("Discard") { Task { await discard() } }.buttonStyle(.dr(.danger))
                     }
@@ -181,7 +184,7 @@ struct ReviewBatchView: View {
             if let items = batch?.items {
                 let n = items.filter { $0.decision == "accepted" }.count
                 VStack(spacing: 6) {
-                    Text("\(n) of \(items.count) included").font(.drMeta).foregroundStyle(DR.ink3)
+                    if items.count > 1 { Text("\(n) of \(items.count) included").font(.drMeta).foregroundStyle(DR.ink3) }
                     Button(n == 0 ? "Nothing to add" : "Add \(n) to my tasks") { Task { await commit() } }
                         .buttonStyle(.dr(.primary, full: true))
                         .disabled(n == 0 || busy)

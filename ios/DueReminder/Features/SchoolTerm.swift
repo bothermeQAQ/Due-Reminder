@@ -24,6 +24,8 @@ struct SchoolSearchView: View {
     @State private var searching = false
     @State private var error: String?
     @State private var saving = false
+    /// Owned here rather than by `.task(id:)`, which SwiftUI also cancels while the search field activates.
+    @State private var pending: Task<Void, Never>?
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -50,26 +52,46 @@ struct SchoolSearchView: View {
         .overlay { if searching && results.isEmpty { ProgressView() } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search schools")
         .autocorrectionDisabled()
-        .task(id: trimmed) { await search() }
+        .onChange(of: trimmed) { restart() }
+        .onSubmit(of: .search) { restart() }
         .navigationTitle("Your school")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func restart() {
+        pending?.cancel()
+        pending = Task { await search() }
+    }
+
+    /// Searches for what is in the field when the request goes out, and again if the field changed
+    /// meanwhile: the search field doesn't always report its last keystroke, so change events alone
+    /// could leave "No results" under a name that has matches.
     private func search() async {
-        let q = trimmed
-        guard !q.isEmpty else { results = []; error = nil; return }
         try? await Task.sleep(for: .milliseconds(180))
-        guard !Task.isCancelled else { return }
-        searching = true
-        defer { searching = false }
-        do {
-            let r: SchoolList = try await model.api.get("/api/schools?q=\(queryValue(q))", cache: false)
-            guard q == trimmed else { return }
-            results = r.schools
-            error = nil
-        } catch is CancellationError {
-        } catch {
-            self.error = model.handle(error)
+        var q = trimmed
+        while !Task.isCancelled {
+            guard !q.isEmpty else { results = []; error = nil; searching = false; return }
+            searching = true
+            do {
+                let r: SchoolList = try await model.api.get("/api/schools?q=\(queryValue(q))", cache: false)
+                guard !Task.isCancelled else { return }
+                if q == trimmed {
+                    results = r.schools
+                    error = nil
+                    searching = false
+                    return
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                if q == trimmed {
+                    self.error = model.handle(error)
+                    searching = false
+                    return
+                }
+            }
+            q = trimmed
         }
     }
 

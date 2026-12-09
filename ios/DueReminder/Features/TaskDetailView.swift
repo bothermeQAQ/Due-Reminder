@@ -151,7 +151,7 @@ struct TaskDetailView: View {
         let t = d.task
         let clock = model.clock
         Section {
-            row("Due") {
+            row(t.isExamLike ? "Date" : "Due") {
                 Button {
                     editingDate.toggle()
                 } label: {
@@ -193,7 +193,7 @@ struct TaskDetailView: View {
             }
             row("Reminders") {
                 if t.eventTime != nil { reminderMenu(t) }
-                else { Text("Set a date to enable reminders.").foregroundStyle(DR.ink2) }
+                else { Text("Needs a date").foregroundStyle(DR.ink2) }
             }
             if let s = t.url, let url = URL(string: s), url.scheme?.hasPrefix("http") == true {
                 row("Link") { Button("Open") { openURL(url) } }
@@ -251,21 +251,24 @@ struct TaskDetailView: View {
         let clock = model.clock
         ForEach(d.sources) { s in
             let fetched = s.sourceType == "web" || s.sourceType == "github" || (s.sourceType == "schedule_table" && s.sourceUrl != nil)
+            // The student's own edit needs no label, quote or confidence: it is theirs.
+            let mine = s.sourceType == "manual"
+            let exam = d.task.isExamLike
             let statedLabel = ["web": "Page edited", "github": "File edited", "schedule_table": "Sheet edited", "class_post": "Posted", "gmail": "Sent", "email_file": "Sent", "email_text": "Sent"][s.sourceType]
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Text(SourceNames.name(s.sourceType)).font(.drSmall.weight(.medium))
+                    Text(mine ? "You" : SourceNames.name(s.sourceType)).font(.drSmall.weight(.medium))
                     if s.ownsDueDate { Text("sets the deadline").font(.drMeta).foregroundStyle(DR.accentText) }
                     if let r = ISO.date(s.removedAt) { Text("removed \(clock.format(r, "EEE MMM d"))").font(.drMeta).foregroundStyle(DR.danger) }
                     Spacer()
-                    Text("\(fetched ? "checked" : "seen") \(Relative.ago(s.lastSeenAt))").font(.drMeta).foregroundStyle(DR.ink3)
+                    Text("\(mine ? "edited" : fetched ? "checked" : "seen") \(Relative.ago(s.lastSeenAt))").font(.drMeta).foregroundStyle(DR.ink3)
                 }
-                if let label = s.sourceLabel { Text(label).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1) }
+                if let label = s.sourceLabel, !mine { Text(label).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1) }
                 if let due = ISO.date(s.observedDueAt) {
-                    Text("Says due \(clock.deadline(due, allDay: s.observedAllDay == true, zone: d.task.timezone))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.deadline($0, allDay: s.observedLateAllDay == true, zone: d.task.timezone))" } ?? "")")
+                    Text("\(mine ? (exam ? "" : "Due ") : exam ? "Says " : "Says due ")\(clock.deadline(due, allDay: s.observedAllDay == true, zone: d.task.timezone))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.deadline($0, allDay: s.observedLateAllDay == true, zone: d.task.timezone))" } ?? "")")
                         .font(.drSmall).foregroundStyle(DR.ink2).monospacedDigit()
                 }
-                if let e = s.evidence {
+                if let e = s.evidence, !mine {
                     Text(e).font(.drSmall).foregroundStyle(DR.ink2)
                         .padding(.leading, 10)
                         .overlay(alignment: .leading) { Rectangle().fill(DR.lineStrong.opacity(0.6)).frame(width: 2) }
@@ -274,8 +277,10 @@ struct TaskDetailView: View {
                 let subject = s.evidenceLocation?["subject"]?.string.map { "Email “\($0)”" }
                 let stated = statedLabel.flatMap { l in ISO.date(s.evidenceAt).map { "\(l) \(clock.full($0, allDay: s.sourceType == "class_post"))" } }
                 let noEdit = fetched && s.evidenceAt == nil ? "Edit date not published" : nil
-                Text([page, subject, stated, noEdit, "\(Int((s.confidence * 100).rounded()))% sure"].compactMap { $0 }.joined(separator: " · "))
-                    .font(.drMeta).foregroundStyle(DR.ink3)
+                if !mine {
+                    Text([page, subject, stated, noEdit, "\(Int((s.confidence * 100).rounded()))% sure"].compactMap { $0 }.joined(separator: " · "))
+                        .font(.drMeta).foregroundStyle(DR.ink3)
+                }
                 if let u = s.sourceUrl, let url = URL(string: u), url.scheme?.hasPrefix("http") == true {
                     Button("Open source") { openURL(url) }.font(.drMeta.weight(.medium)).buttonStyle(.borderless)
                 }
@@ -371,7 +376,7 @@ struct DateEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            DatePicker("Due", selection: $date, displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
+            DatePicker(task.isExamLike ? "Date" : "Due", selection: $date, displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
                 .datePickerStyle(.graphical)
                 .environment(\.timeZone, model.clock.tz)
             Toggle("Has a time", isOn: $hasTime).font(.drSmall)

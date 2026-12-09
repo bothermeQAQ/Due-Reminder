@@ -148,7 +148,9 @@ const STATED_AT: Record<string, { label: string; allDay?: boolean }> = {
 };
 
 /** zone: the task's own time zone, where a date with no time is named. */
-function SourceItem({ s, tz, zone }: { s: SourceDTO; tz: string; zone: string }) {
+function SourceItem({ s, tz, zone, exam }: { s: SourceDTO; tz: string; zone: string; exam: boolean }) {
+  // The student's own edit needs no label, quote or confidence: it is theirs.
+  const mine = s.sourceType === "manual";
   const page = typeof s.evidenceLocation?.page === "number" ? (s.evidenceLocation.page as number) : null;
   const subject = typeof s.evidenceLocation?.subject === "string" ? (s.evidenceLocation.subject as string) : null;
   const href = safeHref(s.sourceUrl);
@@ -159,20 +161,20 @@ function SourceItem({ s, tz, zone }: { s: SourceDTO; tz: string; zone: string })
     <li className={cn("border-b border-line py-3 last:border-0", s.removedAt && "opacity-70")}>
       <div className="flex flex-wrap items-center gap-2">
         <SourceIcon source={s.sourceType} small />
-        <span className="text-small font-medium text-ink">{SOURCE_NAMES[s.sourceType] ?? s.sourceType}</span>
+        <span className="text-small font-medium text-ink">{mine ? "You" : SOURCE_NAMES[s.sourceType] ?? s.sourceType}</span>
         {s.ownsDueDate && <span className="text-meta text-accent-text">sets the deadline</span>}
         {s.removedAt && <span className="text-meta text-danger">removed {fmtDate(s.removedAt, tz, { allDay: true })}</span>}
-        <span className="ml-auto text-meta text-ink-3 tnum">{fetched ? "checked" : "seen"} {relative(s.lastSeenAt)}</span>
+        <span className="ml-auto text-meta text-ink-3 tnum">{mine ? "edited" : fetched ? "checked" : "seen"} {relative(s.lastSeenAt)}</span>
       </div>
-      {s.sourceLabel && <p className="truncate text-meta text-ink-3">{s.sourceLabel}</p>}
+      {s.sourceLabel && !mine && <p className="truncate text-meta text-ink-3">{s.sourceLabel}</p>}
       {s.observedDueAt && (
         <p className="mt-1 text-small text-ink-2 tnum">
-          Says due {fmtDate(s.observedDueAt, s.observedAllDay ? zone : tz, { allDay: s.observedAllDay })}
+          {mine ? (exam ? "" : "Due ") : exam ? "Says " : "Says due "}{fmtDate(s.observedDueAt, s.observedAllDay ? zone : tz, { allDay: s.observedAllDay })}
           {s.observedLateDueAt ? ` · late until ${fmtDate(s.observedLateDueAt, s.observedLateAllDay ? zone : tz, { allDay: s.observedLateAllDay })}` : ""}
         </p>
       )}
-      {s.evidence && <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-2">{s.evidence}</blockquote>}
-      <p className="mt-1 text-meta text-ink-3">
+      {s.evidence && !mine && <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-2">{s.evidence}</blockquote>}
+      {!mine && <p className="mt-1 text-meta text-ink-3">
         {page !== null && `Page ${page} · `}
         {subject && `Email “${subject}” · `}
         {stated && s.evidenceAt && `${stated.label} ${fmtDate(s.evidenceAt, tz, { allDay: stated.allDay })} · `}
@@ -186,7 +188,7 @@ function SourceItem({ s, tz, zone }: { s: SourceDTO; tz: string; zone: string })
             </a>
           </>
         )}
-      </p>
+      </p>}
     </li>
   );
 }
@@ -403,10 +405,10 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     </Row>
                   </>
                 ) : (
-                  <Row label="Due">
+                  <Row label={exam ? "Date" : "Due"}>
                     <DateTimeEdit
                       key={`d-${t.id}-${t.dueAt}-${t.allDay}`}
-                      label="Due"
+                      label={exam ? "Date" : "Due"}
                       value={t.dueAt}
                       // A date-only deadline is edited on its own calendar day (see eventDateTime).
                       tz={tz}
@@ -457,7 +459,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     </div>
                   )}
                   {reminderMode === "default" && <p className="mt-1 text-meta text-ink-3 tnum">{defaults.length ? `Before: ${defaults.map((m) => REMINDER_CHOICES.find((r) => r.m === m)?.label ?? `${m} min`).join(", ")}` : "No default reminders"}</p>}
-                </Row> : <Row label="Reminders"><span className="text-small text-ink-2">Set a date to enable reminders.</span></Row>}
+                </Row> : <Row label="Reminders"><span className="text-small text-ink-2">Needs a date</span></Row>}
                 {t.course && (
                   <Row label="Course">
                     <Link href={`/courses/${t.course.id}`} className="group block py-1.5 text-body text-ink">
@@ -481,7 +483,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
               <ul className="mt-1">
                 {t.sources.length === 0 && <li className="py-6 text-small text-ink-3">Added by you.</li>}
                 {t.sources.map((s) => (
-                  <SourceItem key={s.id} s={s} tz={tz} zone={t.timezone} />
+                  <SourceItem key={s.id} s={s} tz={tz} zone={t.timezone} exam={exam} />
                 ))}
               </ul>
             )}

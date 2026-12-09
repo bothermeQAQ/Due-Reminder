@@ -177,7 +177,12 @@ struct TasksView: View {
                     return TaskGroup(id: k, label: d.map { TaskItem.dayName($0, clock: clock, now: Date()) } ?? "Earlier", items: byDay[k] ?? [])
                 }
             }
-            return Grouping.byWeek(list, clock: clock, weeks: TermWeeks(model.term, clock: clock))
+            guard status == "open" else { return Grouping.byWeek(list, clock: clock, weeks: TermWeeks(model.term, clock: clock)) }
+            // As on Today: open items long past start folded at the end, so the list starts near this week.
+            let now = Date()
+            let past = list.filter { $0.isStalePast(now) }
+            let weeks = Grouping.byWeek(list.filter { !$0.isStalePast(now) }, clock: clock, weeks: TermWeeks(model.term, clock: clock), now: now)
+            return weeks + (past.isEmpty ? [] : [TaskGroup(id: "past", label: "Past, status unknown", sub: "older than 2 weeks", items: past, collapsed: true)])
         }
     }
 

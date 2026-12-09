@@ -14,12 +14,12 @@ import { SourceIcon } from "@/components/ui/SourceIcon";
 import { WebAdd } from "@/components/sources/WebAdd";
 import { Connection } from "@/components/sources/Connection";
 
-function Section({ id, title, state, children }: { id: string; title: string; state: React.ReactNode; children: React.ReactNode }) {
+function Section({ id, title, state, children }: { id: string; title: string; state?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20 border-b border-line py-6 first:pt-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="flex items-center gap-3 text-[20px] font-semibold tracking-tight text-ink"><SourceIcon source={id === "web" ? "github" : id} />{title}</h2>
-        <div>{state}</div>
+        {state && <div>{state}</div>}
       </div>
       {children}
     </section>
@@ -266,10 +266,10 @@ export default function SourcesPage() {
           </Section>
           )}
 
-          <Section id="class-posts" title="Class announcements" state={<StatusLine tone="info">{gmail!.connections.length ? "From Gmail, or paste" : "Paste to import"}</StatusLine>}>
+          <Section id="class-posts" title="Class announcements" state={gmail!.connections.length ? <StatusLine tone="info">From Gmail, or paste</StatusLine> : undefined}>
             <LinkButton href="/review?import=class_post" variant="primary">Paste an announcement</LinkButton>
           </Section>
-          <Section id="spreadsheets" title="Schedule spreadsheets" state={sheets.length ? <Overall list={sheets} /> : <StatusLine tone="info">Import or link</StatusLine>}>
+          <Section id="spreadsheets" title="Schedule spreadsheets" state={sheets.length ? <Overall list={sheets} /> : undefined}>
             <p className="mb-4 text-small text-ink-2">Share the sheet as “Anyone with the link”. Needs Title and Due date columns.</p>
             {sheets.length > 0 && (
               <ul className="mb-5 border-y border-line">

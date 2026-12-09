@@ -208,12 +208,13 @@ export default function BatchPage() {
         actions={
           open && (
             <>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => all("accepted")}>
+              {/* One item has its own checkbox; all/none is for several. */}
+              {items.length > 1 && <Button size="sm" variant="ghost" disabled={busy} onClick={() => all("accepted")}>
                 Include all
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => all("rejected")}>
+              </Button>}
+              {items.length > 1 && <Button size="sm" variant="ghost" disabled={busy} onClick={() => all("rejected")}>
                 Include none
-              </Button>
+              </Button>}
               <Button size="sm" variant="danger" disabled={busy} loading={pending === "discard"} onClick={discard}>
                 Discard
               </Button>
@@ -293,9 +294,9 @@ export default function BatchPage() {
       {open && items.length > 0 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+64px)] z-20 flex justify-center px-4 lg:bottom-5 lg:pl-[236px]">
           <div className="pointer-events-auto flex items-center gap-4 rounded-panel border border-line bg-surface py-2 pl-4 pr-2 shadow-pop">
-            <span className="text-small text-ink-2 tnum">
+            {items.length > 1 && <span className="text-small text-ink-2 tnum">
               {accepted} of {items.length} included
-            </span>
+            </span>}
             <Button variant="primary" loading={pending === "commit"} onClick={commit} disabled={busy || accepted === 0}>
               Add {accepted} to my tasks
             </Button>

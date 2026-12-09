@@ -46,7 +46,10 @@ struct SetupView: View {
                 }
                 ToolbarItem(placement: .principal) { LogoMark(size: 24).accessibilityHidden(true) }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Skip setup") { Task { await finish() } }.disabled(finishing)
+                    // On the last step "Go to Today" does the same.
+                    if step < steps.count - 1 {
+                        Button("Skip setup") { Task { await finish() } }.disabled(finishing)
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }

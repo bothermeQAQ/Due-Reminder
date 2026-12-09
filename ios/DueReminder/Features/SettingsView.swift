@@ -71,9 +71,16 @@ struct SettingsView: View {
                     .disabled(exporting)
                 }
                 Button("Sign out") { confirmSignOut = true }
+                    // On the button, so the iOS 26 popover points at it rather than at the top of the list.
+                    .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                        Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    } message: {
+                        Text("Reminders on this iPhone will stop.")
+                    }
             }
             if model.me?.isDemo == false {
                 Section {
+                    Button("Delete all tasks…", role: .destructive) { confirmDeleteTasks = true }
                     Button("Delete account…", role: .destructive) { confirmDelete = true }
                         .disabled(deleting)
                 }
@@ -88,11 +95,6 @@ struct SettingsView: View {
         .fileExporter(isPresented: $showExporter, document: exportFile, contentType: .json, defaultFilename: "due-reminder-export-\(Date().formatted(.iso8601.year().month().day()))") { result in
             if case .success = result { model.show("Exported") }
             exportFile = nil
-        }
-        .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
-        } message: {
-            Text("Reminders on this iPhone will stop.")
         }
         .alert("Delete all your tasks?", isPresented: $confirmDeleteTasks) {
             Button("Delete all tasks", role: .destructive) { Task { await deleteAllTasks() } }
@@ -203,19 +205,18 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func privacy(_ s: Settings) -> some View {
-        Section {
-            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true {
+        if s.capabilities.aiConfigured == true || s.allowAiProcessing == true {
+            Section {
                 Toggle("Use AI to find deadlines", isOn: binding(s.allowAiProcessing ?? false, "allowAiProcessing"))
-                Toggle("Include email I paste or upload", isOn: binding(s.allowAiForGmail ?? false, "allowAiForGmail"))
-                    .disabled(s.allowAiProcessing != true)
+                // Offered once AI is on, as on the web.
+                if s.allowAiProcessing == true {
+                    Toggle("Include email I paste or upload", isOn: binding(s.allowAiForGmail ?? false, "allowAiForGmail"))
+                }
+            } header: {
+                Text("Privacy and data")
+            } footer: {
+                Text("A third-party AI service receives syllabus and public course page text, course and term details, and your time zone. Deadlines it finds are added to your tasks. Email subject and text require the separate email permission.")
             }
-            if model.me?.isDemo == false {
-                Button("Delete all tasks…", role: .destructive) { confirmDeleteTasks = true }
-            }
-        } header: {
-            Text("Privacy and data")
-        } footer: {
-            if s.capabilities.aiConfigured == true || s.allowAiProcessing == true { Text("A third-party AI service receives syllabus and public course page text, course and term details, and your time zone. Deadlines it finds are added to your tasks. Email subject and text require the separate email permission.") }
         }
     }
 

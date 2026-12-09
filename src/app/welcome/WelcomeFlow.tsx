@@ -25,9 +25,12 @@ function Shell({ step, hidden, children, onSkipAll, onStep, busy }: { step: numb
     <div className="min-h-dvh bg-canvas">
       <header className="mx-auto flex max-w-[720px] items-center justify-between px-5 pt-6">
         <Logo />
-        <button type="button" disabled={busy} onClick={onSkipAll} className="text-small text-ink-3 hover:text-ink">
-          Skip setup
-        </button>
+        {/* On the last step the step's own button finishes setup. */}
+        {step < STEPS.length - 1 && (
+          <button type="button" disabled={busy} onClick={onSkipAll} className="text-small text-ink-3 hover:text-ink">
+            Skip setup
+          </button>
+        )}
       </header>
       <main className="mx-auto max-w-[720px] px-5 pb-20 pt-10">
         <ol className="mb-8 flex flex-wrap gap-x-4 gap-y-1 text-meta" aria-label="Setup steps">

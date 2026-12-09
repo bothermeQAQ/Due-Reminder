@@ -70,8 +70,7 @@ struct SourcesView: View {
             HStack {
                 Text(e.name).font(.headline).foregroundStyle(DR.ink)
                 Spacer()
-                let s = overall(e)
-                StatusLine(tone: s.0, text: s.1)
+                if let s = overall(e) { StatusLine(tone: s.0, text: s.1) }
             }
             .textCase(nil)
             .padding(.top, 12)
@@ -79,11 +78,14 @@ struct SourcesView: View {
         .listSectionSeparator(.hidden)
     }
 
-    private func overall(_ e: CatalogEntry) -> (StatusLine.Tone, String) {
+    /// As on the web: "Import only" where nothing syncs, and none where the buttons already say how.
+    private func overall(_ e: CatalogEntry) -> (StatusLine.Tone, String)? {
         let list = e.connections
         if e.status == "configuration_required" && list.isEmpty { return (.off, "Coming soon") }
         if list.isEmpty {
-            return ["syllabus", "class_post", "spreadsheet", "gradescope"].contains(e.kind) ? (.info, "Import") : (.off, "Not connected")
+            if ["syllabus", "gradescope"].contains(e.kind) { return (.info, "Import only") }
+            if e.kind == "web" { return (.off, "None added") }
+            return ["class_post", "spreadsheet"].contains(e.kind) ? nil : (.off, "Not connected")
         }
         if list.contains(where: { $0.status == "authorization_required" }) { return (.error, "Needs you to sign in again") }
         if list.contains(where: { $0.status == "error" }) { return (.error, "A connection is failing") }

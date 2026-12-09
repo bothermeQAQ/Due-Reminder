@@ -21,9 +21,18 @@ struct AIConsent<Content: View>: View {
             settings.aiDecisionAt == nil && settings.allowAiProcessing != true && !answered {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Use AI to find deadlines?").font(.drTitle).accessibilityAddTraits(.isHeader)
+                    // The same header as sign-in and the web.
+                    HStack(spacing: 10) {
+                        LogoMark(size: 34)
+                        Text("Due Reminder").font(.custom("DMSans-Semibold", size: 20, relativeTo: .title3)).tracking(-0.4)
+                    }
+                    .padding(.top, 18)
+                    .padding(.bottom, 14)
+                    .accessibilityElement(children: .combine)
+                    Text("Use AI to find deadlines?").font(.drTitle).tracking(-0.9).foregroundStyle(DR.ink).accessibilityAddTraits(.isHeader)
                     Text("With your permission, Due Reminder sends syllabus and public course page text, course and term details, and your time zone to a third-party AI service, and adds the deadlines it finds to your tasks.")
-                    Text("Email requires separate permission. You can change your choice in Settings.").font(.drSmall)
+                        .font(.drBody).foregroundStyle(DR.ink)
+                    Text("Email requires separate permission. You can change your choice in Settings.").font(.drSmall).foregroundStyle(DR.ink2)
                     Link("Privacy policy", destination: model.serverURL.appending(path: "privacy")).font(.drSmall)
                     if let error { Text(error).foregroundStyle(DR.danger) }
                     Button("Allow AI") { Task { await choose(true) } }.buttonStyle(.dr(.primary, full: true))
