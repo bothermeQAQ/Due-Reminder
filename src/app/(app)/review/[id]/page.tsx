@@ -36,6 +36,11 @@ function when(c: ImportItemDTO["candidate"], tz: string) {
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
+/** Why an item is here, less a reason that only repeats a "TBD" date line. */
+function reasons(c: ImportItemDTO["candidate"]) {
+  return c.dateText === "TBD" ? c.warnings.filter((w) => !w.includes("TBD")) : c.warnings;
+}
+
 type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "lateAllDay" | "allDay" | "dateStatus">>;
 
 /** A deadline as a day and an optional time, so a date with no time is never shown or saved with one. */
@@ -274,7 +279,7 @@ export default function BatchPage() {
                       {item.keepSeparate ? "Use suggested match" : "Keep as two tasks"}
                     </Button>
                   )}
-                  {c.warnings.length > 0 && <p className="mt-0.5 text-meta text-warn">{c.warnings.join(" ")}</p>}
+                  {reasons(c).length > 0 && <p className="mt-0.5 text-meta text-warn">{reasons(c).join(" ")}</p>}
                   {item.resultTaskId && (
                     <Link href={`/tasks?task=${item.resultTaskId}`} className="mt-1 inline-block text-meta text-accent-text hover:underline">
                       Open the task

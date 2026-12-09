@@ -69,7 +69,7 @@ Open your course on gradescope.com, press **⌘S / Ctrl+S**, choose "Webpage, HT
 ## 6. Syllabi and websites
 
 - **Import & review → Upload files**: PDFs (text or scanned), `.ics`, `.eml`, saved `.html` pages. Set the **reference date** for relative phrases ("next Friday") and make sure the right **term** is selected in Settings, so "Week 5" and "finals week" resolve.
-- **Integrations → Course websites & GitHub**: add a public URL or `https://github.com/<owner>/<repo>`. The first import goes to review; later changes sync automatically.
+- **Sources → Course websites and GitHub**: add a public URL or `https://github.com/<owner>/<repo>`. The first import goes to review; later changes sync automatically.
 
 ## 7. Reminders
 

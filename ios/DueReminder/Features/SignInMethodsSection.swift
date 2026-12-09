@@ -44,6 +44,13 @@ struct SignInMethodsSection: View {
                             Button("Remove") { confirmRemove = identity.provider }
                                 .buttonStyle(.borderless)
                                 .disabled(busy != nil)
+                                // On the button, so the iOS 26 popover points at it.
+                                .confirmationDialog("Remove \(Self.names[identity.provider] ?? identity.provider)?", isPresented: Binding(get: { confirmRemove == identity.provider }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
+                                    Button("Remove", role: .destructive) {
+                                        let provider = identity.provider
+                                        Task { await run(provider, "\(Self.names[provider] ?? provider) removed") { try await model.removeSignInMethod(provider) } }
+                                    }
+                                }
                         }
                     }
                 }
@@ -70,11 +77,6 @@ struct SignInMethodsSection: View {
             Text("Sign-in")
         }
         .task { await reload() }
-        .confirmationDialog("Remove \(Self.names[confirmRemove ?? ""] ?? "")?", isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
-                if let provider = confirmRemove { Task { await run(provider, "\(Self.names[provider] ?? provider) removed") { try await model.removeSignInMethod(provider) } } }
-            }
-        }
     }
 
     /// The providers this account can still add; nil when there is nothing to show.

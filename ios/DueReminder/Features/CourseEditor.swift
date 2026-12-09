@@ -89,6 +89,12 @@ struct CourseEditSheet: View {
                         }
                         Button("Merge \(course.code) into it…", role: .destructive) { confirmMerge = true }
                             .disabled(mergeInto.isEmpty || busy)
+                            // On the button, so the iOS 26 popover points at it.
+                            .confirmationDialog("Merge \(course.code) into \(others.first { $0.id == mergeInto }?.code ?? "")?", isPresented: $confirmMerge, titleVisibility: .visible) {
+                                Button("Merge", role: .destructive) { Task { await merge() } }
+                            } message: {
+                                Text("This can’t be undone.")
+                            }
                     } header: {
                         Text("Merge")
                     }
@@ -102,11 +108,6 @@ struct CourseEditSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() } else { Button("Save") { Task { await save() } } }
                 }
-            }
-            .confirmationDialog("Merge \(course.code) into \(others.first { $0.id == mergeInto }?.code ?? "")?", isPresented: $confirmMerge, titleVisibility: .visible) {
-                Button("Merge", role: .destructive) { Task { await merge() } }
-            } message: {
-                Text("This can’t be undone.")
             }
         }
         .interactiveDismissDisabled(busy)

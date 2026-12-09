@@ -16,6 +16,7 @@ describe("a changed or disputed deadline value", () => {
   });
   it("leaves other values alone", () => {
     expect(fmtChangeValue("lifecycle", "removed_at_source", "America/Los_Angeles", true, "America/Los_Angeles")).toBe("removed at source");
-    expect(fmtChangeValue("due_at", null, "America/Los_Angeles", true)).toBe("none");
+    expect(fmtChangeValue("due_at", null, "America/Los_Angeles", true)).toBe("no date");
+    expect(fmtChangeValue("submission_status", null, "America/Los_Angeles")).toBe("none");
   });
 });

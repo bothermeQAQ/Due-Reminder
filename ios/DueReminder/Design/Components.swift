@@ -110,12 +110,14 @@ struct TaskRow: View {
         if done != task.isComplete { shown.status = done ? "done" : "open" }
         let tone = shown.tone(now)
         let parts = task.dueParts(clock, now: now)
+        // Under a day heading, a date with no time says so, as on the web.
+        let noTime = mode == .time && parts.time.isEmpty && task.eventTime != nil
         let when = mode == .time
-            ? (parts.time.isEmpty ? (task.eventTime == nil ? parts.day : "") : parts.time)
+            ? (parts.time.isEmpty ? (noTime ? "No time" : parts.day) : parts.time)
             : mode == .week ? ""
             : [parts.day, parts.time].filter { !$0.isEmpty }.joined(separator: " · ")
         var pieces: [Text] = []
-        if !when.isEmpty { pieces.append(Text(when).foregroundStyle(tone.color).monospacedDigit()) }
+        if !when.isEmpty { pieces.append(Text(when).foregroundStyle(noTime ? DR.ink3 : tone.color).monospacedDigit()) }
         if let c = task.course {
             pieces.append(Text(Image(systemName: "circle.fill")).font(.system(size: 7)).foregroundStyle(DR.course(c.color)).baselineOffset(1) + Text("\u{00A0}" + c.code.replacingOccurrences(of: " ", with: "\u{00A0}")).foregroundStyle(DR.ink3))
         }

@@ -221,7 +221,7 @@ struct TodayView: View {
         if c.field == "lifecycle" { return c.newValue == "cancelled" ? "Cancelled" : c.newValue == "removed_at_source" ? "Removed at the source" : "Restored" }
         let what = c.field == "late_due_at" ? "Late deadline" : "Due date"
         let oldAllDay = c.oldAllDay == true, newAllDay = c.newAllDay == true
-        let fmt = { (s: String?, allDay: Bool) -> String in ISO.date(s).map { clock.deadline($0, allDay: allDay, zone: c.timezone, now: now) } ?? (s ?? "none") }
+        let fmt = { (s: String?, allDay: Bool) -> String in ISO.date(s).map { clock.deadline($0, allDay: allDay, zone: c.timezone, now: now) } ?? (s ?? (c.field.hasSuffix("_at") ? "no date" : "none")) }
         if c.oldValue == nil, c.newValue != nil { return "\(what) set: \(fmt(c.newValue, newAllDay))" }
         if c.newValue == nil { return "\(what) removed" }
         // A date with no time is named by its day where the task is; a stated time where the student is.

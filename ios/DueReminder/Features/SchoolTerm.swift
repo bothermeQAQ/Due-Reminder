@@ -204,14 +204,15 @@ struct SchoolTermSections: View {
                         }
                         Button(role: .destructive) { removing = t } label: { Label("Delete", systemImage: "trash") }
                     }
+                    // On the row, so the iOS 26 popover points at the term being deleted.
+                    .confirmationDialog("Delete \(t.name)?", isPresented: Binding(get: { removing?.id == t.id }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                        Button("Delete term", role: .destructive) { Task { await delete(t) } }
+                    } message: {
+                        Text("Only the term’s dates are removed. Your tasks stay.")
+                    }
             }
             Button { draft = TermDraft(clock: clock) } label: { Label("Add a term", systemImage: "plus") }
                 .sheet(item: $draft) { d in TermSheet(draft: d).environment(model) }
-                .confirmationDialog(removing.map { "Delete \($0.name)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { t in
-                    Button("Delete term", role: .destructive) { Task { await delete(t) } }
-                } message: { _ in
-                    Text("Only the term’s dates are removed. Your tasks stay.")
-                }
         } header: {
             if !model.terms.isEmpty { Text("Your terms") }
         }

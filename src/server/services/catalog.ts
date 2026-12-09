@@ -100,7 +100,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
     },
     {
       kind: "syllabus",
-      name: "Syllabus PDF",
+      name: "Syllabi",
       summary: "Extract homework, exams, projects and schedules from syllabus PDFs or text.",
       status: "not_connected",
       statusDetail: `Import-only source · ${imp("syllabus_pdf") + imp("syllabus_text")} file(s) imported · OCR ${ocr ? "available" : "unavailable on this server"}${ai.available ? " · AI assist available (opt-in)" : ""}`,
@@ -131,7 +131,7 @@ export async function getCatalog(db: DB, user: User): Promise<IntegrationCatalog
     },
     {
       kind: "web",
-      name: "Course websites & GitHub",
+      name: "Course websites and GitHub",
       summary: "Public course pages and GitHub repositories (README, schedule, assignment pages).",
       status: worst(web),
       statusDetail: web.length ? `${web.length} source${web.length > 1 ? "s" : ""} monitored for changes` : "Add a public course website or GitHub repository URL.",

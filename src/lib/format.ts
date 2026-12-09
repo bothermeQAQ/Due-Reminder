@@ -99,7 +99,7 @@ export function isoToLocalInput(iso: string | null | undefined, tz: string): str
  * `zone`, the task's own, and never with the end-of-day time it is stored at.
  */
 export function fmtChangeValue(field: string, v: string | null, tz: string, allDay = false, zone?: string | null) {
-  if (v === null) return "none";
+  if (v === null) return field.endsWith("_at") ? "no date" : "none";
   if (field.endsWith("_at") || /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDate(v, allDay && zone ? zone : tz, { allDay });
   return v.replace(/_/g, " ");
 }

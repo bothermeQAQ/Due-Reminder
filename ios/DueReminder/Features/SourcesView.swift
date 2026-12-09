@@ -47,10 +47,6 @@ struct SourcesView: View {
             }
             .environment(model)
         }
-        .confirmationDialog(removing.map { "Remove \($0.label)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { c in
-            Button("Remove, keep its tasks", role: .destructive) { Task { await remove(c, deleteData: false) } }
-            Button("Remove and delete its tasks", role: .destructive) { Task { await remove(c, deleteData: true) } }
-        }
     }
 
     @ViewBuilder private func section(_ e: CatalogEntry) -> some View {
@@ -63,6 +59,11 @@ struct SourcesView: View {
                     .contextMenu {
                         Button { Task { await sync(c) } } label: { Label("Sync now", systemImage: "arrow.clockwise") }
                         Button(role: .destructive) { removing = c } label: { Label("Remove…", systemImage: "trash") }
+                    }
+                    // On the row, so the iOS 26 popover points at the source being removed.
+                    .confirmationDialog("Remove \(c.label)?", isPresented: Binding(get: { removing?.id == c.id }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                        Button("Remove, keep its tasks", role: .destructive) { Task { await remove(c, deleteData: false) } }
+                        Button("Remove and delete its tasks", role: .destructive) { Task { await remove(c, deleteData: true) } }
                     }
             }
             if hasActions(e) { actions(e) }
@@ -235,7 +236,7 @@ struct LinkSheet: View {
                     Text(sheet ? "Share as “Anyone with the link”. Needs Title and Due date columns." : "Public pages and repositories only.")
                 }
                 if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
-                if busy { HStack { ProgressView(); Text("Reading…").foregroundStyle(DR.ink2) } }
+                if busy { HStack { ProgressView(); Text("Checking for deadlines…").foregroundStyle(DR.ink2) } }
             }
             .navigationTitle(sheet ? "Link a sheet" : "Add a website")
             .navigationBarTitleDisplayMode(.inline)
@@ -351,7 +352,7 @@ struct ImportSheet: View {
                     TextField("Course code (optional)", text: $course).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 }
                 if let error { Text(error).foregroundStyle(DR.danger).font(.drSmall) }
-                if busy { HStack { ProgressView(); Text("Reading…").foregroundStyle(DR.ink2) } }
+                if busy { HStack { ProgressView(); Text("Checking for deadlines…").foregroundStyle(DR.ink2) } }
             }
             .navigationTitle("Import")
             .navigationBarTitleDisplayMode(.inline)

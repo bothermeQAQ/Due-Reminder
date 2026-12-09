@@ -128,7 +128,7 @@ export default function CalendarPage() {
   for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
 
   const DayAgenda = (
-    <div className="mt-4 lg:mt-0" id="day-agenda" role="region" aria-labelledby="day-agenda-title" tabIndex={-1}>
+    <div className="mt-4 xl:mt-0" id="day-agenda" role="region" aria-labelledby="day-agenda-title" tabIndex={-1}>
       <h2 id="day-agenda-title" aria-live="polite" className="mb-1 border-b border-line pb-1.5 text-small font-semibold text-ink">
         {selDate.hasSame(today, "day") ? "Today" : selDate.toFormat("cccc")}
         <span className="font-normal text-ink-3"> · {selDate.toFormat("LLL d")}</span>
@@ -181,7 +181,8 @@ export default function CalendarPage() {
       {!data && !error && <Skeleton rows={6} />}
 
       {data && view === "month" && (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
+        <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-8">
+          {/* The day panel sits beside the grid only where day columns stay wide enough for titles. */}
           <div>
             {/* Weekday header */}
             <div className="grid grid-cols-7 md:grid-cols-[36px_repeat(7,minmax(0,1fr))]">

@@ -49,22 +49,20 @@ struct TaskDetailView: View {
             .background(DR.bg)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    if let c = detail?.task.course {
-                        HStack(spacing: 5) { CourseDot(color: c.color, size: 7); Text(c.code).font(.drSmall.weight(.medium)) }
-                    }
+                ToolbarItem(placement: .topBarTrailing) {
+                    menu
+                        // On the menu button, so the iOS 26 popover points at it.
+                        .confirmationDialog("Delete this task?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) {
+                                if let t = detail?.task { Task { if await model.delete(t) { dismiss() } } }
+                            }
+                        } message: {
+                            Text("It won’t come back on the next sync.")
+                        }
                 }
-                ToolbarItem(placement: .topBarTrailing) { menu }
                 ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } }
             }
             .task(id: model.revision) { await load() }
-            .confirmationDialog("Delete this task?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    if let t = detail?.task { Task { if await model.delete(t) { dismiss() } } }
-                }
-            } message: {
-                Text("It won’t come back on the next sync.")
-            }
         }
         .overlay(alignment: .bottom) { ToastView() }
         .presentationDragIndicator(.visible)
@@ -312,7 +310,7 @@ struct TaskDetailView: View {
 
     /// allDay: a deadline that is a date with no time, named by its day in `zone` (the task's).
     private func value(_ field: String, _ v: String?, _ clock: Clock, allDay: Bool = false, zone: String? = nil) -> String {
-        guard let v else { return "none" }
+        guard let v else { return field.hasSuffix("_at") ? "no date" : "none" }
         if let d = ISO.date(v) { return clock.deadline(d, allDay: allDay, zone: zone) }
         return v.replacingOccurrences(of: "_", with: " ")
     }
