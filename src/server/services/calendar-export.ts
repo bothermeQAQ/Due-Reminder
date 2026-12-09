@@ -53,6 +53,7 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
   for (const { t, code, courseName } of rows) {
     const exam = isExamLike({ type: t.type, startAt: t.startAt });
     const window = windowEnd(t) !== null;
+    if (t.dateStatus === "week_only" && !window) continue;
     const at = window ? t.startAt : exam ? t.startAt ?? t.dueAt : t.dueAt;
     if (!at) continue;
     const ev = new ICAL.Component("vevent");

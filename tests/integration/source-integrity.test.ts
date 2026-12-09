@@ -91,17 +91,27 @@ describe("Canvas removes an assignment's due date", () => {
     const user = await createUser(db);
     const originallyDue = "2026-12-04T19:00:00.000Z";
     let due: string | null = originallyDue;
+    let lock: string | null | undefined = "2026-12-05T19:00:00.000Z";
     srv = await startMockServer((req, res) => {
       const path = new URL(req.url!, srv!.url).pathname;
       const response = path.endsWith("/users/self") ? { id: "1", name: "Student" }
         : path.endsWith("/courses") ? [{ id: "1", name: "Course", course_code: "CSE 100" }]
-        : path.endsWith("/assignments") ? [{ id: "9", name: "Homework 1", due_at: due, lock_at: null, unlock_at: null, submission_types: ["online_upload"], html_url: `${srv!.url}/courses/1/assignments/9` }]
+        : path.endsWith("/assignments") ? [{ id: "9", name: "Homework 1", due_at: due, lock_at: lock, unlock_at: null, submission_types: ["online_upload"], html_url: `${srv!.url}/courses/1/assignments/9` }]
         : [];
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(response));
     });
     const [source] = await db.insert(s.integrations).values({ userId: user.id, kind: "canvas_api", label: "Canvas", status: "connected", config: { baseUrl: srv.url, mode: "token" }, secretEnc: encryptJson({ mode: "token", accessToken: "test-only" }) }).returning();
     expect((await runSync(db, source.id, user.id, "manual")).stats.created).toBe(1);
+
+    const late = async () => (await db.select().from(s.tasks).where(eq(s.tasks.userId, user.id)))[0].lateDueAt;
+    expect((await late())?.toISOString()).toBe(lock);
+    lock = undefined; // The field is absent from the JSON response.
+    await runSync(db, source.id, user.id, "auto");
+    expect((await late())?.toISOString()).toBe("2026-12-05T19:00:00.000Z");
+    lock = null; // The instructor explicitly removed the late window.
+    await runSync(db, source.id, user.id, "auto");
+    expect(await late()).toBeNull();
 
     due = null;
     expect((await runSync(db, source.id, user.id, "auto")).status).toBe("ok");

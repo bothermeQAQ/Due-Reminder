@@ -426,8 +426,10 @@ async function touchSource(tx: DB, source: TaskSource, c: Candidate, now: Date) 
     observedTitle: c.title,
     observedDueAt: d(c.dueAt),
     observedAllDay: c.dueAt ? !!c.allDay : null,
-    observedLateDueAt: d(c.lateDueAt),
-    observedLateAllDay: c.lateDueAt ? !!c.lateAllDay : null,
+    ...(c.sourceType !== "canvas_api" || c.lateDueAt !== undefined ? {
+      observedLateDueAt: d(c.lateDueAt),
+      observedLateAllDay: c.lateDueAt ? !!c.lateAllDay : null,
+    } : {}),
     observedReleaseAt: d(c.releaseAt),
     observedDateStatus: c.dateStatus,
     evidence: c.evidence,
@@ -530,6 +532,13 @@ async function recordChange(tx: DB, userId: string, task: Task, field: string, o
   });
 }
 
+async function retireDateProposal(tx: DB, task: Task, source: TaskSource, field: "due_at" | "late_due_at", now: Date) {
+  await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(and(
+    eq(taskConflicts.sourceId, source.id), eq(taskConflicts.taskId, task.id),
+    eq(taskConflicts.field, field), eq(taskConflicts.status, "pending"),
+  ));
+}
+
 async function addConflict(tx: DB, userId: string, task: Task, field: string, current: string | null, proposed: string | null, source: TaskSource, c: Candidate, reason: string, notify: boolean, precision = NO_PRECISION) {
   const allDay = { currentAllDay: current === null ? null : precision.old, proposedAllDay: proposed === null ? null : precision.new };
   const existing = await tx
@@ -604,6 +613,14 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   let incomingDue = d(c.dueAt);
   if (incomingDue && c.inheritTime && task.dueAt && !task.allDay) incomingDue = applyInheritedTime(incomingDue, task.dueAt, tz);
   const observationChanged = !knownSource || !sameInstant(source.observedDueAt, d(c.dueAt)) || source.removedAt !== null;
+  const withdrawnDue = !incomingDue && (
+    (c.dateStatus === "week_only" && c.startAt && c.endAt) ||
+    (c.dateStatus === "tbd" && STRUCTURED_SOURCES.includes(c.sourceType))
+  );
+  const confirmsCurrentDue = incomingDue && sameInstant(incomingDue, task.dueAt);
+  if (knownSource && source.observedDueAt && observationChanged && (confirmsCurrentDue || withdrawnDue)) {
+    await retireDateProposal(tx, task, source, "due_at", now);
+  }
   // Whether the announcement that set this deadline moved it away from the date now coming in.
   const supersededByAnnouncement =
     !!incomingDue && !!owner && !!task.dueAt && !sameInstant(task.dueAt, incomingDue) && MESSAGE_SOURCES.includes(owner.sourceType as SourceType) &&
@@ -635,10 +652,6 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     patch.dueAt = null;
     patch.dateStatus = "tbd";
     patch.dateText = c.dateText ?? null;
-    if (!c.lateDueAt && source.observedLateDueAt && !(await lateEditedByStudent(tx, task.id, sources))) {
-      patch.lateDueAt = null;
-      patch.lateAllDay = false;
-    }
     await recordChange(tx, userId, task, "due_at", old.toISOString(), null, source, c, now, { old: task.allDay, new: null });
     out.applied.push(`due date removed (was ${fmtDue(old, tz, task.allDay)})`);
     if (opts.notify && task.status !== "done") {
@@ -722,6 +735,23 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
 
   // ── Late due date ──
   const incomingLate = d(c.lateDueAt);
+  const withdrewLate = source.observedLateDueAt && (c.sourceType === "canvas_api"
+    ? c.lateDueAt === null
+    : patch.dueAt === null && patch.dateStatus === "tbd" && !incomingLate);
+  if (withdrewLate) {
+    await retireDateProposal(tx, task, source, "late_due_at", now);
+    if (task.lateDueAt && sameInstant(task.lateDueAt, source.observedLateDueAt) &&
+      !sources.some(s => s.id !== source.id && !s.removedAt && s.sourceType !== "manual" && sameInstant(s.observedLateDueAt, task.lateDueAt)) &&
+      !(await lateEditedByStudent(tx, task.id, sources))) {
+      patch.lateDueAt = null;
+      patch.lateAllDay = false;
+      await recordChange(tx, userId, task, "late_due_at", task.lateDueAt.toISOString(), null, source, c, now, { old: task.lateAllDay, new: null });
+      out.applied.push("late deadline removed");
+    }
+  }
+  if (knownSource && incomingLate && sameInstant(task.lateDueAt, incomingLate) && !sameInstant(source.observedLateDueAt, incomingLate)) {
+    await retireDateProposal(tx, task, source, "late_due_at", now);
+  }
   if (incomingLate && !sameInstant(task.lateDueAt, incomingLate)) {
     const lateObsChanged = !knownSource || !sameInstant(source.observedLateDueAt, incomingLate);
     const inAuth = SOURCE_AUTHORITY[c.sourceType];

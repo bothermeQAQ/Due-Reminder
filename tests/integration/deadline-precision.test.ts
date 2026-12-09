@@ -114,6 +114,16 @@ describe("conflicts", () => {
     expect(note.body).not.toContain("11:59");
   });
 
+  it("retires an obsolete proposal when the source returns to the student's date", async () => {
+    await disputed();
+    const [old] = await listPendingConflicts(db, user.id);
+    const dueAt = "2026-12-10T01:00:00.000Z";
+    await ingestCandidates(db, user.id, [page({ dueAt, allDay: false, dateStatus: "confirmed" })]);
+    expect(await listPendingConflicts(db, user.id)).toEqual([]);
+    await expect(resolveConflict(db, user.id, old.id, true)).rejects.toThrow("Already resolved");
+    expect((await only()).dueAt?.toISOString()).toBe(dueAt);
+  });
+
   it("accepting a date-only proposal makes the deadline a date, and history says so", async () => {
     const id = await disputed();
     const [c] = await listPendingConflicts(db, user.id);
@@ -137,6 +147,13 @@ describe("conflicts", () => {
 });
 
 describe("week-only tasks", () => {
+  it("does not export an incomplete exam week as an appointment on its first day", async () => {
+    await ingestCandidates(db, user.id, [page({ type: "final", dateStatus: "week_only", dueAt: null, startAt: WED, endAt: null })]);
+    expect((await only()).startAt).toEqual(new Date(WED));
+    expect(eventTime(await only())).toBeNull();
+    expect(await buildCalendar(db, user.id, new Date(WED))).not.toContain("BEGIN:VEVENT");
+  });
+
   it("includes overlapping weeks in calendar queries without inventing an exam time", async () => {
     await ingestCandidates(db, user.id, [page({ type: "final", dueAt: null, startAt: WED, endAt: FRI, dateStatus: "week_only" })]);
     const [exam] = await listTasks(db, user.id, { from: THU, to: THU });

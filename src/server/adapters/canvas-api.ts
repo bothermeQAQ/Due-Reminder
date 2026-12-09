@@ -147,6 +147,12 @@ interface CanvasSubmission {
   missing?: boolean;
   excused?: boolean | null;
 }
+// Missing fields in a partial response do not withdraw a previously observed late window.
+function canvasLateDeadline(due: string | null | undefined, lock: string | null | undefined) {
+  if (due === undefined || lock === undefined) return undefined;
+  return lock && due && Date.parse(lock) > Date.parse(due) ? lock : null;
+}
+
 interface CanvasAssignment {
   id: string;
   name: string;
@@ -292,7 +298,7 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
         // Undated items with no deliverable-like name ("Roll Call Attendance") are not deadlines.
         if (!a.due_at && inferred === "other" && !isQuiz) continue;
         const type: TaskType = inferred === "other" ? (isQuiz ? "quiz" : "assignment") : inferred;
-        const lockAfterDue = a.lock_at && a.due_at && new Date(a.lock_at) > new Date(a.due_at) ? a.lock_at : null;
+        const lockAfterDue = canvasLateDeadline(a.due_at, a.lock_at);
         const crossKeys = [`canvas:${host}:assignment:${a.id}`];
         const gsId = extUrl.match(/gradescope\.com\/courses\/\d+\/assignments\/(\d+)/)?.[1];
         if (gsId) crossKeys.push(`gradescope:assignment:${gsId}`);
@@ -336,7 +342,7 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
             title: q.title,
             type: "quiz",
             dueAt: q.due_at,
-            lateDueAt: q.lock_at && q.due_at && new Date(q.lock_at) > new Date(q.due_at) ? q.lock_at : null,
+            lateDueAt: canvasLateDeadline(q.due_at, q.lock_at),
             releaseAt: q.unlock_at,
             timezone: opts.timezone,
             dateStatus: q.due_at ? "confirmed" : "tbd",

@@ -215,3 +215,41 @@ it("asks before replacing a student's late deadline and follows their decision",
   await ingestCandidates(db, userId, [original]);
   expect((await only()).lateDueAt?.toISOString()).toBe(LATE);
 });
+
+describe("Canvas removes a late window", () => {
+  const canvas = (over: Partial<Candidate> = {}) => page({ sourceType: "canvas_api", ...over });
+
+  it("keeps the regular deadline, removes the late date once, and stops advertising it in the calendar", async () => {
+    await ingestCandidates(db, userId, [canvas()]);
+    await ingestCandidates(db, userId, [canvas({ lateDueAt: undefined })]);
+    expect((await only()).lateDueAt?.toISOString()).toBe(LATE);
+    const removed = canvas({ lateDueAt: null });
+    await ingestCandidates(db, userId, [removed]);
+    await ingestCandidates(db, userId, [removed]);
+    const task = await only();
+    expect(task).toMatchObject({ dueAt: new Date(DUE), lateDueAt: null, lateAllDay: false });
+    const changes = (await getTaskDetail(db, userId, task.id)).changes;
+    expect(changes.filter(c => c.field === "late_due_at" && c.newValue === null)).toHaveLength(1);
+    expect(await buildCalendar(db, userId, new Date(DUE))).not.toContain("Late submissions until");
+  });
+
+  it("withdraws a pending proposal without changing the student's own date", async () => {
+    await ingestCandidates(db, userId, [canvas()]);
+    const id = (await only()).id;
+    await updateTask(db, userId, id, { lateDueAt: DUE });
+    await ingestCandidates(db, userId, [canvas({ lateDueAt: "2026-12-13T05:00:00.000Z" })]);
+    const [conflict] = (await getTaskDetail(db, userId, id)).conflicts;
+    expect(conflict.status).toBe("pending");
+    await ingestCandidates(db, userId, [canvas({ lateDueAt: null })]);
+    expect((await only()).lateDueAt?.toISOString()).toBe(DUE);
+    await expect(resolveConflict(db, userId, conflict.id, true)).rejects.toThrow("Already resolved");
+  });
+
+  it("keeps a late date still reported by a second active source", async () => {
+    await ingestCandidates(db, userId, [canvas()]);
+    const { id } = await only();
+    await ingestCandidates(db, userId, [page()], { forceTaskIds: { 0: id } });
+    await ingestCandidates(db, userId, [canvas({ lateDueAt: null, dueAt: null, dateStatus: "tbd" })]);
+    expect((await only()).lateDueAt?.toISOString()).toBe(LATE);
+  });
+});
