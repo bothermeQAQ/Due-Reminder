@@ -20,6 +20,7 @@ import { z } from "zod";
 import type { DB } from "../db/client";
 import { importBatches, importItems, integrations, userSettings, type ImportBatch, type ImportItem } from "../db/schema";
 import { ApiError } from "../errors";
+import { isExamLike } from "@/lib/task-rules";
 import { linkedExamTimes } from "../core/exam-times";
 import { extractNumber } from "../core/normalize";
 import { candidateSchema, DATE_STATUSES, TASK_TYPES, type Candidate, type SourceType } from "../core/types";
@@ -339,15 +340,19 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
     // having said that (so an unchanged page doesn't "change" the date back), and the student's
     // date is theirs: a later real change at the source becomes a question, not an overwrite.
     const lateAllDay = patch.lateDueAt !== undefined ? !!patch.lateDueAt && !!patch.lateAllDay : !!c.lateAllDay;
-    if (datesDiffer(c, { ...c, ...patch, lateAllDay })) {
+    // Review edits the start when an exam has only a start. A separate hand-in time stays independent.
+    const startOnly = !c.dueAt && c.startAt && c.dateStatus !== "week_only" && isExamLike({ type: c.type, startAt: c.startAt });
+    const previousDate = startOnly ? c.startAt : c.dueAt;
+    const movesDate = patch.dueAt !== undefined && !sameValue(previousDate, patch.dueAt);
+    if (movesDate || datesDiffer(c, { ...c, ...patch, lateAllDay })) {
       c.sourceDates ??= { dueAt: c.dueAt ?? null, allDay: !!c.allDay, startAt: c.startAt ?? null, lateDueAt: c.lateDueAt ?? null, lateAllDay: !!c.lateAllDay, releaseAt: c.releaseAt ?? null, dateStatus: c.dateStatus };
     }
-    if (patch.dueAt !== undefined && !sameValue(c.dueAt, patch.dueAt)) {
+    if (patch.dueAt !== undefined && movesDate) {
       if (c.dateStatus === "week_only" && patch.dueAt) {
         c.startAt = null;
         c.endAt = null;
-      } else if (c.startAt && c.dueAt) {
-        const exam = { type: c.type, startAt: new Date(c.startAt), dueAt: new Date(c.dueAt),
+      } else if (c.startAt && previousDate) {
+        const exam = { type: c.type, startAt: new Date(c.startAt), dueAt: new Date(previousDate),
           endAt: c.endAt && c.timezone ? new Date(c.endAt) : null, timezone: c.timezone ?? "UTC" };
         const linked = linkedExamTimes(exam, patch.dueAt ? new Date(patch.dueAt) : null, patch.allDay ?? !!c.allDay);
         if ("startAt" in linked) {

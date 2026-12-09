@@ -144,7 +144,10 @@ test("a syllabus is added at once; only a date it leaves open waits in Review, a
   await startDemo(page);
   // A week stays a week: added, with no made-up day.
   await page.goto("/tasks?status=all");
-  await expect(page.locator("li[data-task-id]").filter({ hasText: "Project Proposal" })).toContainText("Week 5");
+  const proposal = page.locator("li[data-task-id]").filter({ hasText: "Project Proposal" });
+  await expect(proposal).toContainText("Day not announced");
+  await page.getByLabel("Group by").selectOption("none");
+  await expect(proposal).toContainText("Week 5");
   await page.goto("/review");
   await page.getByRole("link", { name: /SAMPLE-data101-syllabus\.pdf/ }).click();
   await expect(page.getByText("Exam 2", { exact: true })).toBeVisible();

@@ -82,11 +82,15 @@ export function taskWhen(t: TaskDTO, tz: string): string {
   return t.dateText ?? "Date TBD";
 }
 
-/** datetime-local value (in tz) → ISO UTC */
-export function localInputToIso(v: string, tz: string): string | null {
-  if (!v) return null;
-  const d = DateTime.fromISO(v, { zone: tz });
-  return d.isValid ? d.toUTC().toISO() : null;
+/** A stated clock uses the account zone. A date alone uses the course day. */
+export function editedDeadlineIso(day: string, time: string, accountZone: string, courseZone: string, dayStart = false): string | null {
+  if (!day) return null;
+  const at = DateTime.fromISO(`${day}T${time || (dayStart ? "00:00" : "23:59")}`, { zone: time ? accountZone : courseZone });
+  return at.isValid ? at.toUTC().toISO() : null;
+}
+
+export function reviewWarnings(dateLine: string, warnings: string[]) {
+  return dateLine === "TBD" ? warnings.filter(w => w !== "Date marked TBD/TBA in the source.") : warnings;
 }
 
 export function isoToLocalInput(iso: string | null | undefined, tz: string): string {

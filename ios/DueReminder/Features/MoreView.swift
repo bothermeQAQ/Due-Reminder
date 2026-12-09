@@ -231,7 +231,7 @@ struct ReviewBatchView: View {
                         .padding(.leading, 10)
                         .overlay(alignment: .leading) { Rectangle().fill(DR.lineStrong.opacity(0.6)).frame(width: 2) }
                     // Less a reason that only repeats a "TBD" date line, as on the web.
-                    ForEach(c.warnings.filter { c.dateText != "TBD" || !$0.contains("TBD") }, id: \.self) { w in Text(w).font(.drMeta).foregroundStyle(DR.warn) }
+                    ForEach(c.warnings.filter { when != "TBD" || $0 != "Date marked TBD/TBA in the source." }, id: \.self) { w in Text(w).font(.drMeta).foregroundStyle(DR.warn) }
                     Text([on ? (action?.0 ?? item.previewNote) : "Not included", c.page.map { "Page \($0)" }, "\(Int((c.confidence * 100).rounded()))% sure"].compactMap { $0 }.joined(separator: " · "))
                         .font(.drMeta).foregroundStyle(on ? (action?.1 ?? DR.ink3) : DR.ink3)
                 }

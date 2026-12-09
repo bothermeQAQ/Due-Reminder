@@ -4,7 +4,8 @@ import { useParams, useRouter } from "next/navigation";
 import { DateTime } from "luxon";
 import { useRef, useState } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
-import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, localInputToIso, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
+import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, editedDeadlineIso, reviewWarnings, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
+import { isExamLike } from "@/lib/task-rules";
 import type { ImportBatchDTO, ImportItemDTO, TaskType } from "@/lib/types";
 import { Button, Dialog, Empty, ErrorText, Field, Input, Note, PageTitle, Select, Skeleton, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
@@ -36,11 +37,6 @@ function when(c: ImportItemDTO["candidate"], tz: string) {
   return c.dateText ?? DATE_STATUS_LABEL[c.dateStatus];
 }
 
-/** Why an item is here, less a reason that only repeats a "TBD" date line. */
-function reasons(c: ImportItemDTO["candidate"]) {
-  return c.dateText === "TBD" ? c.warnings.filter((w) => !w.includes("TBD")) : c.warnings;
-}
-
 type EditFields = Pick<ImportItemDTO["candidate"], "title" | "type" | "courseCode"> & Partial<Pick<ImportItemDTO["candidate"], "dueAt" | "lateDueAt" | "lateAllDay" | "allDay" | "dateStatus">>;
 
 /** A deadline as a day and an optional time, so a date with no time is never shown or saved with one. */
@@ -49,7 +45,6 @@ const toDayTime = (iso: string | null | undefined, tz: string, allDay?: boolean)
   const v = isoToLocalInput(iso, tz);
   return { day: v.slice(0, 10), time: allDay ? "" : v.slice(11) };
 };
-const fromDayTime = (v: DayTime, tz: string) => (v.day ? localInputToIso(`${v.day}T${v.time || "23:59"}`, tz) : null);
 const sameDayTime = (a: DayTime, b: DayTime) => a.day === b.day && a.time === b.time;
 
 function DayTimeInput({ id, label, disabled, value, onChange }: { id: string; label: string; disabled: boolean; value: DayTime; onChange: (v: DayTime) => void }) {
@@ -74,7 +69,8 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
   const [courseCode, setCourseCode] = useState(c.courseCode ?? "");
   const dueZone = zoneOf(c, tz, c.allDay);
   const lateZone = zoneOf(c, tz, c.lateAllDay);
-  const due0 = toDayTime(c.dueAt, dueZone, c.allDay);
+  const displayedDue = c.dueAt ?? (c.dateStatus !== "week_only" && isExamLike(c) ? c.startAt : null);
+  const due0 = toDayTime(displayedDue, dueZone, c.allDay);
   const late0 = toDayTime(c.lateDueAt, lateZone, c.lateAllDay);
   const [due, setDue] = useState(due0);
   const [late, setLate] = useState(late0);
@@ -87,8 +83,8 @@ function EditItem({ item, tz, busy, onSave, onClose }: {
         setErr(null);
         void onSave({
           title, type, courseCode: courseCode || null,
-          ...(sameDayTime(due, due0) ? {} : { dueAt: fromDayTime(due, zoneOf(c, tz, !due.time)), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
-          ...(sameDayTime(late, late0) ? {} : { lateDueAt: fromDayTime(late, zoneOf(c, tz, !late.time)), lateAllDay: !!late.day && !late.time }),
+          ...(sameDayTime(due, due0) ? {} : { dueAt: editedDeadlineIso(due.day, due.time, tz, c.timezone || tz, isExamLike({ type, startAt: c.startAt })), allDay: !!due.day && !due.time, ...(due.day && { dateStatus: due.time ? "confirmed" : "time_assumed" }) }),
+          ...(sameDayTime(late, late0) ? {} : { lateDueAt: editedDeadlineIso(late.day, late.time, tz, c.timezone || tz), lateAllDay: !!late.day && !late.time }),
         }, setErr);
       }}
     >
@@ -242,6 +238,8 @@ export default function BatchPage() {
         <ul className="border-t border-line">
           {items.map((item) => {
             const c = item.candidate;
+            const dateLine = when(c, tz);
+            const warnings = reviewWarnings(dateLine, c.warnings);
             const act = ACTION[item.previewAction ?? "create"] ?? ACTION.create;
             const on = item.decision === "accepted";
             const showAction = on && b.status !== "discarded";
@@ -257,7 +255,7 @@ export default function BatchPage() {
                     </span>
                   </div>
                   <p className={cn("mt-0.5 text-small tnum", vague ? "text-warn" : "text-ink-2")}>
-                    {when(c, tz)}
+                    {dateLine}
                     {c.lateDueAt && ` · late until ${fmtDate(c.lateDueAt, zoneOf(c, tz, c.lateAllDay), { allDay: c.lateAllDay })}`}
                   </p>
                   <blockquote className="mt-1.5 border-l-2 border-line-strong pl-2.5 text-small leading-relaxed text-ink-3">
@@ -279,7 +277,7 @@ export default function BatchPage() {
                       {item.keepSeparate ? "Use suggested match" : "Keep as two tasks"}
                     </Button>
                   )}
-                  {reasons(c).length > 0 && <p className="mt-0.5 text-meta text-warn">{reasons(c).join(" ")}</p>}
+                  {warnings.length > 0 && <p className="mt-0.5 text-meta text-warn">{warnings.join(" ")}</p>}
                   {item.resultTaskId && (
                     <Link href={`/tasks?task=${item.resultTaskId}`} className="mt-1 inline-block text-meta text-accent-text hover:underline">
                       Open the task

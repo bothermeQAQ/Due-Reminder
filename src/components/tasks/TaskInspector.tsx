@@ -5,7 +5,7 @@ import { DateTime } from "luxon";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { SourceIcon } from "@/components/ui/SourceIcon";
-import { fmtChangeValue, fmtDate, relative, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
+import { editedDeadlineIso, fmtChangeValue, fmtDate, relative, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
 import { eventIso, windowStartIso, isComplete, isExamLike, isSubmitted } from "@/lib/tasks";
 import type { SourceDTO, TaskDetailDTO, TaskType } from "@/lib/types";
 import { Button, CourseDot, ErrorText, IconButton, Menu, Note, Segmented, Select, Sheet, Skeleton, cn, useToast } from "@/components/ui";
@@ -72,9 +72,8 @@ function DateTimeEdit({
       if (!value || day !== savedDate) return; // Wait for a time on the new day.
       setDate("");
     } else if (day) {
-      const at = DateTime.fromISO(`${day}T${clock || (dayStart ? "00:00" : "23:59")}`, { zone: clock ? tz : dateZone });
-      if (!at.isValid) return;
-      iso = at.toUTC().toISO();
+      iso = editedDeadlineIso(day, clock, tz, dateZone, dayStart);
+      if (!iso) return;
     } else if (!allowClear) {
       setDate(savedDate);
       setTime(savedTime);

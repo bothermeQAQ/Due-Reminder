@@ -194,15 +194,15 @@ describe("exam changes reach the calendar and reminder clock", () => {
     startAt: WED, dueAt: WED, endAt: new Date(Date.parse(WED) + 3_600_000).toISOString(), ...over,
   });
 
-  it("applies a date corrected in Review to the reminder clock and retains the source reading", async () => {
-    const batch = await createBatch(db, user.id, { sourceType: "canvas_api", label: "Midterm", candidates: [exam()] });
+  it.each([WED, null])("moves the reminder clock in Review and keeps the source deadline (%s)", async (dueAt) => {
+    const batch = await createBatch(db, user.id, { sourceType: "canvas_api", label: "Midterm", candidates: [exam({ dueAt })] });
     const [item] = (await getBatch(db, user.id, batch)).items!;
     await updateItem(db, user.id, batch, item.id, { dueAt: THU });
     await commitBatch(db, user.id, batch);
     const t = await only();
     expect(t).toMatchObject({ startAt: new Date(THU), endAt: null, dueLockedByUser: true });
     expect(eventTime(t)).toBe(Date.parse(THU));
-    expect((await getTaskDetail(db, user.id, t.id)).sources[0].observedDueAt).toBe(WED);
+    expect((await getTaskDetail(db, user.id, t.id)).sources[0].observedDueAt).toBe(dueAt);
   });
 
   it("keeps a time explicitly chosen in Review even when it matches the assumed end of day", async () => {
