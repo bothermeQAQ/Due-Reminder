@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Due Reminder · every course deadline in one place</title>
 <meta name="description" content="Due Reminder collects deadlines from Canvas, Gradescope, syllabi, course websites, GitHub, spreadsheets and instructor emails into one list, with the source of every date.">
+<link rel="canonical" href="https://bothermeqaq.github.io/Due-Reminder/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bothermeqaq.github.io/Due-Reminder/">
+<meta property="og:title" content="How Due Reminder tracks changes across Canvas, syllabi and GitHub">
+<meta property="og:description" content="See a worked example of a changed assignment, the source history, and how the free student planner handles incomplete dates.">
+<meta property="og:image" content="https://bothermeqaq.github.io/Due-Reminder/assets/history.png">
+<meta property="og:image:alt" content="An instructor extends Homework 3 by one day in Due Reminder.">
 <link rel="icon" href="assets/favicon.png">
 <style>
   :root {
@@ -112,12 +119,14 @@
 
 <section id="try-it">
   <div class="wrap">
-    <h2>Try it in two minutes</h2>
-    <p>This example uses the public repository of the course this project was built for.</p>
+    <h2>Check a changed deadline</h2>
+    <p>Open the <a href="https://due-reminder.onrender.com/#agenda">interactive sample</a> and select Problem Set 5 to compare the original Canvas deadline with the instructor's update. No account is required.</p>
+    <h3>Import a public GitHub course schedule</h3>
+    <p>This example uses a past course. Its deadlines are in December 2026 or earlier.</p>
     <ol class="steps">
       <li>Open <a href="https://due-reminder.onrender.com">due-reminder.onrender.com</a> and sign in, or create an account. In setup, pick your school and term, or choose <em>Skip setup</em>.</li>
       <li>Go to <b>Sources</b> and find <b>Course websites and GitHub</b>. Paste <code>https://github.com/dsc-courses/dsc190-tools-2026-fa</code> and choose <b>Add</b>.</li>
-      <li>The eight assignments, eight weekly quizzes and the final project appear in Today, Upcoming and Calendar right away, in the course's time zone, and the course is created for you. The final project's page gives a date but no time, so it's added as <i>Wed Dec 9</i> with no time and its late deadline.</li>
+      <li>In <b>Calendar</b>, go to December 2026. The final project's page gives a date but no time, so the project is shown on <i>Wed Dec 9</i> with its late deadline.</li>
       <li>Open any task to see the line its date came from. The repository is checked again for changes.</li>
     </ol>
     <figure>
@@ -176,7 +185,7 @@
   <div class="wrap split">
     <div>
       <h2>iPhone and iPad</h2>
-      <p>A native SwiftUI app uses the same account and server: Today, Upcoming, Calendar, Tasks, Review and Sources, with reminders scheduled on the device. It's free on the <a href="https://apps.apple.com/us/app/due-reminder-class-deadlines/id6842716182">App Store</a> for iOS and iPadOS 17 or later. It was approved and released on December 5, 2026.</p>
+      <p>Use the same account on the web, iPhone and iPad. The app schedules reminders on the device. It's free on the <a href="https://apps.apple.com/us/app/due-reminder-class-deadlines/id6842716182">App Store</a> for iOS and iPadOS 17 or later. Version 1.2 was released on December 7, 2026.</p>
       <p>The source is in <a href="https://github.com/bothermeQAQ/Due-Reminder/tree/main/ios"><code>ios/</code></a>.</p>
     </div>
     <figure>

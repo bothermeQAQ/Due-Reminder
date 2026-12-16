@@ -10,9 +10,12 @@ import { SourceIcon } from "@/components/ui/SourceIcon";
 import { currentUser } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { googleOAuthConfig } from "@/server/adapters/gmail";
-import { emailConfigured, pushConfigured } from "@/server/notifications/channels";
+import { pushConfigured } from "@/server/notifications/channels";
+import { webSignup } from "@/server/auth/web-signup";
+import { appSchema, guidePath, pilotContact, publicMetadata, storeURL } from "@/server/public-site";
 
 export const dynamic = "force-dynamic";
+export const generateMetadata = () => publicMetadata("/");
 
 const sources = [
   { name: "Canvas", icon: "canvas", summary: "Assignments, quizzes and exams from your calendar feed.", detail: "Paste your private Calendar Feed link once. It keeps syncing." },
@@ -31,9 +34,11 @@ export default async function Home() {
   // Promise only what this server can do.
   const gmail = !!googleOAuthConfig();
   const shown = sources.filter((s) => s.icon !== "gmail" || gmail);
-  const channels = [emailConfigured() && "email", pushConfigured() && "browser push"].filter(Boolean) as string[];
+  const { mail, available } = webSignup();
+  const channels = [mail && "email", pushConfigured() && "browser push"].filter(Boolean);
   return (
     <div className="landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(appSchema()).replace(/</g, "\\u003c") }} />
       <header className="site-header page-width">
         <Link href="/" aria-label="Due Reminder home"><Logo size={31} /></Link>
         <nav className="hidden items-center gap-7 text-body text-ink-2 md:flex" aria-label="On this page">
@@ -41,7 +46,7 @@ export default async function Home() {
         </nav>
         <nav aria-label="Account" className="ml-auto flex items-center gap-2 md:ml-0">
           <Link href="/login" className={buttonClass("ghost")}>Sign in</Link>
-          <Link href="/signup" className={buttonClass("primary")}>Create account</Link>
+          {available && <Link href="/signup" className={buttonClass("primary")}>Create account</Link>}
         </nav>
       </header>
       <main>
@@ -49,9 +54,10 @@ export default async function Home() {
           <section className="hero-intro">
             <div className="hero-copy">
               <h1>Stop chasing deadlines <span className="hero-phrase">across six tabs.</span></h1>
-              <p>One list for assignments and exams from course platforms, class announcements and shared schedules. When a deadline moves, see who changed it.</p>
+              <p>Due Reminder is a free student planner for the web, iPhone and iPad. Keep assignments and exams from Canvas, syllabus PDFs, GitHub and course sites together. When a date changes, check the original source.</p>
               <div className="hero-actions">
-                <a className={buttonClass("secondary")} href="https://apps.apple.com/app/id6842716182">Get the iPhone and iPad app</a>
+                <a className={buttonClass("primary")} href="#agenda">Try the sample</a>
+                <a className={buttonClass("secondary")} href={storeURL}>Get the iPhone and iPad app</a>
               </div>
             </div>
             <SourceTree />
@@ -61,6 +67,8 @@ export default async function Home() {
             <div><h2 id="changes-title">One assignment.<br />Two different dates.</h2>
               <p>Canvas says Tuesday. Your professor gives you until Wednesday. Both dates stay with the assignment.</p>
               <p>When the new date is unclear, you decide in Review.</p>
+              <p><Link className="text-accent-text underline underline-offset-4" href={guidePath}>How to check Canvas deadlines against a syllabus</Link></p>
+              {pilotContact() && <p><Link className="text-accent-text underline underline-offset-4" href={guidePath + "#session"}>One-to-one deadline check · US$15</Link></p>}
             </div>
             <div className="evidence-example">
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h3>Problem Set 5</h3><span className="text-meta text-ink-3">MGT 71</span></div>
@@ -90,7 +98,7 @@ export default async function Home() {
           <div className="page-width feature-section">
             <div>
               <h2>Reminders after you close the tab.</h2>
-              <p>{channels.length ? `Choose ${channels.join(", ")} or a morning digest.` : "On iPhone, they arrive with the app closed."} Completed tasks stop sending reminders.</p>
+              <p>{channels.length ? `Get reminders by ${channels.join(" or ")} or choose a morning digest.` : "On iPhone, they arrive with the app closed."} Completed tasks stop sending reminders.</p>
             </div>
             <Phones />
           </div>
@@ -104,8 +112,10 @@ export default async function Home() {
           </dl>
         </section>
         <section className="page-width final-invitation">
-          <div><h2>Start with your own courses.</h2><p>Connect a Canvas feed or bring in your first syllabus.</p></div>
-          <Link href="/signup" className={buttonClass("primary")}>Create account</Link>
+          <div><h2>Start with your own courses.</h2><p>{available ? "Connect a Canvas feed or bring in your first syllabus." : "Compare your Canvas dates with a syllabus offline."}</p></div>
+          {available
+            ? <Link href="/signup" className={buttonClass("primary")}>Create account</Link>
+            : <Link href={guidePath} className={buttonClass("primary")}>Get the free worksheet</Link>}
         </section>
       </main>
       <footer className="page-width flex flex-wrap items-center justify-between gap-3 pb-8 text-small text-ink-3">

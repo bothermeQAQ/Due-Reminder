@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Course deadline check · Due Reminder</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; padding: 32px 22px; max-width: 850px; color: #282a38; background: white; font: 16px/1.4 system-ui, sans-serif }
+  header, footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; color: #356675 }
+  header { border-bottom: 2px solid #386a78; padding-bottom: 12px; font-weight: 650; letter-spacing: -.025em }
+  h1 { margin: 18px 0 4px; font-size: clamp(28px, 4vw, 38px); letter-spacing: -.035em; line-height: 1.1 }
+  p { margin: 10px 0 18px; color: #494f5d }
+  strong, footer { font-size: 14px }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px }
+  [role=textbox] { display: block; overflow-wrap: anywhere; margin-top: 3px; min-height: 2.2em; padding: 5px 8px; background: #f4f9fa; border-radius: 6px 6px 0 0; border-bottom: 1px solid #637f85; color: #282a38; font-weight: 450 }
+  [role=textbox]:focus { outline: 2px solid #386a78; outline-offset: 1px }
+  [role=textbox]:empty::before { content: attr(data-hint); color: #5b6070; font-weight: 400 }
+  [role=textbox].result { background: #fbf2f7; border-color: #965d7f }
+  section { margin-top: 22px; border-top: 1px solid #9dbcc1; break-inside: avoid }
+  h2 { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; color: #965d7f; margin: 10px 0 6px; font-size: 18px }
+  h2 span { font-weight: 650 }
+  footer { margin-top: 22px }
+  @media screen and (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr) } }
+  @page { margin: 14mm }
+  @media print {
+    body { max-width: none; padding: 0; font-size: 10pt }
+    strong, footer { font-size: 9pt }
+    h1 { font-size: 20pt }
+    h2 { margin: 4px 0; font-size: 11pt }
+    section, footer { margin-top: 11pt }
+    .grid { gap: 4pt 13pt }
+    [role=textbox] { padding: 3pt; margin: 0; min-height: 24pt; background: white }
+    .screen { display: none }
+  }
+</style>
+</head>
+<body spellcheck="false">
+<header><span>Due Reminder</span><span>Course check · 3 deadlines</span></header>
+<main>
+  <h1>Which date applies?</h1>
+  <p>Keep due dates separate from late submission cutoffs. Copy the time zone and section. If the time is missing, leave it open.</p>
+  <p class="screen">Type in the shaded spaces. Use Print to save a PDF before closing. This sheet works offline and does not save your entries. Keep private calendar links out of it.</p>
+  <div class="grid">
+    <div><strong>Course and section</strong><div contenteditable="plaintext-only" role="textbox" aria-label="Course and section"></div></div>
+    <div><strong>Term and course time zone</strong><div contenteditable="plaintext-only" role="textbox" aria-label="Term and course time zone"></div></div>
+  </div>
+  <section aria-label="Assignment 1">
+    <h2>01 <span contenteditable="plaintext-only" role="textbox" aria-label="Assignment 1 name" data-hint="Assignment or exam"></span></h2>
+    <div class="grid">
+      <div><strong>Canvas due date</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Canvas due date, item 1"></div></div>
+      <div><strong>Syllabus date or week</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Syllabus date or week, item 1"></div></div>
+      <div><strong>Latest update and who it covers</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Latest update and who it covers, item 1"></div></div>
+      <div><strong>Confirmed deadline or question</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Confirmed deadline or question, item 1" class="result"></div></div>
+    </div>
+  </section>
+  <section aria-label="Assignment 2">
+    <h2>02 <span contenteditable="plaintext-only" role="textbox" aria-label="Assignment 2 name" data-hint="Assignment or exam"></span></h2>
+    <div class="grid">
+      <div><strong>Canvas due date</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Canvas due date, item 2"></div></div>
+      <div><strong>Syllabus date or week</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Syllabus date or week, item 2"></div></div>
+      <div><strong>Latest update and who it covers</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Latest update and who it covers, item 2"></div></div>
+      <div><strong>Confirmed deadline or question</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Confirmed deadline or question, item 2" class="result"></div></div>
+    </div>
+  </section>
+  <section aria-label="Assignment 3">
+    <h2>03 <span contenteditable="plaintext-only" role="textbox" aria-label="Assignment 3 name" data-hint="Assignment or exam"></span></h2>
+    <div class="grid">
+      <div><strong>Canvas due date</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Canvas due date, item 3"></div></div>
+      <div><strong>Syllabus date or week</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Syllabus date or week, item 3"></div></div>
+      <div><strong>Latest update and who it covers</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Latest update and who it covers, item 3"></div></div>
+      <div><strong>Confirmed deadline or question</strong><div role="textbox" contenteditable="plaintext-only" aria-label="Confirmed deadline or question, item 3" class="result"></div></div>
+    </div>
+  </section>
+</main>
+<footer>For unresolved dates, ask the instructor and keep the reply with the assignment.</footer>
+</body>
+</html>

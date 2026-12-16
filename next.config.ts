@@ -43,7 +43,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@napi-rs/canvas", "pg", "mailparser", "nodemailer", "web-push", "unpdf", "@electric-sql/pglite"],
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+    ];
   },
 };
 

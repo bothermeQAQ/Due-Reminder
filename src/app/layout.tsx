@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   title: { default: "Due Reminder", template: "%s · Due Reminder" },
   description: "Track assignments and exams across your courses, review changed dates, and get reminders before work is due.",
   applicationName: "Due Reminder",
+  // Only the pages in the public site opt in. Account and token pages stay out of search.
+  robots: { index: false, follow: false },
   icons: { icon: { url: "/icon.svg", sizes: "any", type: "image/svg+xml" }, apple: "/brand/due-reminder-192.png" },
   manifest: "/manifest.webmanifest",
 };

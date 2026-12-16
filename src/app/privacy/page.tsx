@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui";
+import { publicMetadata } from "@/server/public-site";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Privacy" };
+export const generateMetadata = () => publicMetadata("/privacy");
 
 /** Linked from the app stores, the iPhone app and the landing page. Describes what the code does. */
 export default function PrivacyPage() {
@@ -14,7 +15,7 @@ export default function PrivacyPage() {
       </header>
       <main className="page-width max-w-[720px] pb-16 pt-6 text-body leading-relaxed text-ink-2 [&_h2]:mb-2 [&_h2]:mt-9 [&_h2]:text-[20px] [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
         <h1 className="text-[34px] font-[650] leading-tight tracking-[-0.03em] text-ink">Privacy</h1>
-        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 15, 2026.</p>
+        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 16, 2026.</p>
         <p className="mt-6">Due Reminder keeps your course deadlines in one list. It stores only what it needs for that, shows no ads, has no analytics or tracking, and never sells data.</p>
 
         <h2>What is stored</h2>
@@ -36,6 +37,7 @@ export default function PrivacyPage() {
         <p>Your school password, Duo or other two-factor codes, and your Gradescope password. Canvas is read through your private calendar feed or, where your school allows it, Sign in with Canvas, which is read-only and excludes grades, submissions and messages.</p>
 
         <h2>Email</h2>
+        <p>Reminder emails may include course names, tasks and dates. You can choose a verified address associated with your account. If the address is no longer linked, delivery to it stops.</p>
         <p>If you connect Gmail, access is read-only. The server searches only for course platforms and the course codes you choose. For matched messages, the server keeps identifying details such as the subject and sender, plus short evidence excerpts. Automatic Gmail sync uses built-in rules and does not send email text to an AI provider.</p>
 
         <h2>AI help</h2>
