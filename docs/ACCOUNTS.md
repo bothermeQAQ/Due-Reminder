@@ -38,7 +38,7 @@ Google and Apple ask only for identity: Google `openid email profile`, Apple `na
 
 ## Compatibility with iOS 1.0 and 1.1
 
-Nothing the 1.0 or 1.1 app calls changed shape. `/api/auth/me` gained fields (`emailVerified`, `hasPassword`); existing accounts keep their passwords and sessions. Migration `0007_auth_identities` only adds tables and columns (tested on populated 1.0 and 1.1 databases).
+Nothing the 1.0 or 1.1 app calls changed shape. `/api/auth/me` gained fields (`emailVerified`, `hasPassword`); existing accounts keep their passwords and sessions. Migration `0010_auth_identities` only adds tables and columns (tested on populated 1.0 and 1.1 databases).
 
 ## Releasing 2.0
 

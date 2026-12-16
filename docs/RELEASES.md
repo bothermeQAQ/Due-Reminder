@@ -3,7 +3,7 @@
 | Version | Branch | State |
 |---|---|---|
 | 1.1 | `release/1.1` | Approved by App Review as iOS 1.1 (7). Fixes only. Its server, commit 37900dc, is the rollback for 1.2. |
-| 1.2 | `main` | Built on 1.1: bug fixes, validated AI and syllabus readings added directly with Review for exceptions, the same behaviour on web, iOS and the server, generic AI wording in the product, and AI permission asked for again. No account work. The production server runs its commit d41159e, deployed 2026-12-07. iOS 1.2 (9) was submitted to App Review. Fixes only. |
+| 1.2 | `main` | Built on 1.1: bug fixes, validated AI and syllabus readings added directly with Review for exceptions, the same behaviour on web, iOS and the server, generic AI wording in the product, and AI permission asked for again. No account work. The production server runs its commit d41159e, deployed 2026-12-07. iOS 1.2 (9) was released in the [US App Store](https://apps.apple.com/us/app/due-reminder-class-deadlines/id6842716182) on 2026-12-07. As of December 15, local main includes further fixes that have not been deployed. Fixes only. |
 | 2.0 | `dev/2.0` | The next release, iOS 2.0 (10). The fixes first prepared as 1.3 (week-only deadlines in Today and Calendar, onboarding and import feedback, rescheduled exams, saves that fail visibly, rechecked reminders), plus Apple and Google sign-in, email verification and optional signup codes, password reset by email, security emails, sign-in method management and Canvas OAuth ([ACCOUNTS.md](ACCOUNTS.md), [CANVAS_OAUTH.md](CANVAS_OAUTH.md)). |
 
 ## Rules
