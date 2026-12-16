@@ -6,13 +6,13 @@
  *   npm run restore -- <file.dump>      → restores into DATABASE_URL (asks for --yes; replaces existing data)
  *
  * Backups contain your tasks and *encrypted* integration secrets. They can only be decrypted with the
- * APP_ENCRYPTION_KEY from your .env, so keep a copy of that key somewhere safe as well (not next to
+ * ENCRYPTION_KEY from your .env, so keep a copy of that key somewhere safe as well (not next to
  * the backups if they are synced to a cloud drive).
  */
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync, renameSync, unlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { loadEnv } from "./env";
 
 loadEnv();
@@ -60,7 +60,8 @@ if (args[0] === "restore") {
   if (keepIdx >= 0) {
     const keep = Number(args[keepIdx + 1]);
     if (!Number.isSafeInteger(keep) || keep < 1) throw new Error("--keep requires a positive integer");
-    const files = readdirSync(dir).filter((f) => f.endsWith(".dump")).sort().reverse();
+    const files = readdirSync(dir).filter((f) => /^due-reminder-\d{4}(?:-\d{2}){5}(?:-[0-9a-f]{8})?\.dump$/.test(f) && join(dir, f) !== out).sort().reverse();
+    files.unshift(basename(out));
     for (const f of files.slice(keep)) unlinkSync(join(dir, f));
     if (files.length > keep) console.log(`  removed ${files.length - keep} older backup(s)`);
   }

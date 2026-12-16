@@ -49,8 +49,16 @@ export async function changePassword(db: DB, user: s.User, current: string, next
   if (!(await verifyPassword(current, user.passwordHash))) throw new ApiError(400, "Current password is incorrect.");
   const weak = validatePasswordStrength(next);
   if (weak) throw new ApiError(400, weak);
-  await db.update(s.users).set({ passwordHash: await hashPassword(next) }).where(eq(s.users.id, user.id));
-  await db.delete(s.sessions).where(eq(s.sessions.userId, user.id));
+  const passwordHash = await hashPassword(next);
+  await db.transaction(async (tx) => {
+    // Serialize with reset-link activation and redemption. A stale session cannot undo a newer change.
+    const [saved] = await tx.update(s.users).set({ passwordHash, updatedAt: new Date() })
+      .where(and(eq(s.users.id, user.id), eq(s.users.passwordHash, user.passwordHash!)))
+      .returning({ id: s.users.id });
+    if (!saved) throw new ApiError(409, "Password changed. Sign in again.");
+    await tx.delete(s.passwordResets).where(eq(s.passwordResets.userId, user.id));
+    await tx.delete(s.sessions).where(eq(s.sessions.userId, user.id));
+  });
   await notifySecurityEvent(user, { kind: "password_changed" });
 }
 
