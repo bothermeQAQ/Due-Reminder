@@ -59,6 +59,14 @@ describe("a queued email reminder", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("sends only the replacement when the deadline moves by less than a minute", async () => {
+    const { t, now, dueAt } = await setup();
+    await db.update(s.tasks).set({ dueAt: new Date(dueAt.getTime() - 30_000) }).where(eq(s.tasks.id, t.id));
+    expect((await generateReminders(db, now)).reminders).toBe(1);
+    expect(await deliverPending(db, now)).toMatchObject({ sent: 1, skipped: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("is dropped when email notifications were turned off before it went out", async () => {
     const { u, now } = await setup();
     await updateSettings(db, u, { channels: { inApp: true, email: false, push: false } });
@@ -81,6 +89,71 @@ describe("a queued email reminder", () => {
 });
 
 describe("daily digest", () => {
+  const queuedDigest = async () => {
+    const u = await createUser(db, undefined, { timezone: "America/Los_Angeles" });
+    const now = new Date("2026-12-04T01:00:00Z"); // Dec 3, 5 PM in Los Angeles
+    await updateSettings(db, u, { digestEnabled: true, digestHour: 8, channels: { inApp: true, email: true, push: false } });
+    const dueAt = new Date(now.getTime() + 2 * DAY);
+    const [t] = await db.insert(s.tasks).values({ userId: u.id, title: "Old task", normalizedTitle: "old task", dueAt }).returning();
+    expect(await generateDigests(db, now)).toBe(1);
+    return { u, now, t, dueAt };
+  };
+
+  it("refreshes the digest when tasks change between queuing and delivery", async () => {
+    const { u, now, t, dueAt } = await queuedDigest();
+    await db.update(s.tasks).set({ status: "done" }).where(eq(s.tasks.id, t.id));
+    await db.insert(s.tasks).values({ userId: u.id, title: "New task", normalizedTitle: "new task", dueAt });
+    expect((await deliverPending(db, new Date(now.getTime() + 60_000))).sent).toBe(1);
+    const body = vi.mocked(sendEmail).mock.calls[0][2];
+    expect(body).toContain("New task");
+    expect(body).not.toContain("Old task");
+  });
+
+  it("skips a queued digest that no longer contains any tasks", async () => {
+    const { now, t } = await queuedDigest();
+    await db.update(s.tasks).set({ deletedAt: now }).where(eq(s.tasks.id, t.id));
+    expect(await deliverPending(db, now)).toMatchObject({ sent: 0, skipped: 1 });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("sends only the new day's digest after a backlog crosses local midnight", async () => {
+    const { now } = await queuedDigest();
+    const nextMorning = new Date(now.getTime() + 15 * 3_600_000); // still Dec 4 UTC
+    expect(await generateDigests(db, nextMorning)).toBe(1);
+    expect(await deliverPending(db, nextMorning)).toMatchObject({ sent: 1, skipped: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts every upcoming task and uses the dashboard's overdue rules", async () => {
+    const u = await createUser(db, undefined, { timezone: "UTC" });
+    const now = new Date("2026-12-03T12:00:00Z");
+    await updateSettings(db, u, { digestEnabled: true, digestHour: 8 });
+    const dueAt = new Date(now.getTime() + DAY);
+    const past = new Date(now.getTime() - DAY);
+    await db.insert(s.tasks).values([
+      ...Array.from({ length: 16 }, (_, i) => ({ userId: u.id, title: `Task ${i}`, normalizedTitle: `task ${i}`, dueAt })),
+      { userId: u.id, title: "Quiz", normalizedTitle: "quiz", type: "quiz", startAt: past, dueAt: past },
+    ]);
+    expect(await generateDigests(db, now)).toBe(1);
+    const [n] = await db.select().from(s.notifications).where(eq(s.notifications.kind, "digest"));
+    expect(n.title).toContain("16 due");
+    expect(n.title).not.toContain("overdue");
+    expect(n.body.split("\n")).toHaveLength(15);
+  });
+
+  it("counts an older deadline that still accepts late submissions", async () => {
+    const u = await createUser(db, undefined, { timezone: "UTC" });
+    const now = new Date("2026-12-03T12:00:00Z");
+    await updateSettings(db, u, { digestEnabled: true, digestHour: 8 });
+    await db.insert(s.tasks).values({
+      userId: u.id, title: "Late work", normalizedTitle: "late work",
+      dueAt: new Date(now.getTime() - 15 * DAY), lateDueAt: new Date(now.getTime() + DAY),
+    });
+    expect(await generateDigests(db, now)).toBe(1);
+    const [n] = await db.select().from(s.notifications).where(eq(s.notifications.kind, "digest"));
+    expect(n.title).toContain("1 overdue");
+  });
+
   it("lists tomorrow's exam that only has a start time", async () => {
     const u = await createUser(db, undefined, { timezone: "UTC" });
     const now = new Date("2026-12-03T12:00:00Z");

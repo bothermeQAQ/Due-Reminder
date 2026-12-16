@@ -12,13 +12,13 @@
  *    attempt). Each is re-checked at send time (`staleReason`): nothing goes out for a task completed
  *    or rescheduled meanwhile, after its deadline, or on a channel/alert the student turned off.
  */
-import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, notificationDeliveries, notifications, pushSubscriptions, tasks, userSettings, users } from "../db/schema";
 import { emailConfigured, pushConfigured, sendEmail, sendPush } from "./channels";
 import { queueNotification } from "./queue";
-import { OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
+import { isOverdue, OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
 
 const DONE_SUBMISSION = ["submitted", "graded", "excused"];
 const EXAMS = ["exam", "midterm", "final"];
@@ -158,6 +158,52 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
   return { reminders, overdue };
 }
 
+const digestKey = (local: DateTime) => `digest:${local.toISODate()}`;
+
+/** A digest can wait in the delivery queue. Use the same current task list at both stages. */
+async function digestMessage(db: DB, userId: string, local: DateTime) {
+  const now = local.toJSDate();
+  const dayEnd = local.plus({ days: 3 }).endOf("day").toJSDate();
+  const recent = new Date(now.getTime() - OVERDUE_WINDOW_DAYS * 86_400_000);
+  const rows = await db
+    .select({
+      title: tasks.title, type: tasks.type, dueAt: tasks.dueAt, startAt: tasks.startAt, lateDueAt: tasks.lateDueAt,
+      status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle,
+      dateStatus: tasks.dateStatus, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone,
+    })
+    .from(tasks)
+    .leftJoin(courses, eq(courses.id, tasks.courseId))
+    .where(and(
+      eq(tasks.userId, userId),
+      isNull(tasks.deletedAt),
+      eq(tasks.status, "open"),
+      eq(tasks.lifecycle, "active"),
+      sql`${tasks.submissionStatus} NOT IN ('submitted','graded','excused')`,
+      sql`(${courses.id} IS NULL OR (NOT ${courses.hidden} AND NOT ${courses.muted}))`,
+      or(
+        and(gte(tasks.dueAt, recent), lte(tasks.dueAt, dayEnd)),
+        and(gt(tasks.startAt, now), lte(tasks.startAt, dayEnd)),
+        and(lte(tasks.dueAt, now), gt(tasks.lateDueAt, now)),
+      ),
+    ));
+  const overdueCount = rows.filter((x) => isOverdue(x, now.getTime())).length;
+  const upcoming = rows
+    .flatMap((x) => {
+      const at = eventAtOf(x);
+      return at && at > now && at <= dayEnd ? [{ ...x, at }] : [];
+    })
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+  if (!upcoming.length && !overdueCount) return null;
+  const lines = upcoming.slice(0, 15).map((x) => {
+    const when = DateTime.fromJSDate(x.at, { zone: x.allDay && x.zone ? x.zone : local.zone });
+    return `• ${when.toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`;
+  });
+  return {
+    title: `Daily digest: ${[upcoming.length ? `${upcoming.length} due in the next 3 days` : "", overdueCount ? `${overdueCount} overdue` : ""].filter(Boolean).join(", ")}`,
+    body: lines.join("\n").slice(0, 2000) || "Nothing due in the next 3 days.",
+  };
+}
+
 export async function generateDigests(db: DB, now = new Date()): Promise<number> {
   const list = await db
     .select({ userId: users.id, tz: users.timezone, hour: userSettings.digestHour, demoExp: users.demoExpiresAt })
@@ -169,41 +215,13 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
     if (u.demoExp && u.demoExp < now) continue;
     const local = DateTime.fromJSDate(now, { zone: u.tz });
     if (local.hour < u.hour) continue;
-    const dayEnd = local.plus({ days: 3 }).endOf("day").toJSDate();
-    const open = and(
-      eq(tasks.userId, u.userId),
-      isNull(tasks.deletedAt),
-      eq(tasks.status, "open"),
-      eq(tasks.lifecycle, "active"),
-      sql`${tasks.submissionStatus} NOT IN ('submitted','graded','excused')`,
-      // Archived and muted courses stay out of the digest.
-      sql`(${courses.id} IS NULL OR (NOT ${courses.hidden} AND NOT ${courses.muted}))`,
-    );
-    // Exams count by their start time (many have no due time at all), everything else by its due time.
-    const upcoming = (
-      await db
-        .select({ title: tasks.title, type: tasks.type, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, code: courses.code, allDay: tasks.allDay, zone: tasks.timezone })
-        .from(tasks)
-        .leftJoin(courses, eq(courses.id, tasks.courseId))
-        .where(and(open, or(and(gt(tasks.dueAt, now), lte(tasks.dueAt, dayEnd)), and(gt(tasks.startAt, now), lte(tasks.startAt, dayEnd)))))
-    )
-      .map((x) => ({ ...x, at: eventAtOf(x)! }))
-      .filter((x) => x.at && x.at > now && x.at <= dayEnd)
-      .sort((a, b) => a.at.getTime() - b.at.getTime())
-      .slice(0, 15);
-    const [{ n: overdueCount }] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(tasks)
-      .leftJoin(courses, eq(courses.id, tasks.courseId))
-      .where(and(open, sql`${tasks.type} NOT IN ('exam','midterm','final')`, lt(tasks.dueAt, now), gt(tasks.dueAt, new Date(now.getTime() - OVERDUE_WINDOW_DAYS * 86400000))));
-    if (upcoming.length === 0 && Number(overdueCount) === 0) continue;
-    const lines = upcoming.map((x) => `• ${DateTime.fromJSDate(x.at, { zone: x.allDay && x.zone ? x.zone : u.tz }).toFormat(x.allDay ? "ccc LLL d" : "ccc LLL d h:mm a")} — ${x.title}${x.code ? ` (${x.code})` : ""}`);
+    const message = await digestMessage(db, u.userId, local);
+    if (!message) continue;
     const created = await queueNotification(db, u.userId, {
       kind: "digest",
-      title: `Daily digest: ${[upcoming.length ? `${upcoming.length} due in the next 3 days` : "", Number(overdueCount) ? `${overdueCount} overdue` : ""].filter(Boolean).join(", ")}`,
-      body: lines.join("\n") || "Nothing due in the next 3 days.",
+      ...message,
       url: "/today",
-      dedupeKey: `digest:${local.toISODate()}`,
+      dedupeKey: digestKey(local),
     });
     if (created) sent++;
   }
@@ -238,7 +256,7 @@ export function staleReason({ d, n, prefs, task, course }: PendingDelivery, now:
   const keyed = keyedDeadline(n.kind, n.dedupeKey);
   if (!keyed) return null;
   const current = n.kind === "reminder" ? eventAtOf(task) : task.dueAt;
-  if (!current || Math.abs(current.getTime() - keyed.at) >= 60_000) return "The deadline changed before this was sent; reminders follow the new date.";
+  if (!current || current.getTime() !== keyed.at) return "The deadline changed before this was sent; reminders follow the new date.";
   if (n.kind === "reminder") {
     if (current <= now) return "The deadline had already passed when this could be sent.";
     const offsets = task.reminderOffsets ?? course?.reminderOffsets ?? prefs?.reminderOffsets ?? [];
@@ -280,6 +298,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
       n: notifications,
       email: users.email,
       prefs: userSettings,
+      timezone: users.timezone,
       task: { type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, reminderOffsets: tasks.reminderOffsets },
       course: { muted: courses.muted, hidden: courses.hidden, reminderOffsets: courses.reminderOffsets },
     })
@@ -308,14 +327,25 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
       skipped++;
       continue;
     }
+    let message: Pick<typeof n, "title" | "body"> = n;
     try {
+      if (n.kind === "digest") {
+        const local = DateTime.fromJSDate(now, { zone: row.timezone });
+        const digest = digestKey(local) === n.dedupeKey ? await digestMessage(db, d.userId, local) : null;
+        if (!digest) {
+          await mark("skipped", "This daily digest no longer applies.");
+          skipped++;
+          continue;
+        }
+        message = digest;
+      }
       if (d.channel === "email") {
         if (!emailConfigured()) {
           await mark("skipped", "Email isn't available.");
           skipped++;
           continue;
         }
-        await sendEmail(prefs?.notificationEmail || email, n.title, n.body, n.url);
+        await sendEmail(prefs?.notificationEmail || email, message.title, message.body, n.url);
         await mark("sent");
         sent++;
       } else if (d.channel === "push") {
@@ -332,7 +362,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
         }
         let ok = 0;
         for (const s of subs) {
-          const r = await sendPush(s, { title: n.title, body: n.body, url: n.url, tag: n.dedupeKey });
+          const r = await sendPush(s, { title: message.title, body: message.body, url: n.url, tag: n.dedupeKey });
           if (r === "gone") await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
           else ok++;
         }
