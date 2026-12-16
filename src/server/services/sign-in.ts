@@ -11,7 +11,7 @@
  *   their own Google or Apple account to it.
  * - The last way to sign in can't be removed.
  */
-import { and, eq, lt, ne, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { IANAZone } from "luxon";
 import type { DB } from "../db/client";
 import { oauthStates, userIdentities, userSettings, users, type User } from "../db/schema";
@@ -230,13 +230,18 @@ async function revokeIdentity(identity: { provider: string; secretEnc: string | 
 }
 
 export async function unlinkIdentity(db: DB, user: User, provider: SignInProvider): Promise<void> {
-  const [identity] = await db.select().from(userIdentities).where(and(eq(userIdentities.userId, user.id), eq(userIdentities.provider, provider)));
-  if (!identity) throw new ApiError(404, `${PROVIDER_NAMES[provider]} isn't connected.`, "not_found");
-  const others = await db.select({ id: userIdentities.id }).from(userIdentities).where(and(eq(userIdentities.userId, user.id), ne(userIdentities.id, identity.id)));
-  if (!user.passwordHash && others.length === 0) {
-    throw new ApiError(400, "Set a password or connect another sign-in method first.", "last_method");
-  }
-  await db.delete(userIdentities).where(eq(userIdentities.id, identity.id));
+  const identity = await db.transaction(async (tx) => {
+    // Two devices may disconnect different providers at once. Count methods under the same user lock.
+    const [account] = await tx.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, user.id)).for("update");
+    const methods = await tx.select().from(userIdentities).where(eq(userIdentities.userId, user.id));
+    const method = methods.find(m => m.provider === provider);
+    if (!account || !method) throw new ApiError(404, `${PROVIDER_NAMES[provider]} isn't connected.`, "not_found");
+    if (!account.passwordHash && methods.length === 1) {
+      throw new ApiError(400, "Set a password or connect another sign-in method first.", "last_method");
+    }
+    await tx.delete(userIdentities).where(eq(userIdentities.id, method.id));
+    return method;
+  });
   await revokeIdentity(identity);
   await notifySecurityEvent(user, { kind: "method_removed", provider });
 }

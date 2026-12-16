@@ -228,7 +228,9 @@ function itemDTO(i: ImportItem): ImportItemDTO {
       evidence: c.evidence,
       page: ((c.evidenceLocation ?? {}) as { page?: number }).page ?? null,
       confidence: c.confidence,
-      warnings: c.requirement === "optional" ? [...new Set(["Optional.", ...(c.warnings ?? [])])] : c.warnings ?? [],
+      warnings: c.requirement === "optional" ? [...new Set(["Optional.", ...(c.warnings ?? [])])]
+        : c.requirement === "conditional" && !c.warnings?.some(w => w.startsWith("Only "))
+          ? ["Only applies in some cases.", ...(c.warnings ?? [])] : c.warnings ?? [],
       extractor: c.extractor ?? "rules",
       intent: c.intent ?? null,
       sourceUrl: c.sourceUrl ?? null,

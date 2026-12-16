@@ -771,6 +771,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       { timezone: ctx.timezone, term: ctx.term },
     );
     const seriesKey = info.numbered ? `${normalizeTitle(info.base)}:series` : `${normalizeTitle(info.base)}:each:${info.weekdays.join("")}`;
+    const condition = info.evidence.find(line => CONDITION.test(line));
     const evidence = info.evidence.join(" · ").slice(0, 600);
     const isExam = EXAM_TYPES.includes(info.type);
     const common = {
@@ -784,7 +785,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       sourceUrl: ctx.sourceUrl ?? null,
       sourceLabel: ctx.sourceLabel,
       seriesKey,
-      requirement: info.optional ? ("optional" as const) : undefined,
+      ...(info.optional ? { requirement: "optional" as const }
+        : condition ? { requirement: "conditional" as const, condition: condition.slice(0, 300) } : {}),
       extractor: "rules" as const,
     };
     if (!x.occurrences.length) {
