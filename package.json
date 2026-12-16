@@ -19,6 +19,7 @@
     "db:studio": "drizzle-kit studio",
     "keys": "tsx scripts/generate-keys.ts",
     "samples": "tsx scripts/generate-samples.ts",
+    "auth:check": "tsx scripts/check-auth.ts",
     "mail-sink": "tsx scripts/dev-smtp-sink.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

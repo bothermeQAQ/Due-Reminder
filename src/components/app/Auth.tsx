@@ -74,7 +74,7 @@ export function SignInForm({ providers, error }: { providers: Providers; error?:
   );
 }
 
-export function SignUpForm({ providers }: { providers: Providers }) {
+export function SignUpForm({ providers, school, mail }: { providers: Providers; school: boolean; mail: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [verifying, setVerifying] = useState(false);
@@ -83,7 +83,14 @@ export function SignUpForm({ providers }: { providers: Providers }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (!resendIn) return;
+    const timer = setTimeout(() => setResendIn(n => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
   async function submit(verifyCode?: string) {
+    if (busy) return;
     setBusy(true);
     setErr(null);
     setNotice("");
@@ -93,6 +100,7 @@ export function SignUpForm({ providers }: { providers: Providers }) {
       } });
       if (result.verificationRequired) {
         if (verifying) setNotice("New code sent.");
+        setResendIn(60);
         setCode("");
         setVerifying(true);
       } else window.location.assign("/welcome");
@@ -115,21 +123,22 @@ export function SignUpForm({ providers }: { providers: Providers }) {
         </>
       }
     >
-      <ProviderButtons providers={providers} className="mb-4" />
+      {!verifying && <ProviderButtons providers={providers} className="mb-4" showDivider={mail} />}
+      {!mail ? <p role="status" className="text-small">Email signup is temporarily unavailable.</p> : (
       <form
         className="space-y-4"
         onSubmit={(e) => { e.preventDefault(); void submit(verifying ? code : undefined); }}
       >
         {verifying ? (
           <Field label="Verification code">
-            {(id) => <Input id={id} autoFocus disabled={busy} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} />}
+            {(id) => <Input id={id} autoFocus disabled={busy} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} />}
           </Field>
         ) : (
           <fieldset disabled={busy} className="space-y-4">
             <Field label="Name" hint="Optional">
               {(id) => <Input id={id} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
             </Field>
-            <Field label="Email">
+            <Field label={school ? "School email" : "Email"}>
               {(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
             </Field>
             <Field label="Password" hint="At least 10 characters">
@@ -139,14 +148,14 @@ export function SignUpForm({ providers }: { providers: Providers }) {
         )}
         {notice && <p role="status" className="text-small">{notice}</p>}
         <ErrorText error={err} />
-        <Button type="submit" variant="primary" loading={busy} className="w-full">
+        <Button type="submit" variant="primary" disabled={verifying && code.length !== 6} loading={busy} className="w-full">
           {verifying ? "Verify and create account" : "Create account"}
         </Button>
         {verifying && <div className="flex justify-between">
           <Button type="button" disabled={busy} onClick={() => { setVerifying(false); setCode(""); setNotice(""); setErr(null); }}>Change email</Button>
-          <Button type="button" disabled={busy} onClick={() => void submit()}>Resend code</Button>
+          <Button type="button" disabled={busy || resendIn > 0} onClick={() => void submit()}>{resendIn ? `Resend in ${resendIn}s` : "Resend code"}</Button>
         </div>}
-      </form>
+      </form>)}
     </AuthLayout>
   );
 }

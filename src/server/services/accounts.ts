@@ -9,6 +9,7 @@ import { decryptJson } from "../security/crypto";
 import { IANAZone } from "luxon";
 import { revokeGoogleToken, type GmailTokens } from "../adapters/gmail";
 import { notifySecurityEvent } from "./account-email";
+import { reserveMailbox } from "../auth/enrollment";
 import { revokeAllIdentities } from "./sign-in";
 import { revokeCanvasGrants } from "./integrations";
 
@@ -26,6 +27,7 @@ export async function signup(db: DB, input: z.infer<typeof signupSchema>, emailV
   const passwordHash = await hashPassword(input.password);
   const timezone = input.timezone && IANAZone.isValidZone(input.timezone) ? input.timezone : "UTC";
   return db.transaction(async (tx) => {
+    await reserveMailbox(tx as unknown as DB, input.email);
     const [user] = await tx.insert(s.users)
       .values({ email: input.email, emailVerifiedAt, name: input.name ?? null, passwordHash, timezone })
       .onConflictDoNothing()

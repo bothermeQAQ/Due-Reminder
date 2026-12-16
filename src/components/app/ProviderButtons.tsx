@@ -34,7 +34,7 @@ export function startProvider(provider: "google" | "apple", mode: "login" | "lin
   window.location.assign(`/api/auth/${provider}/start?${new URLSearchParams({ mode, tz })}`);
 }
 
-export function ProviderButtons({ providers, className }: { providers: Providers; className?: string }) {
+export function ProviderButtons({ providers, className, showDivider = true }: { providers: Providers; className?: string; showDivider?: boolean }) {
   if (!providers.google && !providers.apple) return null;
   return (
     <div className={cn("space-y-2.5", className)}>
@@ -55,11 +55,11 @@ export function ProviderButtons({ providers, className }: { providers: Providers
           Continue with Google
         </button>
       )}
-      <div className="flex items-center gap-3 pt-2 text-small text-ink-3" aria-hidden>
+      {showDivider && <div className="flex items-center gap-3 pt-2 text-small text-ink-3" aria-hidden>
         <span className="h-px flex-1 bg-line" />
         or
         <span className="h-px flex-1 bg-line" />
-      </div>
+      </div>}
     </div>
   );
 }
@@ -72,8 +72,18 @@ export function signInErrorMessage(code: string | null | undefined): string | nu
     case "":
     case "cancelled":
       return null;
+    case "school_email_required":
+      return "Use your school email to create an account.";
+    case "school_verification_required":
+      return "Sign up with your school email, then connect this account in Settings.";
+    case "inbox_required":
+      return "Sign up by email, then connect this account in Settings.";
+    case "primary_email_required":
+      return "Use your primary email without a + tag.";
+    case "invalid_email":
+      return "Use a valid email address.";
     case "account_exists":
-      return "An account already uses this email. Sign in with your password, then connect it in Settings.";
+      return "Sign in to the existing account, then connect this method in Settings.";
     case "identity_in_use":
       return "That account already signs in to a different Due Reminder account.";
     case "provider_linked":

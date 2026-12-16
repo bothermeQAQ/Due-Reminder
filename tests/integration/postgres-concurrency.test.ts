@@ -20,7 +20,7 @@ import { resetEmailTransport } from "../../src/server/notifications/channels";
 import { createBatch, commitBatch } from "../../src/server/services/imports";
 import { acquireLease, tick } from "../../src/server/jobs/tick";
 import { addWebSource, recoverInterruptedSyncs, runSync } from "../../src/server/services/integrations";
-import { unlinkIdentity } from "../../src/server/services/sign-in";
+import { signInWithIdentity, unlinkIdentity } from "../../src/server/services/sign-in";
 import { deleteAllTaskData } from "../../src/server/services/accounts";
 import { startMockServer } from "../helpers/mock-server";
 
@@ -112,6 +112,19 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
     await admin.connect();
     await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
     await admin.end();
+  });
+
+  it("allows only one new account when two signed identities claim the same school inbox", async () => {
+    const email = "shared-inbox@example.edu";
+    const identity = { provider: "google" as const, email, emailVerified: true, hostedDomain: "example.edu", isPrivateEmail: false };
+    const result = await Promise.allSettled([
+      signInWithIdentity(a.db, { ...identity, subject: "verified-a" }),
+      signInWithIdentity(b.db, { ...identity, subject: "verified-b" }),
+    ]);
+    expect(result.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(result.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "account_exists" } });
+    expect(await a.db.select().from(s.users).where(eq(s.users.email, email))).toHaveLength(1);
+    expect(await a.db.select().from(s.userIdentities).where(eq(s.userIdentities.email, email))).toHaveLength(1);
   });
 
   it("keeps one login method when two devices unlink different providers", async () => {

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 /** Every test gets its own isolated demo sandbox (fictional DEMO courses parsed by the real engine). */
@@ -215,12 +216,54 @@ test("daylight is the default and both explicit dark and system preferences pers
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
-test("a new account goes through onboarding, which can be skipped", async ({ page }) => {
+/** A real round trip through the local SMTP sink. No application-side verification bypass. */
+async function signupWithCode(page: Page) {
   await page.goto("/signup");
-  await page.getByLabel("Email").fill(`e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.edu`);
+  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.edu`;
+  await page.getByLabel("School email").fill(email);
   await page.getByLabel("Password").fill("e2e-password-123456");
   await page.getByRole("button", { name: "Create account" }).click();
+  const field = page.getByLabel("Verification code");
+  await expect(field).toBeVisible();
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+  const inbox = process.env.E2E_MAIL_DIR || ".data/mail";
+  const mail = readdirSync(inbox).filter(f => f.endsWith(".eml")).reverse()
+    .map(f => readFileSync(inbox + "/" + f, "utf8")).find(text => text.includes("To: " + email));
+  const code = mail?.match(/code is (\d{6})/i)?.[1];
+  if (!code) throw new Error("No signup code in the local SMTP sink. Check npm run mail-sink.");
+  await field.fill(code === "000000" ? "111111" : "000000");
+  await page.getByRole("button", { name: "Verify and create account" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("incorrect");
+  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+  await field.fill(code);
+  await page.getByRole("button", { name: "Verify and create account" }).click();
   await expect(page).toHaveURL(/\/welcome/);
+  expect(await (await page.request.get("/api/auth/me")).json()).toMatchObject({ email, emailVerified: true });
+  return email;
+}
+
+test("school signup rejects a personal address before sending a code", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("School email").fill("new@example.test");
+  await page.getByLabel("Password").fill("e2e-password-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Use your school email");
+  await expect(page.getByLabel("Verification code")).toHaveCount(0);
+});
+
+test("the verified school account can sign out and back in", async ({ page }) => {
+  const email = await signupWithCode(page);
+  const headers = { Origin: new URL(page.url()).origin };
+  expect((await page.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+  const login = await page.request.post("/api/auth/login", { headers, data: { email, password: "e2e-password-123456" } });
+  expect(login.ok()).toBe(true);
+  expect(await (await page.request.get("/api/account/sign-in-methods")).json()).toMatchObject({ email, schoolEmailVerified: true });
+});
+
+test("a new account goes through onboarding, which can be skipped", async ({ page }) => {
+  await signupWithCode(page);
   await answerAiQuestion(page);
   await expect(page.getByRole("heading", { name: "School and term" })).toBeVisible();
   // Nothing about the student's school is assumed.
@@ -241,11 +284,7 @@ test("a new account goes through onboarding, which can be skipped", async ({ pag
 });
 
 test("onboarding finds a U.S. school and offers typical term dates to check before adding", async ({ page }) => {
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(`e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.edu`);
-  await page.getByLabel("Password").fill("e2e-password-123456");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/welcome/);
+  await signupWithCode(page);
   await answerAiQuestion(page);
   // Typing before the page is interactive is lost, so retry until the search answers.
   await expect(async () => {

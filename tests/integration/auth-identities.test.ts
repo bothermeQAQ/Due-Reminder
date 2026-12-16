@@ -38,7 +38,7 @@ let strangerKey: CryptoKey;
 const emails: Array<{ to: string; subject: string; text: string; auth: string | undefined }> = [];
 let emailStatus = 200;
 const revoked: string[] = [];
-const ENV_KEYS = ["GOOGLE_SIGNIN_CLIENT_ID", "GOOGLE_SIGNIN_CLIENT_SECRET", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY", "APPLE_BUNDLE_ID", "APPLE_SERVICES_ID", "RESEND_API_KEY", "RESEND_API_URL", "EMAIL_FROM"];
+const ENV_KEYS = ["SIGNUP_AUDIENCE", "SCHOOL_EMAIL_DOMAINS", "GOOGLE_SIGNIN_CLIENT_ID", "GOOGLE_SIGNIN_CLIENT_SECRET", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY", "APPLE_BUNDLE_ID", "APPLE_SERVICES_ID", "RESEND_API_KEY", "RESEND_API_URL", "EMAIL_FROM"];
 const savedEnv: Record<string, string | undefined> = {};
 
 const GOOGLE_AUD = "test-client.apps.googleusercontent.com";
@@ -64,7 +64,7 @@ async function appleToken(claims: Record<string, unknown>, opts: { aud?: string 
     .sign(signingKey);
 }
 
-const google = (sub: string, email: string, verified = true) => ({ provider: "google" as const, subject: sub, email, emailVerified: verified, isPrivateEmail: false, name: "Test Student" });
+const google = (sub: string, email: string, verified = true) => ({ provider: "google" as const, hostedDomain: email.split("@")[1], subject: sub, email, emailVerified: verified, isPrivateEmail: false, name: "Test Student" });
 const apple = (sub: string, email: string | null, isPrivateEmail = false) => ({ provider: "apple" as const, subject: sub, email, emailVerified: !!email, isPrivateEmail });
 
 beforeAll(async () => {
@@ -123,6 +123,8 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  process.env.SIGNUP_AUDIENCE = "verified";
+  delete process.env.SCHOOL_EMAIL_DOMAINS;
   emailStatus = 200;
 });
 
@@ -186,6 +188,45 @@ describe("flow state, nonces and the iOS hand-off", () => {
 });
 
 describe("signing in with Google and Apple", () => {
+  it("requires a matching signed Google hosted domain for school signup, but preserves known sign-ins", async () => {
+    delete process.env.SIGNUP_AUDIENCE;
+    const cfg = googleSignInConfig()!;
+    const token = (hd?: string) => googleToken({ sub: "school-id", email: "Student@School.edu", nonce: "school", hd });
+    for (const domain of [undefined, "other.edu"]) {
+      const id = await verifyGoogleIdToken(cfg, await token(domain), "school");
+      await expect(signInWithIdentity(db, id)).rejects.toMatchObject({ code: "school_verification_required" });
+    }
+    const id = await verifyGoogleIdToken(cfg, await token("School.edu"), "school");
+    const code = await createHandoff(db, { identity: id, challenge: s256("verifier"), mode: "login" });
+    const created = await signInWithIdentity(db, (await consumeHandoff(db, code, "verifier")).identity);
+    expect(created.created).toBe(true);
+    expect(await signInMethods(db, created.user)).toMatchObject({ schoolEmailVerified: true });
+    process.env.SCHOOL_EMAIL_DOMAINS = "other.edu";
+    expect((await signInWithIdentity(db, id)).user.id).toBe(created.user.id);
+    await expect(signInWithIdentity(db, google("personal", "me@gmail.com"))).rejects.toMatchObject({ code: "school_email_required" });
+    await expect(signInWithIdentity(db, apple("relay2", "anon@privaterelay.appleid.com", true))).rejects.toMatchObject({ code: "school_email_required" });
+    await expect(signInWithIdentity(db, apple("school-apple", "a@other.edu"))).rejects.toMatchObject({ code: "school_verification_required" });
+    await linkIdentity(db, created.user, apple("relay2", "anon@privaterelay.appleid.com", true));
+    expect((await signInWithIdentity(db, apple("relay2", null))).user.id).toBe(created.user.id);
+  });
+
+  it("does not infer mailbox ownership from a third-party Google address", async () => {
+    const id = { ...google("unmanaged", "outsider@example.org"), hostedDomain: undefined };
+    await expect(signInWithIdentity(db, id)).rejects.toMatchObject({ code: "inbox_required" });
+    const old = await createUser(db, id.email);
+    await expect(linkIdentity(db, old, id)).rejects.toMatchObject({ code: "email_unverified" });
+  });
+
+  it("deduplicates personal Gmail dots and linked addresses without merging school addresses", async () => {
+    const first = await signInWithIdentity(db, { ...google("mail-dot", "first.last@gmail.com"), hostedDomain: undefined });
+    await expect(signInWithIdentity(db, google("mail-plain", "firstlast@gmail.com"))).rejects.toMatchObject({ code: "account_exists" });
+    await linkIdentity(db, first.user, apple("second-mail", "second@example.edu"));
+    await expect(signInWithIdentity(db, google("second-mail-google", "second@example.edu"))).rejects.toMatchObject({ code: "account_exists" });
+    for (const local of ["a.b", "ab"]) {
+      expect((await signInWithIdentity(db, google("distinct-" + local, local + "@example.edu"))).created).toBe(true);
+    }
+  });
+
   it("creates a verified account on first sign-in and opens the same one afterwards", async () => {
     const first = await signInWithIdentity(db, google("g-new", "new@example.edu"), { timezone: "America/New_York" });
     expect(first.created).toBe(true);

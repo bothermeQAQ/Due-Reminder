@@ -54,7 +54,7 @@ npm run local                   # build + start with the built-in scheduler → 
 
 Open http://localhost:3000. Sign in or create an account.
 
-Optional local email testing: run `npm run mail-sink`. Then set `SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_IGNORE_TLS=true SMTP_FROM="Due Reminder <noreply@localhost>"` in `.env`.
+Local signup on 2.0 needs a school email code. Run `npm run mail-sink` in a second terminal and use a fictional address at example.edu. Read the code in `.data/mail/`. Before starting the app, set `SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_IGNORE_TLS=true SMTP_FROM="Due Reminder <noreply@localhost>"` in `.env`.
 
 ## iPhone app
 

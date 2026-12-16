@@ -8,6 +8,7 @@ struct AuthProviders: Decodable {
     let apple: Bool
     let appleNative: Bool
     let email: Bool
+    var schoolSignup: Bool? = nil
 
     /// Google appears only next to Sign in with Apple (App Review Guideline 4.8).
     var showsGoogle: Bool { google && appleNative }
@@ -19,6 +20,7 @@ struct SignInMethods: Decodable {
     struct Available: Decodable { let google: Bool; let apple: Bool; let appleNative: Bool; let email: Bool }
     let email: String
     let emailVerified: Bool
+    let schoolEmailVerified: Bool?
     let password: Bool
     let identities: [Identity]
     let available: Available
@@ -43,7 +45,12 @@ enum ProviderAuth {
     /// Short messages for the codes the server sends back to the app.
     static func message(_ code: String) -> String {
         switch code {
-        case "account_exists": "An account already uses this email. Sign in with your password, then connect it in Settings."
+        case "school_email_required": "Use your school email to create an account."
+        case "school_verification_required": "Sign up with your school email, then connect this account in Settings."
+        case "inbox_required": "Sign up by email, then connect this account in Settings."
+        case "primary_email_required": "Use your primary email without a + tag."
+        case "invalid_email": "Use a valid email address."
+        case "account_exists": "Sign in to the existing account, then connect this method in Settings."
         case "identity_in_use": "That account already signs in to a different Due Reminder account."
         case "provider_linked": "A different account from this provider is already connected. Remove it first."
         case "email_unverified": "Verify your email first."

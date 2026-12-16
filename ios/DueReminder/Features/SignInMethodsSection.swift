@@ -15,7 +15,7 @@ struct SignInMethodsSection: View {
     var body: some View {
         Section {
             if let methods {
-                LabeledContent("Email") {
+                LabeledContent(methods.schoolEmailVerified == true ? "School email" : "Email") {
                     if methods.emailVerified {
                         Text("Verified").foregroundStyle(DR.leaf)
                     } else if methods.available.email {

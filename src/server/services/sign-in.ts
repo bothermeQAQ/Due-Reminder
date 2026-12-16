@@ -11,13 +11,14 @@
  *   their own Google or Apple account to it.
  * - The last way to sign in can't be removed.
  */
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { IANAZone } from "luxon";
 import type { DB } from "../db/client";
 import { oauthStates, userIdentities, userSettings, users, type User } from "../db/schema";
 import { ApiError } from "../errors";
 import { decryptJson, encryptJson, randomToken, safeEqual, sha256 } from "../security/crypto";
 import { appleConfig, appleRevoke, availableProviders, s256, type SignInProvider, type VerifiedIdentity } from "../auth/providers";
+import { checkNewIdentity, reserveMailbox, schoolAddress, vouchesForEmail } from "../auth/enrollment";
 import { notifySecurityEvent } from "./account-email";
 import { emailConfigured } from "../notifications/channels";
 
@@ -133,12 +134,12 @@ export async function signInWithIdentity(db: DB, identity: VerifiedIdentity, opt
       .update(userIdentities)
       .set({
         lastUsedAt: now,
-        ...(identity.email ? { email: identity.email, emailVerified: identity.emailVerified, isPrivateEmail: identity.isPrivateEmail } : {}),
+        ...(identity.email ? { email: identity.email, emailVerified: vouchesForEmail(identity), isPrivateEmail: identity.isPrivateEmail } : {}),
         ...(opts.secret ? { secretEnc: encryptJson(opts.secret) } : {}),
       })
       .where(eq(userIdentities.id, known.identity.id));
     let user = known.user;
-    if (!user.emailVerifiedAt && identity.emailVerified && sameEmail(identity.email, user.email)) {
+    if (!user.emailVerifiedAt && vouchesForEmail(identity) && sameEmail(identity.email, user.email)) {
       [user] = await db.update(users).set({ emailVerifiedAt: now }).where(eq(users.id, user.id)).returning();
     }
     return { user, created: false };
@@ -152,14 +153,14 @@ export async function signInWithIdentity(db: DB, identity: VerifiedIdentity, opt
   const accountExists = () =>
     new ApiError(
       409,
-      `An account already uses this email. Sign in with your password, then add ${PROVIDER_NAMES[identity.provider]} in Settings.`,
+      "Sign in to the existing account, then connect this method in Settings.",
       "account_exists",
     );
-  const [existing] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`);
-  if (existing) throw accountExists();
+  checkNewIdentity(identity, email);
   try {
     return await db.transaction(async (txRaw) => {
       const tx = txRaw as unknown as DB;
+      await reserveMailbox(tx, email);
       const [user] = await tx
         .insert(users)
         .values({
@@ -176,7 +177,7 @@ export async function signInWithIdentity(db: DB, identity: VerifiedIdentity, opt
         provider: identity.provider,
         subject: identity.subject,
         email,
-        emailVerified: identity.emailVerified,
+        emailVerified: vouchesForEmail(identity),
         isPrivateEmail: identity.isPrivateEmail,
         secretEnc: opts.secret ? encryptJson(opts.secret) : null,
         lastUsedAt: now,
@@ -201,24 +202,29 @@ export async function linkIdentity(db: DB, user: User, identity: VerifiedIdentit
   }
   const [other] = await db.select({ id: userIdentities.id }).from(userIdentities).where(and(eq(userIdentities.userId, user.id), eq(userIdentities.provider, identity.provider)));
   if (other) throw new ApiError(409, `A different ${name} account is already connected. Remove it first.`, "provider_linked");
-  const vouched = identity.emailVerified && sameEmail(identity.email, user.email);
+  const vouched = vouchesForEmail(identity) && sameEmail(identity.email, user.email);
   if (!user.emailVerifiedAt && !vouched) throw new ApiError(403, "Verify your email first.", "email_unverified");
   try {
-    await db.insert(userIdentities).values({
-      userId: user.id,
-      provider: identity.provider,
-      subject: identity.subject,
-      email: identity.email,
-      emailVerified: identity.emailVerified,
-      isPrivateEmail: identity.isPrivateEmail,
-      secretEnc: opts.secret ? encryptJson(opts.secret) : null,
-      lastUsedAt: new Date(),
+    await db.transaction(async tx => {
+      if (identity.email && vouchesForEmail(identity)) {
+        await reserveMailbox(tx as unknown as DB, identity.email, user.id);
+      }
+      await tx.insert(userIdentities).values({
+        userId: user.id,
+        provider: identity.provider,
+        subject: identity.subject,
+        email: identity.email,
+        emailVerified: vouchesForEmail(identity),
+        isPrivateEmail: identity.isPrivateEmail,
+        secretEnc: opts.secret ? encryptJson(opts.secret) : null,
+        lastUsedAt: new Date(),
+      });
+      if (!user.emailVerifiedAt && vouched) await tx.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, user.id));
     });
   } catch (e) {
     if (isUniqueViolation(e)) throw new ApiError(409, `This ${name} account is already connected.`, "identity_in_use");
     throw e;
   }
-  if (!user.emailVerifiedAt && vouched) await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, user.id));
   await notifySecurityEvent(user, { kind: "method_added", provider: identity.provider });
 }
 
@@ -258,6 +264,7 @@ export async function signInMethods(db: DB, user: User) {
   return {
     email: user.email,
     emailVerified: !!user.emailVerifiedAt,
+    schoolEmailVerified: !!user.emailVerifiedAt && schoolAddress(user.email),
     password: !!user.passwordHash,
     identities: rows.map((r) => ({ provider: r.provider, email: r.email, isPrivateEmail: r.isPrivateEmail, createdAt: r.createdAt })),
     available: { google: providers.google, apple: providers.apple, appleNative: providers.appleNative, email: emailConfigured() },

@@ -8,6 +8,7 @@ import { AppleLogo, GoogleG, signInErrorMessage, startProvider } from "./Provide
 export interface SignInMethodsDTO {
   email: string;
   emailVerified: boolean;
+  schoolEmailVerified?: boolean;
   password: boolean;
   identities: Array<{ provider: "google" | "apple"; email: string | null; isPrivateEmail: boolean }>;
   available: { google: boolean; apple: boolean; email: boolean };
@@ -94,7 +95,7 @@ export function SignInMethods() {
       {error && <ErrorText error={error} />}
       {data && (
         <div>
-          <Row label="Email" detail={data.email}>
+          <Row label={data.schoolEmailVerified ? "School email" : "Email"} detail={data.email}>
             {data.emailVerified ? (
               <StatusLine tone="ok">Verified</StatusLine>
             ) : (

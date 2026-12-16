@@ -7,6 +7,9 @@ npm test               # Vitest: unit + integration (no external services needed
 npm run typecheck      # tsc --noEmit
 npm run lint           # ESLint (Next.js config)
 
+# 2.0 browser signup tests need SIGNUP_AUDIENCE=school, the default .edu policy
+# and only the local SMTP sink as configured in SETUP.md. No real delivery service.
+# Run npm run mail-sink in a separate terminal. E2E_MAIL_DIR defaults to .data/mail.
 # Browser E2E (Playwright) against a running app:
 npm run build && npm start &          # needs DATABASE_URL etc.
 npm run test:e2e                      # desktop + mobile (Pixel 7) projects

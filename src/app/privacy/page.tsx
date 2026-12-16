@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       </header>
       <main className="page-width max-w-[720px] pb-16 pt-6 text-body leading-relaxed text-ink-2 [&_h2]:mb-2 [&_h2]:mt-9 [&_h2]:text-[20px] [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
         <h1 className="text-[34px] font-[650] leading-tight tracking-[-0.03em] text-ink">Privacy</h1>
-        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 7, 2026.</p>
+        <p className="mt-2 text-small text-ink-3">Applies to the Due Reminder web app and iPhone and iPad apps. Last updated December 15, 2026.</p>
         <p className="mt-6">Due Reminder keeps your course deadlines in one list. It stores only what it needs for that, shows no ads, has no analytics or tracking, and never sells data.</p>
 
         <h2>What is stored</h2>
@@ -29,6 +29,7 @@ export default function PrivacyPage() {
 
         <h2>Where your information goes</h2>
         <p>The app sends account and course data to the Due Reminder service hosted on Render. Its PostgreSQL database stores your workspace. The service contacts the course sites you connect, including Canvas, GitHub and Google, to retrieve the sources you select. Website and shared sheet addresses are stored with your connections. Public course pages, document versions and extracted deadlines can be reused by other subscribers. Uploaded files, private imports, email and personal task decisions stay outside that shared store.</p>
+        <p>We use your email domain to check school signup eligibility and compare email aliases to prevent duplicate accounts. School email verification confirms access to the mailbox. We don’t check enrollment.</p>
         <p>If you continue with Apple or Google, that provider confirms who you are; it is not told what you do in Due Reminder. Registration codes and verification, password reset, security and reminder emails go through our email provider. Browser notifications use your browser’s push service. To operate the service and limit abuse, we keep session and browser details, extraction timings, sync and delivery errors, and short-lived request counters keyed by network address, account or email.</p>
 
         <h2>What is never asked for</h2>

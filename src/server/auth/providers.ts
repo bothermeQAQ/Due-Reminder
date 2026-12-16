@@ -15,6 +15,8 @@ export interface VerifiedIdentity {
   subject: string;
   email: string | null;
   emailVerified: boolean;
+  /** Only from the signed Google ID token. */
+  hostedDomain?: string;
   isPrivateEmail: boolean;
   name?: string | null;
 }
@@ -166,7 +168,8 @@ export async function verifyGoogleIdToken(cfg: GoogleSignInConfig, idToken: stri
   if (payload.nonce !== nonce || typeof payload.sub !== "string" || !payload.sub) throw new ProviderError("invalid_token");
   const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
   if (!email || !truthy(payload.email_verified)) throw new ProviderError("unverified_email");
-  return { provider: "google", subject: payload.sub, email, emailVerified: true, isPrivateEmail: false, name: typeof payload.name === "string" ? payload.name.slice(0, 100) : null };
+  const hostedDomain = typeof payload.hd === "string" ? payload.hd.trim().toLowerCase() : undefined;
+  return { provider: "google", hostedDomain, subject: payload.sub, email, emailVerified: true, isPrivateEmail: false, name: typeof payload.name === "string" ? payload.name.slice(0, 100) : null };
 }
 
 // ───────────────────────────── Apple ─────────────────────────────

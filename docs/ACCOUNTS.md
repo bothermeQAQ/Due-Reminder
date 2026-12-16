@@ -2,11 +2,20 @@
 
 How students sign in, how methods link, and what the owner sets up. Code: `src/server/services/sign-in.ts`, `src/server/auth/providers.ts`, `src/server/services/account-email.ts`; iOS: `ios/DueReminder/Core/ProviderAuth.swift`.
 
+## December 15 signup policy
+
+- The default `SIGNUP_AUDIENCE=school` accepts addresses ending in `.edu`. Setting `SCHOOL_EMAIL_DOMAINS` replaces this with an exact, comma-separated list, including any permitted subdomains. A verified mailbox establishes access, not student status. School selection during onboarding cannot prove eligibility.
+- In school mode, the two paths to a new account are a school mailbox code or a verified Google identity with a signed `hd` matching the accepted email domain. A Google account created from a third-party address can use the mailbox code, then link Google. A student using Apple can sign up by school email and connect Apple in Settings. Existing linked logins still work, including private relay.
+- For broader access set `SIGNUP_AUDIENCE=verified`. Email codes remain mandatory. This also enables new Apple accounts, Gmail and managed Google accounts. Google addresses without an authoritative issuer use the email route first. [Google verification guidance](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+- Reject new + tags, compare case-insensitively, and treat dots as aliases only for consumer Gmail. Compare against primary and verified linked addresses under a transaction lock. Never use these comparisons for login or recovery. Existing aliases retain access. Different mailboxes can still belong to one person.
+- Run `npm run auth:check` for local configuration or `npm run auth:check -- --production` for the full launch checklist in the target environment. The second returns a failure status for missing settings. It does not send mail, contact providers, validate credentials or enforce deployment.
+- Verify real delivery, a fresh Google Workspace sign-in and an existing user login before deployment. An old iOS app can still sign in. Use the website to register until the update is installed. The retired `REQUIRE_SIGNUP_EMAIL_CODE` flag no longer changes registration.
+
 ## Methods
 
 | Method | Web | iOS | Shown when |
 |---|---|---|---|
-| Email and password | yes | yes | always |
+| Email and password | yes | yes | Login always available. New accounts require mail delivery. |
 | Continue with Apple | redirect (`form_post`) | native `SignInWithAppleButton` | `APPLE_*` set (web needs `APPLE_SERVICES_ID`, iOS needs `APPLE_BUNDLE_ID`) |
 | Continue with Google | redirect | `ASWebAuthenticationSession` (ephemeral) | `GOOGLE_SIGNIN_*` set; on iOS only next to Apple (Guideline 4.8) |
 
@@ -17,14 +26,14 @@ Google and Apple ask only for identity: Google `openid email profile`, Apple `na
 - **An identity is its provider plus the provider's stable subject (`sub`), never an email.** Signing in with a new identity whose email already belongs to an account is refused (`account_exists`); the student signs in the usual way and adds the method in Settings › Sign-in. Accounts are never merged because emails match.
 - **Linking needs proof of both sides:** a signed-in session, plus either a verified account email or a provider that vouches for the same address. One identity per provider per account; an identity can belong to only one account.
 - **Removing** a method is refused if it is the last way to sign in (a password counts). Removing Apple revokes Apple's token.
-- **New accounts from a provider** need a provider-verified email. Apple's private relay addresses work like any other address; Apple shares the name only on the first authorization, and it is saved then.
+- **New accounts from a provider** must meet the signup policy above. Apple shares the name only on first authorization.
 - **Security emails** (password changed, method added or removed) go to the account email when email is configured. A failed send never blocks the action.
 
 ## Email verification and recovery
 
-- Registration sends a verification link (24 hours, single use, stored as a SHA-256 hash). Unverified accounts keep full access; verification is required to link a provider.
+- Password registration uses a six-digit single-use code valid for 10 minutes. No session or user is created until verification. Legacy accounts can request a 24-hour verification link in Settings.
 - Forgot password sends a reset link (single use, expiring). Completing a reset also verifies the email, since it proves the student reads that inbox. Responses are identical whether or not an account exists.
-- Rate limits: sign-in starts 30 per 10 minutes per IP, verify 20 an hour per IP, resend 3 an hour per account, plus the existing login and reset limits.
+- Signup limits per address are one send per minute, five sends per hour and eight verification attempts per ten minutes. Shared IPs have separate hourly budgets of 30 sends and 80 checks. Other rate limits: sign-in starts 30 per 10 minutes per IP, verify 20 an hour per IP, resend 3 an hour per account, plus the existing login and reset limits.
 - Without email configured, the server refuses these requests with a short message (reset points to the support contact when one is set); nothing pretends to send.
 
 ## Protocol details
@@ -50,7 +59,7 @@ Nothing the 1.0 or 1.1 app calls changed shape. `/api/auth/me` gained fields (`e
 
 ## Owner setup
 
-Nothing here is done yet. Secrets go into Render's Environment, never into Git, chat or the app.
+Verify each setting in the deployment environment. Secrets go into Render's Environment, never into Git, chat or the app.
 
 ### Google (use the existing Google Cloud project; create no new project)
 
@@ -72,4 +81,4 @@ None of these steps involves accepting a new agreement or paying for anything be
 
 ## Test status
 
-Measured locally: 18 integration tests against mock Google and Apple endpoints (keys generated in the test), plus the host test; live endpoints probed only for redirects and error paths. A real Google or Apple round trip has not run, because no credentials exist yet. After setup, verify on the deployed server: Continue with Google and Apple on web and iOS, link and unlink in Settings, and an Apple private-relay email arriving.
+Measured locally: integration tests against mock Google and Apple endpoints (keys generated in the test), plus the host test; live endpoints probed only for redirects and error paths. A real Google or Apple round trip has not run, because no credentials exist yet. After setup, verify on the deployed server: Continue with Google and Apple on web and iOS, link and unlink in Settings, and an Apple private-relay email arriving.
