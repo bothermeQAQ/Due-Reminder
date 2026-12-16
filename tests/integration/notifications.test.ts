@@ -65,7 +65,7 @@ describe("reminder windows", () => {
 describe("reminder generation & delivery", () => {
   let userId: string;
   beforeEach(async () => {
-    userId = (await createUser(db, `n${Math.random().toString(36).slice(2, 7)}@example.edu`)).id;
+    userId = (await createUser(db, `n${Math.random().toString(36).slice(2, 7)}@example.edu`, { verified: true })).id;
     mails.length = 0;
   });
 

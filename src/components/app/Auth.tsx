@@ -25,7 +25,7 @@ export function AuthLayout({ title, sub, children, footer }: { title: string; su
   );
 }
 
-export function SignInForm({ providers, error }: { providers: Providers; error?: string | null }) {
+export function SignInForm({ providers, canSignup, error }: { providers: Providers; canSignup: boolean; error?: string | null }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,14 +33,14 @@ export function SignInForm({ providers, error }: { providers: Providers; error?:
   return (
     <AuthLayout
       title="Sign in"
-      footer={
+      footer={canSignup && (
         <>
           New here?{" "}
           <Link href="/signup" className="font-medium text-accent-text hover:underline">
             Create an account
           </Link>
         </>
-      }
+      )}
     >
       <ProviderButtons providers={providers} className="mb-4" />
       <form
@@ -84,11 +84,19 @@ export function SignUpForm({ providers, school, mail }: { providers: Providers; 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [resendIn, setResendIn] = useState(0);
+  const resendAt = useRef(0);
+  const countingDown = resendIn > 0;
   useEffect(() => {
-    if (!resendIn) return;
-    const timer = setTimeout(() => setResendIn(n => Math.max(0, n - 1)), 1000);
-    return () => clearTimeout(timer);
-  }, [resendIn]);
+    if (!countingDown) return;
+    // A background tab can miss timer ticks while the student checks their inbox.
+    const update = () => setResendIn(Math.max(0, Math.ceil((resendAt.current - Date.now()) / 1000)));
+    const timer = setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [countingDown]);
   async function submit(verifyCode?: string) {
     if (busy) return;
     setBusy(true);
@@ -100,6 +108,7 @@ export function SignUpForm({ providers, school, mail }: { providers: Providers; 
       } });
       if (result.verificationRequired) {
         if (verifying) setNotice("New code sent.");
+        resendAt.current = Date.now() + 60_000;
         setResendIn(60);
         setCode("");
         setVerifying(true);

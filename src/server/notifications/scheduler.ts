@@ -18,6 +18,7 @@ import type { DB } from "../db/client";
 import { courses, notificationDeliveries, notifications, pushSubscriptions, tasks, userSettings, users } from "../db/schema";
 import { emailConfigured, pushConfigured, sendEmail, sendPush } from "./channels";
 import { queueNotification } from "./queue";
+import { reminderRecipients } from "./recipients";
 import { isExamLike, isOverdue, OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
 
 const OVERDUE_ALERT_WINDOW_MS = 7 * 86_400_000;
@@ -318,7 +319,6 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
     .select({
       d: notificationDeliveries,
       n: notifications,
-      email: users.email,
       prefs: userSettings,
       timezone: users.timezone,
       task: { title: tasks.title, createdAt: tasks.createdAt, allDay: tasks.allDay, lateAllDay: tasks.lateAllDay, lateDueAt: tasks.lateDueAt, timezone: tasks.timezone, type: tasks.type, status: tasks.status, submissionStatus: tasks.submissionStatus, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt, dueAt: tasks.dueAt, startAt: tasks.startAt, dateStatus: tasks.dateStatus, reminderOffsets: tasks.reminderOffsets },
@@ -335,7 +335,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
   let failed = 0;
   let skipped = 0;
   for (const row of pending) {
-    const { d, n, email, prefs } = row;
+    const { d, n } = row;
     const mark = (status: string, err?: string | null) =>
       db
         .update(notificationDeliveries)
@@ -370,7 +370,14 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           skipped++;
           continue;
         }
-        await sendEmail(prefs?.notificationEmail || email, message.title, message.body, n.url);
+        // The address may predate verification, or a linked identity may have been removed.
+        const { recipient } = await reminderRecipients(db, d.userId);
+        if (!recipient) {
+          await mark("skipped", "Choose a verified email in Settings.");
+          skipped++;
+          continue;
+        }
+        await sendEmail(recipient, message.title, message.body, n.url);
         await mark("sent");
         sent++;
       } else if (d.channel === "push") {

@@ -16,6 +16,7 @@ import { googleOAuthConfig } from "../adapters/gmail";
 import { findTesseract } from "../adapters/syllabus";
 import { semanticStatus } from "../intelligence";
 import { emailConfigured, pushConfigured } from "../notifications/channels";
+import { reminderRecipients } from "../notifications/recipients";
 import type { CourseDTO, SettingsDTO, TermDTO } from "@/lib/types";
 import { COURSE_COLORS } from "@/lib/course-colors";
 
@@ -37,6 +38,7 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
     reminderOffsets: s.reminderOffsets,
     channels: s.channels,
     notificationEmail: s.notificationEmail,
+    reminderEmails: emailConfigured() ? (await reminderRecipients(db, user.id)).addresses : [],
     digestEnabled: s.digestEnabled,
     digestHour: s.digestHour,
     overdueAlerts: s.overdueAlerts,
@@ -96,6 +98,12 @@ export const settingsPatchSchema = z.object({
 });
 
 export async function updateSettings(db: DB, user: User, patch: z.infer<typeof settingsPatchSchema>) {
+  if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
+  if (patch.channels?.email || patch.notificationEmail) {
+    const { addresses, recipient } = await reminderRecipients(db, user.id);
+    const next = patch.notificationEmail === undefined ? recipient : (patch.notificationEmail ?? user.email).toLowerCase();
+    if (!next || !addresses.includes(next)) throw new ApiError(400, "Choose a verified email in Settings.", "unverified_recipient");
+  }
   if (patch.timezone !== undefined) {
     if (!DateTime.now().setZone(patch.timezone).isValid) throw new ApiError(400, "Unknown timezone.");
     await db.update(users).set({ timezone: patch.timezone, updatedAt: new Date() }).where(eq(users.id, user.id));
@@ -105,7 +113,6 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
     const [t] = await db.select({ id: terms.id }).from(terms).where(and(eq(terms.id, patch.currentTermId), eq(terms.userId, user.id)));
     if (!t) throw new ApiError(400, "Unknown term.");
   }
-  if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
   if (patch.allowAiProcessing || patch.allowAiForGmail) {
     // A yes counts only to the current notice. An older app shows an earlier one: it is told to update.
     if (patch.aiConsentNotice && patch.aiConsentNotice !== AI_NOTICE) throw new ApiError(400, "Update Due Reminder to turn on AI.", "ai_notice_outdated");

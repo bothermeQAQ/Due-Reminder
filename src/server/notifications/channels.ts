@@ -79,20 +79,21 @@ export async function sendEmail(
   subject: string,
   text: string,
   link?: string | null,
-  opts: { button?: string; footer?: string } = {},
+  opts: { button?: string | false; footer?: string } = {},
 ): Promise<{ messageId: string }> {
   if (!emailConfigured()) throw new Error("Email isn't available.");
   const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const href = link ? (link.startsWith("http") ? link : `${appUrl}${link}`) : appUrl;
   const footer = opts.footer ?? "You receive this because email reminders are on in Due Reminder → Settings → Notifications.";
-  // Plain, readable email in the app's paper-and-ink style; one ink-green link.
+  // A code is entered on the original signup screen. A new browser tab loses that context.
+  const action = opts.button === false ? "" : `<a href="${escapeHtml(href)}" style="display:inline-block;background:#1A6B52;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none;font-size:14px;font-weight:500">${escapeHtml(opts.button ?? "Open Due Reminder")}</a>`;
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:auto;color:#1D1C1A;background:#FCFBF9;padding:24px">
   <p style="font-family:Georgia,'Times New Roman',serif;font-size:15px;margin:0 0 20px;color:#57534E">Due Reminder</p>
   <h2 style="font-size:18px;font-weight:600;margin:0 0 12px">${escapeHtml(subject)}</h2>
   <p style="white-space:pre-line;line-height:1.55;margin:0 0 20px;font-size:15px">${escapeHtml(text)}</p>
-  <a href="${escapeHtml(href)}" style="display:inline-block;background:#1A6B52;color:#fff;padding:9px 16px;border-radius:6px;text-decoration:none;font-size:14px;font-weight:500">${escapeHtml(opts.button ?? "Open Due Reminder")}</a>
+  ${action}
   <p style="color:#78716C;font-size:12px;margin-top:28px;border-top:1px solid #E7E4DF;padding-top:12px">${escapeHtml(footer)}</p></div>`;
-  const plain = `${text}\n\n${href}`;
+  const plain = opts.button === false ? `${text}\n\n${footer}` : `${text}\n\n${href}`;
   if (resendConfigured()) return sendWithResend({ to, subject, text: plain, html });
   const info = await getTransport()!.sendMail({ from: process.env.SMTP_FROM, to, subject, text: plain, html });
   return { messageId: info.messageId };

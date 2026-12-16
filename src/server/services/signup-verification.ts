@@ -35,8 +35,8 @@ export async function register(db: DB, input: z.infer<typeof registrationSchema>
     const digest = signupCodeDigest(input.email, code);
     const expiresAt = new Date(Date.now() + 10 * 60_000);
     try {
-      await sendEmail(input.email, "Verify your Due Reminder email", `Your verification code is ${code}. It expires in 10 minutes.`, "/signup", {
-        button: "Create account", footer: "If you didn’t request this code, you can ignore this email.",
+      await sendEmail(input.email, "Verify your Due Reminder email", `Your verification code is ${code}. It expires in 10 minutes.`, null, {
+        button: false, footer: "If you didn’t request this code, you can ignore this email.",
       });
     } catch {
       throw new ApiError(503, "We couldn’t send your code. Try again in a minute.");

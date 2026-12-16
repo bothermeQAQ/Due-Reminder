@@ -252,6 +252,22 @@ test("school signup rejects a personal address before sending a code", async ({ 
   await expect(page.getByLabel("Verification code")).toHaveCount(0);
 });
 
+test("resend code is available after a minute away from the signup tab", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/api/auth/signup", route => route.fulfill({ json: { verificationRequired: true } }));
+  await page.goto("/signup");
+  await page.getByLabel("School email").fill("returning@example.edu");
+  await page.getByLabel("Password").fill("e2e-password-123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+  // Simulate a suspended tab. Only one timer callback runs during this jump.
+  await page.clock.fastForward(61_000);
+  const resend = page.getByRole("button", { name: "Resend code" });
+  await expect(resend).toBeEnabled();
+  await resend.click();
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+});
+
 test("the verified school account can sign out and back in", async ({ page }) => {
   const email = await signupWithCode(page);
   const headers = { Origin: new URL(page.url()).origin };
@@ -260,6 +276,10 @@ test("the verified school account can sign out and back in", async ({ page }) =>
   const login = await page.request.post("/api/auth/login", { headers, data: { email, password: "e2e-password-123456" } });
   expect(login.ok()).toBe(true);
   expect(await (await page.request.get("/api/account/sign-in-methods")).json()).toMatchObject({ email, schoolEmailVerified: true });
+  expect(await (await page.request.get("/api/settings")).json()).toMatchObject({ reminderEmails: [email] });
+  const wrongAddress = await page.request.patch("/api/settings", { headers, data: { notificationEmail: "unrelated@example.edu" } });
+  expect(wrongAddress.status()).toBe(400);
+  expect((await (await page.request.get("/api/settings")).json()).notificationEmail).toBeNull();
 });
 
 test("a new account goes through onboarding, which can be skipped", async ({ page }) => {

@@ -7,6 +7,7 @@ struct SignInView: View {
     @State private var password = ""
     @State private var verifying = false
     @State private var resendIn = 0
+    @State private var resendAt: Date?
     @State private var code = ""
     @State private var name = ""
     @State private var busy: String?
@@ -86,10 +87,14 @@ struct SignInView: View {
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
-        .task(id: resendIn) {
-            guard resendIn > 0 else { return }
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            resendIn -= 1
+        .task(id: resendAt) {
+            guard let resendAt else { return }
+            // App suspension while checking Mail still counts toward the wait.
+            while !Task.isCancelled {
+                resendIn = max(0, Int(resendAt.timeIntervalSinceNow.rounded(.up)))
+                guard resendIn > 0 else { return }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .task(id: model.api.serverLabel) {
@@ -171,6 +176,7 @@ struct SignInView: View {
             if creating {
                 let signedIn = try await model.signUp(email: email.trimmingCharacters(in: .whitespaces), password: password, name: name, code: verifying && !resend ? code : nil)
                 if !signedIn {
+                    resendAt = Date(timeIntervalSinceNow: 60)
                     resendIn = 60
                     verifying = true
                     focus = .code

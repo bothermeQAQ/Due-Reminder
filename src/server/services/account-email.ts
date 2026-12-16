@@ -1,11 +1,9 @@
 /**
  * Account email: verification links and security notices.
  *
- * Verification is never required to use an account (1.0 accounts keep working unverified); it is what
- * lets the student link Google or Apple to an account whose email differs from theirs, and it is
- * recorded when a reset link or a provider proves the inbox instead. Links carry a random 32-byte
- * token, the database keeps its SHA-256, and a link works once within 24 hours. Sending never blocks
- * the action that triggered it: a failed delivery is logged without the address.
+ * Existing unverified accounts can verify from Settings. New signups use signup-verification.ts.
+ * Links carry a random 32-byte token, the database keeps its SHA-256, and a link works once within
+ * 24 hours. Only a successful resend should replace a working link.
  */
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { DB } from "../db/client";
@@ -18,41 +16,42 @@ const DAY = 24 * 3600 * 1000;
 
 export async function sendVerificationEmail(db: DB, user: User, now = new Date()): Promise<{ sent: boolean; token?: string }> {
   if (user.isDemo || user.emailVerifiedAt || !emailConfigured()) return { sent: false };
-  // One live link at a time.
-  await db.delete(emailVerifications).where(eq(emailVerifications.userId, user.id));
   const token = randomToken(32);
-  await db.insert(emailVerifications).values({ id: sha256(token), userId: user.id, email: user.email, expiresAt: new Date(now.getTime() + DAY) });
   await sendEmail(user.email, "Verify your email", "Confirm this address for your Due Reminder account. The link works once and expires in 24 hours.", `/verify?token=${token}`, {
     button: "Verify email",
     footer: "You receive this because this address was used for a Due Reminder account. If that wasn't you, ignore this email.",
   });
-  return process.env.NODE_ENV === "test" ? { sent: true, token } : { sent: true };
-}
-
-/** Best-effort variant for flows that must not fail because email did (sign-up). */
-export async function trySendVerificationEmail(db: DB, user: User): Promise<void> {
-  try {
-    await sendVerificationEmail(db, user);
-  } catch (e) {
-    console.error("[email] verification delivery failed", e instanceof Error ? e.name : "UnknownError");
-  }
+  // Do not hold the transaction during delivery. Lock the account before changing links here
+  // and on redemption, so two resends cannot leave multiple live links or undo a verification.
+  const sent = await db.transaction(async (tx) => {
+    const [account] = await tx.select({ email: users.email, verified: users.emailVerifiedAt })
+      .from(users).where(eq(users.id, user.id)).for("update");
+    if (!account || account.verified || account.email !== user.email) return false;
+    const [newer] = await tx.select({ id: emailVerifications.id }).from(emailVerifications)
+      .where(and(eq(emailVerifications.userId, user.id), gt(emailVerifications.createdAt, now))).limit(1);
+    if (newer) return false;
+    await tx.delete(emailVerifications).where(eq(emailVerifications.userId, user.id));
+    await tx.insert(emailVerifications).values({
+      id: sha256(token), userId: user.id, email: user.email, createdAt: now, expiresAt: new Date(now.getTime() + DAY),
+    });
+    return true;
+  });
+  return sent && process.env.NODE_ENV === "test" ? { sent, token } : { sent };
 }
 
 export async function verifyEmail(db: DB, token: string, now = new Date()): Promise<{ userId: string }> {
   const id = sha256(token);
   const [row] = await db.select().from(emailVerifications).where(and(eq(emailVerifications.id, id), isNull(emailVerifications.usedAt), gt(emailVerifications.expiresAt, now)));
   if (!row) throw new ApiError(400, "This link is invalid or has expired.", "invalid_token");
-  await db.transaction(async (txRaw) => {
-    const tx = txRaw as unknown as DB;
+  await db.transaction(async (tx) => {
+    const [u] = await tx.select().from(users).where(eq(users.id, row.userId)).for("update");
+    if (!u || u.email.toLowerCase() !== row.email.toLowerCase()) throw new ApiError(400, "This link is invalid or has expired.", "invalid_token");
     const used = await tx
       .update(emailVerifications)
       .set({ usedAt: now })
       .where(and(eq(emailVerifications.id, id), isNull(emailVerifications.usedAt)))
       .returning({ id: emailVerifications.id });
     if (!used.length) throw new ApiError(400, "This link was already used.", "invalid_token");
-    const [u] = await tx.select().from(users).where(eq(users.id, row.userId));
-    // A link proves the inbox it was sent to, not whatever address the account has now.
-    if (!u || u.email.toLowerCase() !== row.email.toLowerCase()) throw new ApiError(400, "This link is invalid or has expired.", "invalid_token");
     if (!u.emailVerifiedAt) await tx.update(users).set({ emailVerifiedAt: now, updatedAt: now }).where(eq(users.id, u.id));
   });
   return { userId: row.userId };

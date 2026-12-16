@@ -159,7 +159,10 @@ function Term({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> })
 
 function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave> }) {
   const toast = useToast();
-  const [email, setEmail] = useState(s.notificationEmail ?? "");
+  const recipients = s.reminderEmails ?? [];
+  const email = (s.notificationEmail ?? s.user.email).toLowerCase();
+  const canReceive = recipients.includes(email);
+  const mailAvailable = s.capabilities.emailConfigured && !s.user.isDemo;
   const push = useBrowserPush(s.capabilities.vapidPublicKey);
   const enablePush = async () => {
     try {
@@ -180,7 +183,8 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
   const test = async (channel: "in_app" | "email" | "push") => {
     try {
       const r = await api<{ status?: string; error?: string }>("/api/notifications/test", { method: "POST", json: { channel } });
-      toast(r.error ? `Not sent: ${r.error}` : channel === "in_app" ? "Test added to Notifications" : `Test ${channel === "email" ? "email" : "push"} sent`);
+      toast(r.error ? `Not sent: ${r.error}` : channel === "in_app" ? "Test added to Notifications" :
+        r.status === "sent" ? `Test ${channel === "email" ? "email" : "push"} sent` : "Test queued");
       refreshAll();
     } catch (e) {
       toast.error(e);
@@ -214,18 +218,23 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
           <div className="py-2.5">
             <Switch
               checked={s.channels.email}
-              disabled={!s.capabilities.emailConfigured || s.user.isDemo}
+              disabled={!mailAvailable || (!canReceive && !s.channels.email)}
               onChange={(v) => save({ channels: { ...s.channels, email: v } }, v ? "Email reminders on" : "Email reminders off")}
               label="Email"
-              description={!s.capabilities.emailConfigured || s.user.isDemo ? "Not available" : s.notificationEmail || s.user.email}
+              description={!mailAvailable ? "Not available" : !recipients.length ? "Verify your email in Sign-in." : !canReceive ? "Paused. Choose a verified email." : email}
             />
-            {s.channels.email && (
+            {mailAvailable && recipients.length > 0 && (s.channels.email || !canReceive) && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Input type="email" aria-label="Send reminders to" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={s.user.email} className="max-w-xs" />
-                {email !== (s.notificationEmail ?? "") && <Button onClick={() => save({ notificationEmail: email || null })}>Save</Button>}
-                <Button variant="ghost" onClick={() => test("email")}>
+                {(!canReceive || recipients.length > 1) && (
+                  <Select aria-label="Send reminders to" className="max-w-xs" value={canReceive ? email : ""}
+                    onChange={e => save({ notificationEmail: e.target.value === s.user.email.toLowerCase() ? null : e.target.value })}>
+                    {!canReceive && <option value="" disabled>Choose an email</option>}
+                    {recipients.map(address => <option key={address} value={address}>{address}</option>)}
+                  </Select>
+                )}
+                {s.channels.email && canReceive && <Button variant="ghost" onClick={() => test("email")}>
                   Send a test
-                </Button>
+                </Button>}
               </div>
             )}
           </div>

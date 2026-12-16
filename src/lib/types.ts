@@ -310,6 +310,7 @@ export interface SettingsDTO {
   reminderOffsets: number[];
   channels: { inApp: boolean; email: boolean; push: boolean };
   notificationEmail: string | null;
+  reminderEmails?: string[];
   digestEnabled: boolean;
   digestHour: number;
   overdueAlerts: boolean;

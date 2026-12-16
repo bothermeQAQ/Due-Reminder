@@ -4,6 +4,7 @@ import { createTestDb, createUser } from "../helpers/db";
 import type { DB } from "../../src/server/db/client";
 import { rateLimits, signupCodes, users } from "../../src/server/db/schema";
 import { register } from "../../src/server/services/signup-verification";
+import { sendVerificationEmail, verifyEmail } from "../../src/server/services/account-email";
 import { requestPasswordReset, resetPassword } from "../../src/server/services/password-reset";
 
 describe("email registration", () => {
@@ -18,15 +19,20 @@ describe("email registration", () => {
     vi.stubEnv("RESEND_API_KEY", "local-test-key");
     vi.stubEnv("EMAIL_FROM", "accounts@example.edu");
     const codes: string[] = [];
+    const messages: { text: string; html: string }[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       expect(url).toBe("https://api.resend.com/emails");
       const message = JSON.parse(String(init.body));
+      messages.push(message);
       expect(message.to).toEqual([input.email]);
       codes.push(/code is (\d{6})/.exec(message.text)![1]);
       return Response.json({ id: "local-message" });
     });
     await expect(register(db, { ...input, supportsEmailCode: false })).rejects.toThrow("Update");
     expect(await register(db, input)).toBeNull();
+    expect(messages[0].text).not.toContain("http");
+    expect(messages[0].html).not.toContain("<a ");
+    expect(messages[0].html).toContain(codes[0]);
     expect(await db.select().from(users)).toHaveLength(0);
     await expect(register(db, input)).rejects.toThrow("Too many requests");
     // Expire both the code and its resend cooldown, without relying on wall-clock sleeps.
@@ -104,6 +110,41 @@ describe("email registration", () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
     await expect(register(db, { ...input, email })).rejects.toThrow("couldn’t send");
     expect((await register(db, { ...input, email, code }))?.emailVerifiedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps a legacy user's verification link when resending fails", async () => {
+    vi.stubEnv("RESEND_API_KEY", "local-test-key");
+    vi.stubEnv("EMAIL_FROM", "accounts@example.edu");
+    const user = await createUser(db, "retry-verification@example.edu");
+    const mail = vi.fn()
+      .mockResolvedValueOnce(Response.json({ id: "sent" }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", mail);
+    const { token } = await sendVerificationEmail(db, user);
+    const message = JSON.parse(mail.mock.calls[0][1].body);
+    expect(message.html).toContain("/verify?token=" + token);
+    expect(message.text).toContain("/verify?token=" + token);
+    await expect(sendVerificationEmail(db, user)).rejects.toThrow("Email delivery failed");
+    expect(await verifyEmail(db, token!)).toEqual({ userId: user.id });
+  });
+
+  it("a delayed verification email cannot replace a newer link or reopen a verified account", async () => {
+    vi.stubEnv("RESEND_API_KEY", "local-test-key");
+    vi.stubEnv("EMAIL_FROM", "accounts@example.edu");
+    for (const redeem of [false, true]) {
+      const user = await createUser(db);
+      let deliver!: (response: Response) => void;
+      const delivery = new Promise<Response>(resolve => { deliver = resolve; });
+      const mail = vi.fn().mockReturnValueOnce(delivery).mockResolvedValueOnce(Response.json({ id: "newer" }));
+      vi.stubGlobal("fetch", mail);
+      const earlier = sendVerificationEmail(db, user, new Date(Date.now() - 1000));
+      await vi.waitFor(() => expect(mail).toHaveBeenCalledTimes(1));
+      const latest = await sendVerificationEmail(db, user);
+      if (redeem) await verifyEmail(db, latest.token!);
+      deliver(Response.json({ id: "older" }));
+      expect(await earlier).toEqual({ sent: false });
+      if (!redeem) await verifyEmail(db, latest.token!);
+    }
   });
 
   it("keeps the delivered password reset link when a replacement cannot be sent", async () => {

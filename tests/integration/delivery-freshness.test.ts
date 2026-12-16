@@ -9,6 +9,8 @@ import { createTestDb, createUser } from "../helpers/db";
 import * as s from "../../src/server/db/schema";
 import { deliverPending, generateDigests, generateReminders } from "../../src/server/notifications/scheduler";
 import { updateSettings } from "../../src/server/services/settings";
+import { sendTestNotification } from "../../src/server/services/notifications";
+import { reminderRecipients } from "../../src/server/notifications/recipients";
 import { updateTask } from "../../src/server/services/tasks";
 import { getDashboard } from "../../src/server/services/dashboard";
 import { dueParts } from "../../src/lib/tasks";
@@ -36,7 +38,7 @@ afterEach(async () => {
 
 describe("a queued email reminder", () => {
   const setup = async () => {
-    const u = await createUser(db);
+    const u = await createUser(db, undefined, { verified: true });
     await updateSettings(db, u, { channels: { inApp: true, email: true, push: false }, reminderOffsets: [60] });
     const now = new Date("2026-12-03T12:00:00Z");
     const dueAt = new Date(now.getTime() + 3_600_000);
@@ -44,6 +46,38 @@ describe("a queued email reminder", () => {
     expect((await generateReminders(db, now)).reminders).toBe(1);
     return { u, t, now, dueAt };
   };
+
+  it("does not send even test messages to an unverified legacy account", async () => {
+    const u = await createUser(db);
+    await expect(updateSettings(db, u, { channels: { inApp: true, email: true, push: false } })).rejects.toThrow(/verified email/);
+    expect(await sendTestNotification(db, u, "email")).toMatchObject({ status: "skipped" });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("rejects unrelated addresses and skips an unverified legacy preference without redirecting it", async () => {
+    const { u, now } = await setup();
+    const another = await createUser(db, "other@example.edu", { verified: true });
+    await expect(updateSettings(db, u, { notificationEmail: another.email })).rejects.toThrow(/verified email/);
+    await db.update(s.userSettings).set({ notificationEmail: another.email }).where(eq(s.userSettings.userId, u.id));
+    expect(await deliverPending(db, now)).toMatchObject({ sent: 0, skipped: 1 });
+    expect(sendEmail).not.toHaveBeenCalled();
+    await updateSettings(db, u, { notificationEmail: null });
+    expect((await reminderRecipients(db, u.id)).recipient).toBe(u.email);
+  });
+
+  it("delivers to a verified linked address, then stops after unlinking", async () => {
+    const { u, now } = await setup();
+    const alternate = "linked@example.edu";
+    await db.insert(s.userIdentities).values({ userId: u.id, provider: "google", subject: "alt-id", email: alternate, emailVerified: false });
+    await expect(updateSettings(db, u, { notificationEmail: alternate })).rejects.toThrow(/verified email/);
+    await db.update(s.userIdentities).set({ emailVerified: true }).where(eq(s.userIdentities.userId, u.id));
+    await updateSettings(db, u, { notificationEmail: alternate });
+    expect((await deliverPending(db, now)).sent).toBe(1);
+    expect(vi.mocked(sendEmail).mock.calls[0][0]).toBe(alternate);
+    await db.delete(s.userIdentities).where(eq(s.userIdentities.userId, u.id));
+    expect(await sendTestNotification(db, u, "email")).toMatchObject({ status: "skipped" });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
 
   it("is sent when nothing changed", async () => {
     const { now } = await setup();
@@ -69,7 +103,7 @@ describe("a queued email reminder", () => {
   });
 
   it("names a date-only deadline by the course day without counting down to an assumed time", async () => {
-    const u = await createUser(db, undefined, { timezone: "Asia/Tokyo" });
+    const u = await createUser(db, undefined, { timezone: "Asia/Tokyo", verified: true });
     await updateSettings(db, u, { channels: { inApp: true, email: true, push: false }, reminderOffsets: [60] });
     const dueAt = new Date("2026-12-06T07:59:00Z"); // Dec 5 in Los Angeles, Dec 6 in Tokyo
     const now = new Date(dueAt.getTime() - 3_600_000);
@@ -94,7 +128,7 @@ describe("a queued email reminder", () => {
   });
 
   it("drops a late import's overdue alert when the late submission window closes", async () => {
-    const u = await createUser(db);
+    const u = await createUser(db, undefined, { verified: true });
     await updateSettings(db, u, { channels: { inApp: true, email: true, push: false }, overdueAlerts: true });
     const now = new Date("2026-12-03T12:00:00Z");
     const lateDueAt = new Date(now.getTime() + 60_000);
@@ -130,7 +164,7 @@ describe("a queued email reminder", () => {
 
 describe("daily digest", () => {
   const queuedDigest = async () => {
-    const u = await createUser(db, undefined, { timezone: "America/Los_Angeles" });
+    const u = await createUser(db, undefined, { timezone: "America/Los_Angeles", verified: true });
     const now = new Date("2026-12-04T01:00:00Z"); // Dec 3, 5 PM in Los Angeles
     await updateSettings(db, u, { digestEnabled: true, digestHour: 8, channels: { inApp: true, email: true, push: false } });
     const dueAt = new Date(now.getTime() + 2 * DAY);

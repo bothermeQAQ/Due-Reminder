@@ -229,7 +229,7 @@ describe("Per-course and per-task reminder overrides", () => {
 
 describe("D3 — delivery retries and completion", () => {
   it("does not deliver a pending reminder after the task was completed", async () => {
-    const u = await createUser(db);
+    const u = await createUser(db, undefined, { verified: true });
     await updateSettings(db, u, { channels: { inApp: true, email: true, push: false } });
     const now = new Date();
     const id = (await ingestCandidates(db, u.id, [cand("Reading 7", new Date(now.getTime() + 2 * H))])).results[0].taskId!;

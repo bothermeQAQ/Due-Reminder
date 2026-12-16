@@ -1,7 +1,7 @@
 "use client";
 /** Settings → Sign-in: the account email, the password, and Google / Apple. */
 import { useEffect, useState, type ReactNode } from "react";
-import { api, useApi } from "@/lib/api";
+import { api, refreshAll, useApi } from "@/lib/api";
 import { Button, ErrorText, Group, Input, StatusLine, useToast } from "@/components/ui";
 import { AppleLogo, GoogleG, signInErrorMessage, startProvider } from "./ProviderButtons";
 
@@ -82,6 +82,7 @@ export function SignInMethods() {
     try {
       await work();
       await mutate();
+      if (key === "google" || key === "apple") void refreshAll();
       toast(done);
     } catch (e) {
       toast.error(e);

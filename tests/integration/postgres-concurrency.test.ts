@@ -178,7 +178,7 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
   });
 
   it("parallel reminder generation and delivery from two pools: one reminder, one email", async () => {
-    const [u] = await a.db.insert(s.users).values({ email: "race@example.edu", timezone: "America/Los_Angeles" }).returning();
+    const [u] = await a.db.insert(s.users).values({ email: "race@example.edu", timezone: "America/Los_Angeles", emailVerifiedAt: new Date() }).returning();
     await a.db.insert(s.userSettings).values({ userId: u.id, channels: { inApp: true, email: true, push: false } });
     const now = new Date();
     const due = new Date(now.getTime() + 2 * 3600_000);
