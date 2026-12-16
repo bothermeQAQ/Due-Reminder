@@ -133,8 +133,8 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
       const created = await queueNotification(db, t.userId, {
         kind: "reminder",
         taskId: t.id,
-        title: `${isExam ? "Starts" : "Due"} in ${humanUntil(eventAt.getTime() - now.getTime())}: ${t.title}${where}`,
-        body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}. (${humanOffset(off)} reminder)`,
+        title: `${isExam ? "Starts" : "Due"} ${t.allDay ? when.toFormat("ccc LLL d") : `in ${humanUntil(eventAt.getTime() - now.getTime())}`}: ${t.title}${where}`,
+        body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}.${t.allDay ? "" : ` (${humanOffset(off)} reminder)`}`,
         url: `/tasks?task=${t.id}`,
         dedupeKey: reminderKey(t.id, off, eventAt),
       });

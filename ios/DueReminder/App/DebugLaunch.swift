@@ -58,6 +58,10 @@ enum SelfTest {
             detail = try await api.get("/api/tasks/\(created.id)")
             check("change the date without a time", ISO.date(detail.task.dueAt) == newDue && detail.task.allDay && detail.changes.contains { $0.field == "due_at" }, clock.full(newDue, allDay: true))
 
+            let dateOnly = Reminders.Planned(fire: newDue.addingTimeInterval(-3600), task: detail.task, offset: 60)
+            let dateBody = Reminders.content(dateOnly, clock: clock).body
+            check("date-only reminder omits the countdown", dateBody.hasPrefix("Due \(clock.full(newDue, allDay: true)) (time not specified)"), dateBody)
+
             await model.delete(detail.task)
             let open1: [TaskItem] = try await api.get("/api/tasks?status=open&sort=due_asc")
             check("delete", !open1.contains { $0.id == created.id })
@@ -95,7 +99,7 @@ enum SelfTest {
             model.toast = nil
 
             // Reminder text, and "Mark done" from a notification.
-            if let p = planned.first {
+            if let p = planned.first(where: { !$0.task.allDay }) {
                 let body = Reminders.content(p, clock: clock).body
                 check("reminder wording", body.hasPrefix("Due in ") || body.hasPrefix("Starts in "), body)
             }
