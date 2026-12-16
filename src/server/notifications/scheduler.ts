@@ -91,8 +91,8 @@ function deadlineMessage(t: ReminderTask, eventAt: Date, timezone: string, cours
     : null;
   if (offset !== null) {
     return {
-      title: `${isExam ? "Starts" : "Due"} in ${humanUntil(eventAt.getTime() - now.getTime())}: ${t.title}${where}`,
-      body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}. (${humanOffset(offset)} reminder)`,
+      title: `${isExam ? "Starts" : "Due"} ${t.allDay ? when.toFormat("ccc LLL d") : `in ${humanUntil(eventAt.getTime() - now.getTime())}`}: ${t.title}${where}`,
+      body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}.${t.allDay ? "" : ` (${humanOffset(offset)} reminder)`}`,
     };
   }
   return {

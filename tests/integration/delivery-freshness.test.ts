@@ -68,6 +68,23 @@ describe("a queued email reminder", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("names a date-only deadline by the course day without counting down to an assumed time", async () => {
+    const u = await createUser(db, undefined, { timezone: "Asia/Tokyo" });
+    await updateSettings(db, u, { channels: { inApp: true, email: true, push: false }, reminderOffsets: [60] });
+    const dueAt = new Date("2026-12-06T07:59:00Z"); // Dec 5 in Los Angeles, Dec 6 in Tokyo
+    const now = new Date(dueAt.getTime() - 3_600_000);
+    await db.insert(s.tasks).values({
+      userId: u.id, title: "Essay", normalizedTitle: "essay", type: "homework",
+      dueAt, allDay: true, dateStatus: "time_assumed", timezone: "America/Los_Angeles",
+    });
+    expect((await generateReminders(db, now)).reminders).toBe(1);
+    const [note] = await db.select().from(s.notifications).where(eq(s.notifications.kind, "reminder"));
+    expect(note.title).toBe("Due Sat Dec 5: Essay");
+    expect(note.body).toBe("Due Sat Dec 5 (time not specified).");
+    expect((await deliverPending(db, new Date(now.getTime() + 60_000))).sent).toBe(1);
+    expect(vi.mocked(sendEmail).mock.calls[0].slice(1, 3)).toEqual([note.title, note.body]);
+  });
+
   it("sends only the replacement when the deadline moves by less than a minute", async () => {
     const { t, now, dueAt } = await setup();
     await db.update(s.tasks).set({ dueAt: new Date(dueAt.getTime() - 30_000) }).where(eq(s.tasks.id, t.id));
