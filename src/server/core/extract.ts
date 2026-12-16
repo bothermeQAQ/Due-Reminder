@@ -570,7 +570,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         // deadline when it gives a date ("Turn in worksheets, homeworks and projects on Canvas" gives none).
         const dueWord = /\b(due|deadline)\b/i.test(part.text);
         const submitWithDate = explicit && /^\W*(submit|turn\s+in|hand\s+in)\b/i.test(segment);
-        if (isExamType ? !explicit : !((dueWord && (explicit || (resolved && resolved.status !== "derived"))) || submitWithDate)) continue;
+        const single = isExamType ? explicit : (dueWord && (explicit || (resolved && resolved.status !== "derived"))) || submitWithDate;
+        if (!single && !(dueWord && findRecurrence(part.text))) continue;
       }
       if (!resolved && !intentful) {
         // Recurrence: "Reading responses due every Sunday at 11:59pm".
@@ -660,6 +661,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       sourceUrl: ctx.sourceUrl ?? null,
       sourceLabel: ctx.sourceLabel,
       seriesKey,
+      ...(OPTIONAL_WORK.test(text) && { requirement: "optional" as const }),
       extractor: "rules" as const,
     };
     if (!ctx.term || x.occurrences.length === 0) {

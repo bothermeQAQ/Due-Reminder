@@ -73,6 +73,8 @@ test("keyboard: j moves, x completes, undo restores; ⌘K navigates", async ({ p
   await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
+  // Let the unfiltered results arrive before hitting Enter during the search debounce.
+  await expect(palette.locator('[id^="cmd-t-"]').first()).toBeVisible();
   await palette.getByRole("textbox", { name: "Search" }).fill("calendar");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/calendar/);

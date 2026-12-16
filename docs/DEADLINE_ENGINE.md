@@ -100,7 +100,7 @@ and, from the 1.2 apps (`route`), for files and pasted text. Review is for excep
 - Other items with a day and a confidence at or above the student's setting ("Add without review",
   default 80%) are applied, a validated reading's included. An update to a task the student already
   has needs 60%; the engine turns an uncertain disagreement into a conflict.
-- Optional work is added, marked optional. A week is added as that week.
+- Optional and conditional work goes to Review. A week is added as that week.
 - Review: conditional work (a makeup, an option, an opt-in), items with no date, items below the
   setting (a contradiction, a holiday, an open-ended series, a relative or ambiguous date, a line that
   may not be a deadline), class forum posts (emailed or pasted, since students post there too) that

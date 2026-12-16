@@ -172,9 +172,8 @@ export async function routeCandidates(
       // A class forum, emailed or pasted, carries student posts too: a student's guess must never move a
       // deadline on its own.
       else if ((c.evidenceLocation?.forum || c.sourceType === "class_post") && p.action !== "unchanged") review.push(c);
-      // Conditional work ("if you miss a quiz") applies only to some students: they say whether it's theirs.
-      // Optional work is added, marked optional.
-      else if (c.requirement === "conditional" && p.action !== "unchanged") review.push(c);
+      // The student decides whether optional or conditional work belongs in the planner.
+      else if ((c.requirement === "optional" || c.requirement === "conditional") && p.action !== "unchanged") review.push(c);
       else if (c.extractor === "structured") auto.push(c);
       // No date at all: nothing to plan around until the source or the student gives one. A week is added as
       // the week it is, without a made-up day.
@@ -227,7 +226,7 @@ function itemDTO(i: ImportItem): ImportItemDTO {
       evidence: c.evidence,
       page: ((c.evidenceLocation ?? {}) as { page?: number }).page ?? null,
       confidence: c.confidence,
-      warnings: c.warnings ?? [],
+      warnings: c.requirement === "optional" ? [...new Set(["Optional.", ...(c.warnings ?? [])])] : c.warnings ?? [],
       extractor: c.extractor ?? "rules",
       intent: c.intent ?? null,
       sourceUrl: c.sourceUrl ?? null,
