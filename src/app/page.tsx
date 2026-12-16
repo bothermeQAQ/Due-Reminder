@@ -50,6 +50,9 @@ export default async function Home() {
             <div className="hero-copy">
               <h1>Stop chasing deadlines <span className="hero-phrase">across six tabs.</span></h1>
               <p>One list for assignments and exams from course platforms, class announcements and shared schedules. When a deadline moves, see who changed it.</p>
+              <div className="hero-actions">
+                <a className={buttonClass("secondary")} href="https://apps.apple.com/app/id6842716182">Get the iPhone and iPad app</a>
+              </div>
             </div>
             <SourceTree />
           </section>

@@ -28,7 +28,7 @@ export function CommandPalette({ open, onClose, onQuickAdd, onShortcuts }: { ope
   const { setPref } = useTheme();
   const toast = useToast();
   const [q, setQ] = useState("");
-  const [tasks, setTasks] = useState<TaskDTO[]>([]);
+  const [results, setResults] = useState<{ query: string; tasks: TaskDTO[] } | null>(null);
   const [idx, setIdx] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -38,17 +38,19 @@ export function CommandPalette({ open, onClose, onQuickAdd, onShortcuts }: { ope
   useEffect(() => {
     if (!open) return;
     const query = q.trim();
+    const controller = new AbortController();
     const h = setTimeout(
       async () => {
         try {
-          setTasks(await api<TaskDTO[]>(`/api/tasks?status=all&sort=due_asc${query ? `&q=${encodeURIComponent(query)}` : ""}`));
+          const tasks = await api<TaskDTO[]>(`/api/tasks?status=all&sort=due_asc${query ? `&q=${encodeURIComponent(query)}` : ""}`, { signal: controller.signal });
+          if (!controller.signal.aborted) setResults({ query, tasks });
         } catch {
-          setTasks([]);
+          if (!controller.signal.aborted) setResults(null);
         }
       },
       query ? 120 : 0,
     );
-    return () => clearTimeout(h);
+    return () => { clearTimeout(h); controller.abort(); };
   }, [q, open]);
 
   const commands = useMemo<Cmd[]>(() => {
@@ -96,6 +98,8 @@ export function CommandPalette({ open, onClose, onQuickAdd, onShortcuts }: { ope
   const items = useMemo<Cmd[]>(() => {
     const query = q.trim().toLowerCase();
     const match = (c: Cmd) => !query || `${c.label} ${c.keywords ?? ""} ${c.meta ?? ""}`.toLowerCase().includes(query);
+    // Never run a result from the previous query while the new search is pending.
+    const tasks = results?.query === q.trim() ? results.tasks : [];
     const taskCmds: Cmd[] = tasks
       .filter((t) => t.lifecycle === "active" || query)
       .slice(0, query ? 8 : 5)
@@ -105,7 +109,7 @@ export function CommandPalette({ open, onClose, onQuickAdd, onShortcuts }: { ope
       });
     const rest = commands.filter(match);
     return query ? [...taskCmds, ...rest] : [...rest.filter((c) => c.group !== "Courses"), ...taskCmds];
-  }, [q, tasks, commands, inspector, tz, now]);
+  }, [q, results, commands, inspector, tz, now]);
 
   const sel = Math.min(idx, Math.max(0, items.length - 1));
   useEffect(() => {
@@ -138,7 +142,7 @@ export function CommandPalette({ open, onClose, onQuickAdd, onShortcuts }: { ope
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
-                setIdx((i) => Math.min(items.length - 1, i + 1));
+                setIdx((i) => Math.max(0, Math.min(items.length - 1, i + 1)));
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setIdx((i) => Math.max(0, i - 1));

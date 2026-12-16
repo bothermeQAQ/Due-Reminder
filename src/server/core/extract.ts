@@ -630,18 +630,19 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         // deadline when it gives a date ("Turn in worksheets, homeworks and projects on Canvas" gives none).
         const dueWord = /\b(due|deadline)\b/i.test(part.text);
         const submitWithDate = explicit && /^\W*(submit|turn\s+in|hand\s+in)\b/i.test(segment);
-        if (isExamType ? !explicit : !((dueWord && (explicit || (resolved && resolved.status !== "derived"))) || submitWithDate)) continue;
+        const single = isExamType ? explicit : (dueWord && (explicit || (resolved && resolved.status !== "derived"))) || submitWithDate;
+        if (!single && !(dueWord && findRecurrence(part.text))) continue;
       }
       if (!resolved && !intentful) {
         // Recurrence: "Reading responses due every Sunday at 11:59pm".
         const rec = findRecurrence(part.text);
-        if (rec && !seriesFamilies.has(typeFamily(type))) recurring.push([part.title, type, part.text, block, rec]);
+        if (rec && !seriesFamilies.has(typeFamily(type))) recurring.push([part.title, type, rowQualifier ? part.text + " | " + rowQualifier : part.text, block, rec]);
         continue;
       }
       // Avoid treating a document's recurrence sentence as a single due date.
       const rec = findRecurrence(part.text);
       if (rec && resolved && resolved.status === "derived" && ctx.mode === "document") {
-        if (!seriesFamilies.has(typeFamily(type))) recurring.push([part.title, type, part.text, block, rec]);
+        if (!seriesFamilies.has(typeFamily(type))) recurring.push([part.title, type, rowQualifier ? part.text + " | " + rowQualifier : part.text, block, rec]);
         continue;
       }
       const norm = normalizeTitle(part.title);
@@ -725,6 +726,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       sourceUrl: ctx.sourceUrl ?? null,
       sourceLabel: ctx.sourceLabel,
       seriesKey,
+      ...(OPTIONAL_WORK.test(text) ? { requirement: "optional" as const }
+        : CONDITION.test(text) || MAKEUP.test(title) ? { requirement: "conditional" as const, condition: text.slice(0, 300) } : {}),
       extractor: "rules" as const,
     };
     if (!ctx.term || x.occurrences.length === 0) {

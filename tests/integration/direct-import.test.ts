@@ -42,11 +42,10 @@ describe("a pasted syllabus", () => {
   it("adds what code established and keeps only exceptions for Review", async () => {
     const u = await student();
     const r = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS, route: true });
-    expect(r).toMatchObject({ found: 5, added: 4, toReview: 1 });
-    // Stated days and times, read where the course is, in its course. Optional work is added, marked optional.
+    expect(r).toMatchObject({ found: 5, added: 3, toReview: 2 });
+    // Stated days and times, read where the course is, in its course.
     const tasks = await tasksOf(u.id);
     expect(tasks.map((t) => [t.title, local(t.dueAt), t.requirement])).toEqual([
-      ["Assignment", "Oct 30, 11:59 PM", "optional"],
       ["Homework 1", "Oct 9, 11:59 PM", "required"],
       ["Homework 2", "Oct 16, 11:59 PM", "required"],
       ["Project Proposal", null, "required"],
@@ -58,11 +57,15 @@ describe("a pasted syllabus", () => {
     expect([proposal.dateStatus, proposal.dateText, proposal.allDay, local(proposal.startAt), local(proposal.endAt)]).toEqual(["week_only", "Week 5", true, "Oct 26, 12:00 AM", "Nov 1, 11:59 PM"]);
     // No date at all: the student's call.
     const review = (await getBatch(db, u.id, r.batchId!)).items!.map((i) => i.candidate);
-    expect(review.map((c) => [c.title, c.dateStatus])).toEqual([["Final Project", "tbd"]]);
+    expect(review).toHaveLength(2);
+    expect(review).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: "Assignment", warnings: expect.arrayContaining(["Optional."]) }),
+      expect.objectContaining({ title: "Final Project", dateStatus: "tbd" }),
+    ]));
     // Importing it again adds nothing and asks nothing again.
     const again = await importText(db, u, { kind: "syllabus", courseCode: "CSE 100", text: SYLLABUS, route: true });
     expect(again).toMatchObject({ found: 5, added: 0, toReview: 0, batchId: null });
-    expect(await tasksOf(u.id)).toHaveLength(4);
+    expect(await tasksOf(u.id)).toHaveLength(3);
   });
 
   it("goes to one review whole when the app doesn't ask, as the 1.0 and 1.1 apps expect", async () => {

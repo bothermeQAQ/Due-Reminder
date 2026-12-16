@@ -102,7 +102,7 @@ const statedTime = (c: Candidate) => !!(c.dueAt ?? c.startAt) && !c.allDay && c.
  * Would be added without the student looking (routeCandidates at the default threshold): anything but
  * conditional work, structured, or sure enough with a day or a week. A reading's item counts like any other.
  */
-const trusted = (c: Candidate) => c.requirement !== "conditional" && (c.extractor === "structured" || (c.confidence >= TRUST_THRESHOLD && c.dateStatus !== "tbd"));
+const trusted = (c: Candidate) => c.requirement !== "optional" && c.requirement !== "conditional" && (c.extractor === "structured" || (c.confidence >= TRUST_THRESHOLD && c.dateStatus !== "tbd"));
 
 function candDay(c: Candidate, t: TruthItem | null, tz: string): string | null {
   if (open(c)) return null;

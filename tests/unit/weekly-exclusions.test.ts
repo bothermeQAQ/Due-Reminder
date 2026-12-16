@@ -37,6 +37,18 @@ const THURSDAYS = ["Oct 1", "Oct 8", "Oct 15", "Oct 22", "Oct 29", "Nov 5", "Nov
 const without = (all: string[], ...skip: string[]) => all.filter((d) => !skip.includes(d));
 
 describe("weekly exclusions in the rules", () => {
+  it("keeps every occurrence of an optional deadline in Review", () => {
+    const cs = rules("Optional homework is due every Tuesday at 9pm.");
+    expect(cs.length).toBeGreaterThan(1);
+    expect(cs.every(c => c.requirement === "optional")).toBe(true);
+  });
+
+  it("retains the condition on a weekly deadline", () => {
+    const cs = rules("Homework is due every Tuesday at 9pm only if you miss class.");
+    expect(cs.length).toBeGreaterThan(1);
+    expect(cs.every(c => c.requirement === "conditional")).toBe(true);
+  });
+
   it("skips the week a series names: “except Week 5”", () => {
     const cs = rules("DSC 100 Syllabus\nHomework is due every Tuesday at 9pm, except Week 5.");
     expect(added(cs, "Homework")).toEqual(without(TUESDAYS, "Oct 27"));
