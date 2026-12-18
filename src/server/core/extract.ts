@@ -14,7 +14,7 @@ import {
   findWeekRefs,
   finalsWindow,
   mentionsFinalsWeek,
-  mentionsTbd,
+  pendingDeadline,
   normalizeDateText,
   toIso,
   weekWindow,
@@ -231,22 +231,28 @@ function resolveDates(
   segment: string,
   type: TaskType,
   ctx: ExtractContext,
-  inherited: { week: number | null; rowDate: FoundDate | null; dueColumn?: boolean; titleIndex?: number },
+  inherited: { week: number | null; rowDate: FoundDate | null; dueCell?: string; dueColumn?: boolean; titleIndex?: number },
 ): Resolved | null {
   const isExam = EXAM_TYPES.includes(type) && type !== "quiz" ? true : type === "quiz" && /\bexam|in-class|in class\b/i.test(segment);
   const warnings: string[] = [];
-  const dates = findDates(segment, ctx);
+  const pending = pendingDeadline(segment);
+  const pendingCell = inherited.dueCell ? pendingDeadline(inherited.dueCell) : null;
+  const pendingDate = pending === "date" || pendingCell === "date";
+  const pendingTime = pending === "time" || pendingCell === "time";
+  // A release or former deadline cannot supply a day explicitly left open. Keep week windows below.
+  const dates = pendingDate ? [] : findDates(segment, ctx);
+  const resolve = (date: FoundDate) => baseFromDate(pendingTime ? { ...date, hasTime: false, hasEndTime: false } : date, isExam, warnings);
 
   // Message-mode changes: "from Friday to Sunday", "extended to Sunday at 11:59pm".
-  if (ctx.mode === "message" && (ctx.intent === "extension" || ctx.intent === "change")) {
+  if (!pendingDate && ctx.mode === "message" && (ctx.intent === "extension" || ctx.intent === "change")) {
     const ft = segment.match(CHANGE_FROM_TO);
     if (ft) {
       const fromD = findDates(ft[1], ctx)[0];
       const toD = findDates(ft[2], ctx)[0];
       if (toD) {
-        const r = baseFromDate(toD, isExam, warnings);
+        const r = resolve(toD);
         r.previousDueAt = fromD ? fromD.at : null;
-        r.inheritTime = !toD.hasTime;
+        r.inheritTime = !toD.hasTime && !pendingTime;
         r.confidence = toD.relative ? 0.75 : 0.85;
         return r;
       }
@@ -255,8 +261,8 @@ function resolveDates(
     if (ct) {
       const toD = findDates(ct[1], ctx)[0];
       if (toD) {
-        const r = baseFromDate(toD, isExam, warnings);
-        r.inheritTime = !toD.hasTime;
+        const r = resolve(toD);
+        r.inheritTime = !toD.hasTime && !pendingTime;
         r.confidence = toD.relative ? 0.75 : 0.85;
         return r;
       }
@@ -305,7 +311,7 @@ function resolveDates(
       late = undefined;
     }
     if (!due) return null;
-    const r = baseFromDate(due, isExam, warnings);
+    const r = resolve(due);
     if (late) {
       r.lateDueAt = late.hasTime ? late.at : endOfDayLocal(late.at);
       r.lateAllDay = !late.hasTime;
@@ -316,9 +322,10 @@ function resolveDates(
   }
 
   // Week references: "Week 5", "Friday of Week 5".
-  const weekRefs = findWeekRefs(segment);
+  const current = pendingDate ? segment.split(/\b(?:was|from|formerly|previously|originally)\b/i)[0] : segment;
+  const weekRefs = findWeekRefs(current);
   const week = weekRefs[0]?.week ?? null;
-  const weekday = weekRefs[0]?.weekday ?? null;
+  const weekday = pendingDate ? null : weekRefs[0]?.weekday ?? null;
   if (week !== null && weekday !== null) {
     const d = weekdayInWeek(week, weekday, ctx);
     if (d) {
@@ -352,7 +359,7 @@ function resolveDates(
       warnings: [w ? `Only “${weekRefs[0].text}” is given.` : `Only “${weekRefs[0].text}” is given and no term calendar is set.`],
     };
   }
-  if (mentionsFinalsWeek(segment)) {
+  if (mentionsFinalsWeek(current)) {
     const w = finalsWindow(ctx);
     return {
       dueAt: null,
@@ -367,7 +374,7 @@ function resolveDates(
       warnings: ["Only “finals week” is given."],
     };
   }
-  if (mentionsTbd(segment)) {
+  if (pendingDate || (pendingTime && !inherited.rowDate)) {
     return {
       dueAt: null,
       startAt: null,
@@ -383,7 +390,7 @@ function resolveDates(
   }
   // Inherited table-row date or week context.
   if (inherited.rowDate) {
-    const r = baseFromDate(inherited.rowDate, isExam, warnings);
+    const r = resolve(inherited.rowDate);
     r.confidence -= 0.1;
     r.warnings.push("Date taken from the schedule row.");
     return r;
@@ -507,7 +514,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
   let skips: Exclusion[] = [];
   const SUB_ITEM = /^(checkpoint|milestone|part|phase|proposal|report|draft|write-?up|presentation|submission|final submission|demo)\b/i;
 
-  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false, column?: string) => {
+  const emit = (segment: string, block: TextBlock, inheritedRow: FoundDate | null, dueColumn = false, dayHeader = false, column?: string, dueCell?: string) => {
     if (/\b\d+\s+(?:hours?|days?)\s+(?:after|before)\s+(?:the\s+)?(?:due date|deadline)[.!]?$/i.test(segment)) return;
     if (/\bsection:\s*problem set\s+\d+,?\s+questions?\s+\d/i.test(segment) && !/\b(?:due|submit)\b/i.test(segment)) return;
     if (/^\s*(?:midterm(?:\s+\d+)?(?:\s+exam)?|final\s+exam)\s+review\s*:/i.test(segment)) return;
@@ -558,8 +565,8 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       // Under a day line ("Fri Oct 10"), only an item that *starts* the line takes that day ("HW 1 due …",
       // "QUIZ 1 Quiz 1 covers…"); a topic list that merely mentions "midterm exam scores" does not.
       const row = dayHeader ? (part.titleIndex <= 12 || /\b(due|deadline)\b/i.test(part.text) ? inheritedRow : null) : inheritedRow;
-      const fromPart = resolveDates(part.text, type, itemContext, { week: weekCtx, rowDate: row, dueColumn, titleIndex: part.titleIndex });
-      const resolved = fromPart ?? (parts.length === 1 || perItem ? null : resolveDates(segment, type, itemContext, { week: weekCtx, rowDate: row, dueColumn }));
+      const fromPart = resolveDates(part.text, type, itemContext, { week: weekCtx, rowDate: row, dueCell, dueColumn, titleIndex: part.titleIndex });
+      const resolved = fromPart ?? (parts.length === 1 || perItem ? null : resolveDates(segment, type, itemContext, { week: weekCtx, rowDate: row, dueCell, dueColumn }));
       const evidenceText = fromPart || parts.length === 1 ? part.text : segment;
       if (part.weak && !dueColumn && !intentful) {
         // Prose mentions ("now you're working on a Python project…") are not deadlines unless the
@@ -594,7 +601,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       const changeMsg = ctx.mode === "message" && (itemContext.intent === "extension" || itemContext.intent === "change" || itemContext.intent === "cancellation");
       if (!DEADLINE_WORDS.test(part.text) && !EXAM_TYPES.includes(type) && !changeMsg && !dueColumn) confidence -= 0.1;
       if (count > 1) confidence -= 0.1;
-      const evidence = evidenceText.trim().slice(0, 400);
+      const evidence = [evidenceText.trim(), dueCell].filter(Boolean).join(" | ").slice(0, 400);
       candidates.push({
         sourceType: ctx.sourceType,
         externalId: `${ctx.externalIdPrefix}:${norm}${count > 1 ? `#${count}` : ""}`,
@@ -798,6 +805,11 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
       // syllabus): the date lives in whichever cell has one, and the time may be its own cell.
       const dateIdx = cols.date ?? block.cells.findIndex((c) => !findTitles(c).some((t) => !t.weak) && findDates(c, ctx).some((d) => d.dayCertain));
       if (!rowDate && dateIdx >= 0) rowDate = findDates(block.cells[dateIdx], ctx)[0] ?? null;
+      const dateCell = block.cells[dateIdx] ?? "";
+      let dueCell = pendingDeadline(dateCell) ? dateCell : undefined;
+      const dueTime = block.header.findIndex(h => /^(?:due time|time due|deadline time)$/i.test(h.trim()));
+      const timeText = block.cells[dueTime]?.trim();
+      if (timeText && pendingDeadline(timeText)) dueCell = `${dateCell} | ${block.header[dueTime]}: ${timeText}`;
       if (rowDate && !rowDate.hasTime && dateIdx >= 0) {
         const timeCell = block.cells.find((c, i) => i !== dateIdx && TIME_CELL.test(c.trim()));
         if (timeCell) rowDate = findDates(`${block.cells[dateIdx]} ${timeCell.replace(/[^\w:\-– ]+$/g, "").trim()}`, ctx)[0] ?? rowDate;
@@ -811,7 +823,7 @@ export function extractDeadlines(blocks: TextBlock[], ctx: ExtractContext): { ca
         const isDueCol = cols.due.includes(ci) && /\b(due|deadline|deliverable|what'?s due|assignment|homework|hw)\b/i.test(block.header[ci] ?? "");
         for (const item of cell.split(/\s*(?:<br>|\n|;|•)\s*/)) {
           if (!item.trim()) continue;
-          emit(weekNumbered(item.trim(), abbreviations), block, rowDate, isDueCol, false, block.header[ci]);
+          emit(weekNumbered(item.trim(), abbreviations), block, rowDate, isDueCol, false, block.header[ci], dueCell);
         }
       }
       continue;
@@ -860,9 +872,15 @@ const isDocumentSeries = (c: Candidate) => !!c.seriesKey && /:(series|each:\d+)$
 export function reconcileSeries(cands: Candidate[]): void {
   for (const o of cands.filter((c) => isDocumentSeries(c) && c.dueAt)) {
     const fam = typeFamily(o.type);
+    // An explicit exception on the named occurrence takes precedence over its recurring rule.
+    if (o.number && cands.some(c => !c.seriesKey && c.dateStatus === "tbd" && normalizeTitle(c.title) === normalizeTitle(o.title) && pendingDeadline(c.evidence) === "date")) {
+      cands.splice(cands.indexOf(o), 1);
+      continue;
+    }
     const match = cands.find((c) => !c.seriesKey && c.dueAt && typeFamily(c.type) === fam && (o.number && c.number ? c.number === o.number : localDay(c) === localDay(o)));
     if (!match) continue;
-    const timed = !o.allDay && o.dueAt;
+    const timePending = pendingDeadline(match.evidence) === "time";
+    const timed = !timePending && !o.allDay && o.dueAt;
     if (match.number || !o.number) {
       // The named item stays; the series lends it the time the source gives for every occurrence.
       if (match.allDay && match.dateStatus === "time_assumed" && timed && localDay(match) === localDay(o)) {
@@ -881,7 +899,7 @@ export function reconcileSeries(cands: Candidate[]): void {
       continue;
     }
     // An unnamed mention of one occurrence: the occurrence takes its stated date (and time, if any).
-    if (localDay(match) !== localDay(o) || (!match.allDay && match.dueAt !== o.dueAt)) {
+    if (timePending || localDay(match) !== localDay(o) || (!match.allDay && match.dueAt !== o.dueAt)) {
       o.dueAt = match.dueAt;
       o.startAt = match.startAt;
       o.endAt = match.endAt;
@@ -906,6 +924,7 @@ export function applyPolicies(cands: Candidate[], policies: PolicyInfo[]): void 
   for (const c of cands) {
     if (c.dateStatus !== "time_assumed" || !c.allDay || !c.dueAt || EXAM_TYPES.includes(c.type)) continue;
     const day = DateTime.fromISO(c.dueAt, { zone: c.timezone ?? "UTC" });
+    if (pendingDeadline(c.evidence) === "time") continue;
     const p = policyFor(policies, c.title, c.type, day.weekday - 1);
     if (!p || (p.weekday !== null && p.weekday !== day.weekday - 1)) continue;
     c.dueAt = toIso(day.set({ hour: p.time.hour, minute: p.time.minute, second: 0, millisecond: 0 }));

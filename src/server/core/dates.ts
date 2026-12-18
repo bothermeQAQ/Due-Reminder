@@ -276,8 +276,23 @@ export function finalsWindow(ctx: DateContext): { start: DateTime; end: DateTime
   };
 }
 
-export function mentionsTbd(text: string): boolean {
-  return /\b(TBD|TBA|to be (determined|announced|decided)|date (is )?not (yet )?(set|announced)|will be announced)\b/i.test(text);
+/** A room or a release date can be pending even when the deadline is known. */
+export function pendingDeadline(text: string): "date" | "time" | null {
+  let pending: "time" | null = null;
+  for (const marker of text.matchAll(/\b(?:TBD|TBA|to be (?:determined|announced|decided)|will be announced|not (?:yet )?(?:set|announced))\b/gi)) {
+    const label = text.slice(Math.max(0, marker.index - 55), marker.index).replace(/(?:\bis)?[\s:–—-]*$/i, "").trim();
+    // "Moved from TBD to Oct 19" has acquired a date.
+    if (/\b(?:from|previously|originally|was)$/i.test(label) && /\b(?:to|now|due)\b/i.test(text.slice(marker.index + marker[0].length))) continue;
+    if (/^not /i.test(marker[0]) && !/\b(?:due|deadline|date|time)$/i.test(label)) continue;
+    if (/\btime (?:and|&) (?:location|room|venue)$/i.test(label)) {
+      pending = "time";
+      continue;
+    }
+    if (/\b(?:room|location|venue|classroom|link|details?|grades?|(?:late|release|opening|assigned)(?: (?:due|submission))?(?: date| time| deadline)?)$/i.test(label)) continue;
+    if (/\btime(?: due)?$/i.test(label) && !/\bdate (?:and|&) time$/i.test(label)) pending = "time";
+    else return "date";
+  }
+  return pending;
 }
 
 export interface Recurrence {

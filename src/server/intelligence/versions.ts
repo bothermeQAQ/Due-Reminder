@@ -14,4 +14,4 @@ export const INSTRUCTIONS_VERSION = "1.2.0";
 export const PROCESSING_VERSION = "1.5.1";
 
 /** The deterministic rule extractor (core/extract.ts, core/series.ts). */
-export const RULES_VERSION = "2.2.2";
+export const RULES_VERSION = "2.2.3";
