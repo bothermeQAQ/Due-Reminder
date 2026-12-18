@@ -100,9 +100,12 @@ export const settingsPatchSchema = z.object({
 export async function updateSettings(db: DB, user: User, patch: z.infer<typeof settingsPatchSchema>) {
   if (user.isDemo && (patch.channels?.email || patch.notificationEmail)) throw new ApiError(403, "The sample workspace can't send email.", "demo_restricted");
   if (patch.channels?.email || patch.notificationEmail) {
-    const { addresses, recipient } = await reminderRecipients(db, user.id);
+    const { addresses, recipient, enabled } = await reminderRecipients(db, user.id);
     const next = patch.notificationEmail === undefined ? recipient : (patch.notificationEmail ?? user.email).toLowerCase();
-    if (!next || !addresses.includes(next)) throw new ApiError(400, "Choose a verified email in Settings.", "unverified_recipient");
+    // A push-only change also carries the current email switch. Keep a disconnected inbox paused.
+    if ((!enabled || patch.notificationEmail !== undefined) && (!next || !addresses.includes(next))) {
+      throw new ApiError(400, "Choose a verified email in Settings.", "unverified_recipient");
+    }
   }
   if (patch.timezone !== undefined) {
     if (!DateTime.now().setZone(patch.timezone).isValid) throw new ApiError(400, "Unknown timezone.");

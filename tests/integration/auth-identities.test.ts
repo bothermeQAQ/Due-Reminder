@@ -28,6 +28,8 @@ import { requestPasswordReset, resetPassword } from "../../src/server/services/p
 import { changePassword, deleteAccount, exportData, login, signup } from "../../src/server/services/accounts";
 import { hashPassword } from "../../src/server/auth/password";
 import { resetEmailTransport } from "../../src/server/notifications/channels";
+import { reminderRecipients } from "../../src/server/notifications/recipients";
+import { updateSettings } from "../../src/server/services/settings";
 import { sha256 } from "../../src/server/security/crypto";
 
 let db: DB;
@@ -225,6 +227,27 @@ describe("signing in with Google and Apple", () => {
     for (const local of ["a.b", "ab"]) {
       expect((await signInWithIdentity(db, google("distinct-" + local, local + "@example.edu"))).created).toBe(true);
     }
+  });
+
+  it("keeps a known subject on its own account when the provider returns another student's address", async () => {
+    const first = await createUser(db, "primary@example.edu", { verified: true });
+    const second = await createUser(db, "rotating-other@example.edu", { verified: true });
+    await linkIdentity(db, first, google("rotating", "alias@example.edu"));
+    const login = await signInWithIdentity(db, google("rotating", second.email));
+    expect(login.user.id).toBe(first.id);
+    expect((await reminderRecipients(db, first.id)).addresses).toEqual([first.email]);
+    await expect(updateSettings(db, first, { notificationEmail: second.email })).rejects.toMatchObject({ code: "unverified_recipient" });
+  });
+
+  it("retires the old linked mailbox on reconnect without forwarding a student's saved preference", async () => {
+    const user = await createUser(db, "reconnect@example.edu", { verified: true });
+    const old = google("reconnect", "old@example.edu");
+    await linkIdentity(db, user, old);
+    await updateSettings(db, user, { notificationEmail: old.email });
+    await linkIdentity(db, user, google(old.subject, "new@example.edu"));
+    expect(await reminderRecipients(db, user.id)).toMatchObject({ addresses: [user.email, "new@example.edu"], recipient: null });
+    await linkIdentity(db, user, { ...google(old.subject, "new@example.edu"), hostedDomain: undefined });
+    expect((await reminderRecipients(db, user.id)).addresses).toEqual([user.email]);
   });
 
   it("creates a verified account on first sign-in and opens the same one afterwards", async () => {

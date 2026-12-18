@@ -6,7 +6,7 @@ import { users, userIdentities, userSettings } from "../db/schema";
 export async function reminderRecipients(db: DB, userId: string) {
   const rows = await db.select({
     primary: users.email, verified: users.emailVerifiedAt, alternate: userIdentities.email,
-    preference: userSettings.notificationEmail,
+    preference: userSettings.notificationEmail, channels: userSettings.channels,
   }).from(users)
     .leftJoin(userSettings, eq(users.id, userSettings.userId))
     .leftJoin(userIdentities, and(eq(users.id, userIdentities.userId), eq(userIdentities.emailVerified, true)))
@@ -18,5 +18,5 @@ export async function reminderRecipients(db: DB, userId: string) {
     for (const { alternate } of rows) if (alternate) addresses.add(alternate.toLowerCase());
   }
   const selected = (account?.preference ?? account?.primary)?.toLowerCase();
-  return { addresses: [...addresses], recipient: selected && addresses.has(selected) ? selected : null };
+  return { addresses: [...addresses], recipient: selected && addresses.has(selected) ? selected : null, enabled: account?.channels?.email ?? false };
 }

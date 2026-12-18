@@ -379,7 +379,12 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           continue;
         }
         // The address may predate verification, or a linked identity may have been removed.
-        const { recipient } = await reminderRecipients(db, d.userId);
+        const { recipient, enabled } = await reminderRecipients(db, d.userId);
+        if (!enabled && n.kind !== "test") {
+          await mark("skipped", "Email notifications were turned off before this was sent.");
+          skipped++;
+          continue;
+        }
         if (!recipient) {
           await mark("skipped", "Choose a verified email in Settings.");
           skipped++;

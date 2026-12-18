@@ -120,28 +120,48 @@ function isUniqueViolation(e: unknown): boolean {
   return err?.code === "23505" || err?.cause?.code === "23505";
 }
 
+/** Sign-in and reconnect must retire the same outdated delivery address. Keep the
+ * stable provider login even if another account already owns the new mailbox. */
+async function refreshLinkedIdentity(db: DB, link: typeof userIdentities.$inferSelect, identity: VerifiedIdentity, secret?: IdentitySecret | null) {
+  return db.transaction(async tx => {
+    const [account] = await tx.select().from(users).where(eq(users.id, link.userId)).for("update");
+    const disconnected = () => new ApiError(409, "This sign-in method was removed. Sign in again.", "identity_removed");
+    if (!account) throw disconnected();
+    const email = identity.email?.trim().toLowerCase();
+    let verified = vouchesForEmail(identity);
+    if (email && verified) {
+      try {
+        await reserveMailbox(tx, email, account.id);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "account_exists") throw e;
+        verified = false;
+      }
+    }
+    const now = new Date();
+    const [saved] = await tx.update(userIdentities).set({
+      lastUsedAt: now,
+      // Apple may omit the email on later authorizations.
+      ...(email ? { email, emailVerified: verified, isPrivateEmail: identity.isPrivateEmail } : {}),
+      ...(secret ? { secretEnc: encryptJson(secret) } : {}),
+    }).where(and(eq(userIdentities.id, link.id), eq(userIdentities.userId, account.id))).returning({ id: userIdentities.id });
+    if (!saved) throw disconnected();
+    if (!account.emailVerifiedAt && verified && sameEmail(email, account.email)) {
+      const [updated] = await tx.update(users).set({ emailVerifiedAt: now }).where(eq(users.id, account.id)).returning();
+      return updated;
+    }
+    return account;
+  });
+}
+
 /** Open the account this identity belongs to, or create one. Never attaches to an account by email. */
 export async function signInWithIdentity(db: DB, identity: VerifiedIdentity, opts: { timezone?: string; secret?: IdentitySecret | null } = {}): Promise<{ user: User; created: boolean }> {
   const now = new Date();
   const [known] = await db
-    .select({ identity: userIdentities, user: users })
+    .select()
     .from(userIdentities)
-    .innerJoin(users, eq(users.id, userIdentities.userId))
     .where(and(eq(userIdentities.provider, identity.provider), eq(userIdentities.subject, identity.subject)));
   if (known) {
-    // Apple sends the email only the first time; keep what is stored unless a new one arrives.
-    await db
-      .update(userIdentities)
-      .set({
-        lastUsedAt: now,
-        ...(identity.email ? { email: identity.email, emailVerified: vouchesForEmail(identity), isPrivateEmail: identity.isPrivateEmail } : {}),
-        ...(opts.secret ? { secretEnc: encryptJson(opts.secret) } : {}),
-      })
-      .where(eq(userIdentities.id, known.identity.id));
-    let user = known.user;
-    if (!user.emailVerifiedAt && vouchesForEmail(identity) && sameEmail(identity.email, user.email)) {
-      [user] = await db.update(users).set({ emailVerifiedAt: now }).where(eq(users.id, user.id)).returning();
-    }
+    const user = await refreshLinkedIdentity(db, known, identity, opts.secret);
     return { user, created: false };
   }
 
@@ -197,7 +217,7 @@ export async function linkIdentity(db: DB, user: User, identity: VerifiedIdentit
   const [taken] = await db.select().from(userIdentities).where(and(eq(userIdentities.provider, identity.provider), eq(userIdentities.subject, identity.subject)));
   if (taken && taken.userId !== user.id) throw new ApiError(409, `This ${name} account already signs in to a different Due Reminder account.`, "identity_in_use");
   if (taken) {
-    await db.update(userIdentities).set({ lastUsedAt: new Date(), ...(opts.secret ? { secretEnc: encryptJson(opts.secret) } : {}) }).where(eq(userIdentities.id, taken.id));
+    await refreshLinkedIdentity(db, taken, identity, opts.secret);
     return;
   }
   const [other] = await db.select({ id: userIdentities.id }).from(userIdentities).where(and(eq(userIdentities.userId, user.id), eq(userIdentities.provider, identity.provider)));

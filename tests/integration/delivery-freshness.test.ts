@@ -75,6 +75,12 @@ describe("a queued email reminder", () => {
     expect((await deliverPending(db, now)).sent).toBe(1);
     expect(vi.mocked(sendEmail).mock.calls[0][0]).toBe(alternate);
     await db.delete(s.userIdentities).where(eq(s.userIdentities.userId, u.id));
+    // A paused email address must not block a change to another channel.
+    await updateSettings(db, u, { channels: { inApp: true, email: true, push: true } });
+    expect((await reminderRecipients(db, u.id)).recipient).toBeNull();
+    await updateSettings(db, u, { channels: { inApp: true, email: false, push: true } });
+    await expect(updateSettings(db, u, { channels: { inApp: true, email: true, push: true } }))
+      .rejects.toMatchObject({ code: "unverified_recipient" });
     expect(await sendTestNotification(db, u, "email")).toMatchObject({ status: "skipped" });
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
