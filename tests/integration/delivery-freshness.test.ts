@@ -51,6 +51,22 @@ describe("a queued email reminder", () => {
     expect(vi.mocked(sendEmail).mock.calls[0][1]).toContain("Due in 1 hour");
   });
 
+  it.each(["turn off email", "finish work"])("rechecks the next message when I %s during delivery", async (change) => {
+    const { u, now, dueAt } = await setup();
+    await db.insert(s.tasks).values({ userId: u.id, title: "Second task", normalizedTitle: "second task", type: "homework", dueAt });
+    expect((await generateReminders(db, now)).reminders).toBe(1);
+    vi.mocked(sendEmail).mockImplementationOnce(async () => {
+      if (change === "turn off email") {
+        await updateSettings(db, u, { channels: { inApp: true, email: false, push: false } });
+      } else {
+        await db.update(s.tasks).set({ status: "done" }).where(eq(s.tasks.userId, u.id));
+      }
+      return { messageId: "first" };
+    });
+    expect(await deliverPending(db, now)).toMatchObject({ sent: 1, skipped: 1 });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("is dropped when the deadline was extended before it went out", async () => {
     const { u, t, now, dueAt } = await setup();
     await updateTask(db, u.id, t.id, { dueAt: new Date(dueAt.getTime() + DAY * 2).toISOString() });

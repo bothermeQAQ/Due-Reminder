@@ -12,7 +12,7 @@
  *    attempt). Each is re-checked at send time (`staleReason`): nothing goes out for a task completed
  *    or rescheduled meanwhile, after its deadline, or on a channel/alert the student turned off.
  */
-import { and, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, notificationDeliveries, notifications, pushSubscriptions, tasks, userSettings, users } from "../db/schema";
@@ -289,10 +289,10 @@ async function claimDeliveries(db: DB, now: Date, limit: number): Promise<string
   return rows.map((r) => r.id);
 }
 
-export async function deliverPending(db: DB, now = new Date(), limit = 100): Promise<{ sent: number; failed: number; skipped: number }> {
-  const ids = await claimDeliveries(db, now, limit);
-  if (!ids.length) return { sent: 0, failed: 0, skipped: 0 };
-  const pending = await db
+// A slow delivery can outlive a settings or task change. Read each claimed row just
+// before use and skip rows already removed or reclaimed by another worker.
+async function currentDelivery(db: DB, id: string, claimedAt: Date) {
+  const [row] = await db
     .select({
       d: notificationDeliveries,
       n: notifications,
@@ -308,11 +308,19 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
     .leftJoin(userSettings, eq(userSettings.userId, notificationDeliveries.userId))
     .leftJoin(tasks, eq(tasks.id, notifications.taskId))
     .leftJoin(courses, eq(courses.id, tasks.courseId))
-    .where(inArray(notificationDeliveries.id, ids));
+    .where(and(eq(notificationDeliveries.id, id), eq(notificationDeliveries.status, "sending"), eq(notificationDeliveries.lastAttemptAt, claimedAt)));
+  return row;
+}
+
+export async function deliverPending(db: DB, now = new Date(), limit = 100): Promise<{ sent: number; failed: number; skipped: number }> {
+  const ids = await claimDeliveries(db, now, limit);
+  if (!ids.length) return { sent: 0, failed: 0, skipped: 0 };
   let sent = 0;
   let failed = 0;
   let skipped = 0;
-  for (const row of pending) {
+  for (const id of ids) {
+    const row = await currentDelivery(db, id, now);
+    if (!row) continue;
     const { d, n, email, prefs } = row;
     const mark = (status: string, err?: string | null) =>
       db
