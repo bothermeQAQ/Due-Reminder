@@ -26,6 +26,7 @@ Due Reminder holds sensitive things: Canvas feed URLs, which act as bearer secre
 | Output safety | React escaping; external links only for `http(s)` URLs, opened with `rel="noreferrer noopener"`; security headers (`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`); `X-Powered-By` removed | `next.config.ts`, components |
 | Cron endpoint | `Authorization: Bearer $CRON_SECRET`, constant-time comparison | `api/cron/tick` |
 | Demo isolation | Separate expiring users; cannot connect accounts, send email/push or change passwords | `services/demo.ts`, `demoGuard` |
+| Class chats | Access decided on the server for every request from the account's verified email, an approved membership and bans; every request is reviewed by a person; staff roles only from `CHAT_ADMIN_EMAILS` or the `chat:admin` script, and staff routes answer 404 to everyone else; text only, no uploads; deterministic filter, rate limits, reports, blocks, bans stored as keyed fingerprints; no chat text sent to any outside service; `no-store` responses; activity log of staff actions ([CLASS_CHAT.md](CLASS_CHAT.md)) | `server/community/*`, `tests/integration/class-chat*.test.ts` |
 | Repository hygiene | `.env*`, `.data/`, uploads, keys and credentials are git-ignored; `.env.example` contains no secrets; test fixtures use fictional data | `.gitignore` |
 
 ## Google API Services User Data Policy
@@ -43,3 +44,4 @@ Due Reminder holds sensitive things: Canvas feed URLs, which act as bearer secre
 - Rate limits are per process and DB-backed; no global WAF.
 - Encryption key rotation is not automated.
 - The Dockerfile is unverified.
+- Class chat enrollment is confirmed by people. The experimental Canvas check has no admission path. Every school, term, course and optional section requires its own manual approval.

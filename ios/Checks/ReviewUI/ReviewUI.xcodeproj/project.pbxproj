@@ -1,0 +1,20 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		C000000000000000000000B1 /* ReviewUI.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ReviewUI.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C000000000000000000000B2 /* Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests; sourceTree = "<group>"; };
+		C000000000000000000000B3 = {isa = PBXGroup; children = (C000000000000000000000B2, C000000000000000000000B4); sourceTree = "<group>"; };
+		C000000000000000000000B4 /* Products */ = {isa = PBXGroup; children = (C000000000000000000000B1); name = Products; sourceTree = "<group>"; };
+		C000000000000000000000B5 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C000000000000000000000B6 /* ReviewUI */ = {isa = PBXNativeTarget; buildConfigurationList = C000000000000000000000B8; buildPhases = (C000000000000000000000B5); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (C000000000000000000000B2); name = ReviewUI; productName = ReviewUI; productReference = C000000000000000000000B1; productType = "com.apple.product-type.bundle.ui-testing"; };
+		C000000000000000000000B7 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; }; buildConfigurationList = C000000000000000000000BA; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = C000000000000000000000B3; productRefGroup = C000000000000000000000B4; projectDirPath = ""; projectRoot = ""; targets = (C000000000000000000000B6); };
+		C000000000000000000000B8 = {isa = XCConfigurationList; buildConfigurations = (C000000000000000000000B9); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		C000000000000000000000B9 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 18.0; PRODUCT_BUNDLE_IDENTIFIER = app.duereminder.reviewui; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		C000000000000000000000BA = {isa = XCConfigurationList; buildConfigurations = (C000000000000000000000BB); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		C000000000000000000000BB /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+	};
+	rootObject = C000000000000000000000B7;
+}

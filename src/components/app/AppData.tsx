@@ -1,14 +1,17 @@
 "use client";
 /** Shared, cached app data (user, courses, current term, nav counts) + task mutations with undo. */
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
-import type { AppUserDTO, CourseDTO, SettingsDTO, SummaryDTO, TaskDTO, TermDTO } from "@/lib/types";
+import type { AppUserDTO, CourseDTO, SettingsDTO, SummaryDTO, TaskDTO, TaskDetailDTO, TermDTO } from "@/lib/types";
 import { useToast } from "@/components/ui";
 
 interface AppData {
+  savingTasks: boolean;
+  writeTasks: (action: () => Promise<void>) => Promise<void>;
   user: AppUserDTO;
   tz: string;
   courses: CourseDTO[];
+  coursesLoaded: boolean;
   activeCourses: CourseDTO[];
   term: TermDTO | null;
   terms: TermDTO[];
@@ -19,6 +22,16 @@ interface AppData {
 const Ctx = createContext<AppData | null>(null);
 
 export function AppDataProvider({ user, children }: { user: AppUserDTO; children: ReactNode }) {
+  // A list and its inspector share one clipboard. Wait for in-flight task edits from either.
+  const [writes, setWrites] = useState(0);
+  const writeTasks = useCallback(async (action: () => Promise<void>) => {
+    setWrites((n) => n + 1);
+    try {
+      await action();
+    } finally {
+      setWrites((n) => n - 1);
+    }
+  }, []);
   const { data: courses } = useApi<CourseDTO[]>("/api/courses");
   const { data: terms } = useApi<{ terms: TermDTO[] }>("/api/terms");
   const { data: settings } = useApi<SettingsDTO>("/api/settings");
@@ -27,8 +40,8 @@ export function AppDataProvider({ user, children }: { user: AppUserDTO; children
     const tz = settings?.user.timezone ?? user.timezone;
     const list = courses ?? [];
     const term = terms?.terms.find((t) => t.id === settings?.currentTermId) ?? null;
-    return { user, tz, courses: list, activeCourses: list.filter((c) => !c.archived), term, terms: terms?.terms ?? [], settings, summary };
-  }, [user, courses, terms, settings, summary]);
+    return { savingTasks: writes > 0, writeTasks, user, tz, courses: list, coursesLoaded: !!courses, activeCourses: list.filter((c) => !c.archived), term, terms: terms?.terms ?? [], settings, summary };
+  }, [writes, writeTasks, user, courses, terms, settings, summary]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -41,10 +54,15 @@ export function useAppData(): AppData {
 /** Task mutations. Every destructive or state change offers Undo (audit C2). */
 export function useTaskActions() {
   const toast = useToast();
-  const bulk = useCallback(async (ids: string[], action: string, extra: Record<string, unknown> = {}) => {
-    await api("/api/tasks/bulk", { method: "POST", json: { ids, action, ...extra } });
-    await refreshAll();
-  }, []);
+  const { writeTasks } = useAppData();
+  const bulk = useCallback(
+    (ids: string[], action: string, extra: Record<string, unknown> = {}) =>
+      writeTasks(async () => {
+        await api("/api/tasks/bulk", { method: "POST", json: { ids, action, ...extra } });
+        await refreshAll();
+      }),
+    [writeTasks],
+  );
   const setDone = useCallback(
     async (tasks: TaskDTO[], done: boolean) => {
       const ids = tasks.map((t) => t.id);
@@ -73,20 +91,23 @@ export function useTaskActions() {
   const update = useCallback(
     async (t: TaskDTO, patch: Record<string, unknown>, opts: { undo?: Record<string, unknown>; message?: string } = {}) => {
       try {
-        await api(`/api/tasks/${t.id}`, { method: "PATCH", json: patch });
-        await refreshAll();
-        if (opts.undo) {
-          toast.undo(opts.message ?? "Saved", async () => {
-            await api(`/api/tasks/${t.id}`, { method: "PATCH", json: opts.undo });
-            await refreshAll();
+        const key = `/api/tasks/${t.id}`;
+        const save = (fields: Record<string, unknown>) =>
+          writeTasks(async () => {
+            const data = await api<TaskDetailDTO>(key, { method: "PATCH", json: fields });
+            await refreshAll({ key, data });
           });
+        await save(patch);
+        const undo = opts.undo;
+        if (undo) {
+          toast.undo(opts.message ?? "Saved", () => save(undo));
         } else if (opts.message) toast(opts.message);
       } catch (e) {
         toast.error(e);
         throw e;
       }
     },
-    [toast],
+    [toast, writeTasks],
   );
   const moveCourse = useCallback(
     async (tasks: TaskDTO[], courseId: string | null) => {

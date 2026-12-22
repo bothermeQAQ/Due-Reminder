@@ -8,10 +8,11 @@ import { fmtChangeValue, relative, SOURCE_NAMES } from "@/lib/format";
 import { dueParts, eventDateTime, eventIso, groupByDay, groupByWeek, termWeeks, isComplete } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { DashboardDTO } from "@/lib/types";
-import { CourseDot, Empty, LinkButton, PageTitle, Skeleton, StatusLine, cn } from "@/components/ui";
+import { CourseDot, Empty, LinkButton, LoadError, PageTitle, Skeleton, StatusLine, cn } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { useInspector } from "@/components/app/Inspector";
 import { QuickAdd } from "@/components/app/QuickAdd";
+import { CopyForAIMenu } from "@/components/app/CopyForAI";
 import { TaskList, type ListGroup } from "@/components/tasks/TaskList";
 
 function MarginHeading({ children }: { children: React.ReactNode }) {
@@ -116,9 +117,10 @@ export default function TodayPage() {
             title="Today"
             sub={sub}
             className="mb-4"
+            actions={<CopyForAIMenu scopes={[{ label: "Today", scope: { kind: "today" } }, { label: "Today + next 7 days", scope: { kind: "next7" } }, { label: "All open tasks", scope: { kind: "open" } }]} />}
           />
           <QuickAdd compact className="mb-3" />
-          {error && <p role="alert" className="mb-4 text-small text-danger">Couldn’t refresh your agenda. <button className="underline" onClick={() => void retry()}>Try again</button></p>}
+          {error && <LoadError error={error} retry={() => retry()} />}
           {!d && !error && <Skeleton rows={6} />}
           {d && attention > 0 && (
             <div className="mb-3 space-y-1 px-1 py-1 text-small">

@@ -71,7 +71,11 @@ export async function createBatch(
   // Concrete items first (by date), undated next, generated recurring series last.
   const rank = (c: Candidate) => (c.seriesKey ? 2 : c.dueAt || c.startAt ? 0 : 1);
   args = { ...args, candidates: [...args.candidates].sort((a, b) => rank(a) - rank(b) || (a.dueAt ?? a.startAt ?? "").localeCompare(b.dueAt ?? b.startAt ?? "")) };
-  const preview = args.candidates.length ? await previewCandidates(db, userId, args.candidates, { integrationId: args.integrationId }) : [];
+  let preview = args.candidates.length ? await previewCandidates(db, userId, args.candidates, { integrationId: args.integrationId }) : [];
+  // A calendar entry that was cancelled before it was ever added leaves nothing to decide.
+  const listed = args.candidates.map((c, i) => !(c.intent === "cancellation" && c.evidenceLocation?.uid && preview[i].action === "skipped_no_match"));
+  args.candidates = args.candidates.filter((_, i) => listed[i]);
+  preview = preview.filter((_, i) => listed[i]);
   return db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
     const [batch] = await tx
@@ -169,6 +173,8 @@ export async function routeCandidates(
     const preview = await previewCandidates(db, userId, candidates, { integrationId: opts.integrationId });
     candidates.forEach((c, i) => {
       const p = preview[i];
+      // A cancelled calendar entry the student never had.
+      if (c.intent === "cancellation" && c.evidenceLocation?.uid && p.action === "skipped_no_match") return;
       const known = ["updated", "unchanged", "linked", "cancelled", "conflict", "skipped_deleted"].includes(p.action);
       if ((c.sourceType === "web" || c.sourceType === "github" || c.sourceType === "schedule_table") && p.canSeparate) review.push(c);
       // A class forum, emailed or pasted, carries student posts too: a student's guess must never move a
@@ -354,7 +360,7 @@ export async function updateItem(db: DB, userId: string, batchId: string, itemId
         c.endAt = null;
       } else if (c.startAt && previousDate) {
         const exam = { type: c.type, startAt: new Date(c.startAt), dueAt: new Date(previousDate),
-          endAt: c.endAt && c.timezone ? new Date(c.endAt) : null, timezone: c.timezone ?? "UTC" };
+          endAt: c.endAt && c.timezone ? new Date(c.endAt) : null, timezone: c.timezone ?? "UTC", dateStatus: c.dateStatus };
         const linked = linkedExamTimes(exam, patch.dueAt ? new Date(patch.dueAt) : null, patch.allDay ?? !!c.allDay);
         if ("startAt" in linked) {
           c.startAt = linked.startAt?.toISOString() ?? null;

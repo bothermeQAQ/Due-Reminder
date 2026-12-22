@@ -9,7 +9,7 @@ import { linkedExamTimes, retainedExamEnd } from "../core/exam-times";
 import { resolveCourse, lockCourseIdentity } from "../engine/courses";
 import { DATE_STATUSES, SUBMISSION_STATUSES, TASK_TYPES } from "../core/types";
 import type { ChangeDTO, ConflictDTO, CourseRef, SourceDTO, TaskDTO, TaskDetailDTO } from "@/lib/types";
-import { eventTime, windowEnd, isExamLike, isComplete, isOpen, isOverdue as overdueRule } from "@/lib/task-rules";
+import { eventTime, windowEnd, isExamLike, isComplete, isOpen, isScheduled, isOverdue as overdueRule } from "@/lib/task-rules";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
@@ -367,7 +367,7 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
         set[k] = nd;
       }
     }
-    if (patch.startAt !== undefined && patch.endAt === undefined && isExamLike(t)) {
+    if (patch.startAt !== undefined && patch.endAt === undefined && isScheduled(t)) {
       set.endAt = retainedExamEnd(t, set.startAt ?? null, set.allDay ?? t.allDay);
     }
     if (patch.submissionStatus !== undefined) {
@@ -386,6 +386,12 @@ export async function updateTask(db: DB, userId: string, id: string, patch: z.in
     await tx.update(tasks).set(set).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
     if (changes.length) {
       await tx.insert(taskChanges).values(changes.map((c) => ({ ...c, userId, taskId: id, kind: "user", sourceType: "manual", evidence: "Edited by you", changedAt: now })));
+    }
+    const editedFields = changes.map(c => c.field).filter(f => ["due_at", "late_due_at", "lifecycle"].includes(f));
+    if (editedFields.length) {
+      await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(and(
+        eq(taskConflicts.taskId, id), eq(taskConflicts.status, "pending"), inArray(taskConflicts.field, editedFields),
+      ));
     }
     if (editsDue || patch.lateDueAt !== undefined) {
       const observations = {
@@ -409,7 +415,7 @@ export async function deleteTask(db: DB, userId: string, id: string) {
 }
 
 export async function resolveConflict(db: DB, userId: string, conflictId: string, accept: boolean) {
-  await db.transaction(async (txRaw) => {
+  const stale = await db.transaction(async (txRaw) => {
     const tx = txRaw as unknown as DB;
     await lockCourseIdentity(tx, userId);
     const [c] = await tx.select().from(taskConflicts).where(and(eq(taskConflicts.id, conflictId), eq(taskConflicts.userId, userId)));
@@ -417,6 +423,15 @@ export async function resolveConflict(db: DB, userId: string, conflictId: string
     if (c.status !== "pending") throw new ApiError(409, "Already resolved.");
     const t = await ownedTask(tx, userId, c.taskId);
     const now = new Date();
+    // Older pending records and updates from another source can predate the current task value.
+    const due = c.field === "due_at";
+    const dateField = due || c.field === "late_due_at";
+    const value = dateField ? iso(due ? t.dueAt : t.lateDueAt) : t.lifecycle;
+    const precisionChanged = dateField && value !== null && c.currentAllDay !== null && c.currentAllDay !== (due ? t.allDay : t.lateAllDay);
+    if (value !== c.currentValue || precisionChanged) {
+      await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(eq(taskConflicts.id, c.id));
+      return true;
+    }
     await tx.update(taskConflicts).set({ status: accept ? "accepted" : "rejected", resolvedAt: now }).where(eq(taskConflicts.id, c.id));
     if (!accept) return;
     if (c.field === "due_at") {
@@ -436,6 +451,7 @@ export async function resolveConflict(db: DB, userId: string, conflictId: string
     // Other pending conflicts on the same field are now stale.
     await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now }).where(and(eq(taskConflicts.taskId, t.id), eq(taskConflicts.field, c.field), eq(taskConflicts.status, "pending")));
   });
+  if (stale) throw new ApiError(409, "This task has changed. Check its current value.");
 }
 
 export const bulkSchema = z.object({
@@ -449,7 +465,7 @@ export const bulkSchema = z.object({
 export async function bulkUpdate(db: DB, userId: string, input: z.infer<typeof bulkSchema>): Promise<{ ids: string[] }> {
   const now = new Date();
   const owned = await db
-    .select({ id: tasks.id, status: tasks.status, deletedAt: tasks.deletedAt })
+    .select({ id: tasks.id, status: tasks.status, lifecycle: tasks.lifecycle, deletedAt: tasks.deletedAt })
     .from(tasks)
     .where(and(eq(tasks.userId, userId), inArray(tasks.id, input.ids)));
   const ids = owned.map((o) => o.id);
@@ -471,9 +487,15 @@ export async function bulkUpdate(db: DB, userId: string, input: z.infer<typeof b
       await db.update(tasks).set({ deletedAt: null, updatedAt: now }).where(and(where, isNotNull(tasks.deletedAt)));
       break;
     case "cancel":
-    case "activate":
-      await db.update(tasks).set({ lifecycle: input.action === "cancel" ? "cancelled" : "active", updatedAt: now }).where(where);
+    case "activate": {
+      const lifecycle = input.action === "cancel" ? "cancelled" : "active";
+      await db.update(tasks).set({ lifecycle, updatedAt: now }).where(where);
+      // Recorded like any other choice of the student's, so a later sync can tell it from the source's.
+      const changed = owned.filter((o) => o.lifecycle !== lifecycle);
+      if (changed.length)
+        await db.insert(taskChanges).values(changed.map((o) => ({ userId, taskId: o.id, field: "lifecycle", oldValue: o.lifecycle, newValue: lifecycle, kind: "user", sourceType: "manual", evidence: "Changed by you", changedAt: now })));
       break;
+    }
     case "set_course":
       await assertCourse(db, userId, input.courseId);
       await db.update(tasks).set({ courseId: input.courseId ?? null, updatedAt: now }).where(where);

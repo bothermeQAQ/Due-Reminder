@@ -207,6 +207,7 @@ export function Menu({ trigger, items, align = "end", label }: { trigger: (p: { 
   const [btn, setBtn] = useState<HTMLButtonElement | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const hasEnabledItem = items.some((it) => it !== "divider" && !it.disabled);
   const place = useCallback(() => {
     const r = btn?.getBoundingClientRect();
     if (!r) return;
@@ -228,7 +229,7 @@ export function Menu({ trigger, items, align = "end", label }: { trigger: (p: { 
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", close, true);
     };
-  }, [open, close, btn]);
+  }, [open, close, btn, hasEnabledItem]);
   const onKey = (e: React.KeyboardEvent) => {
     const els = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? []);
     const i = els.indexOf(document.activeElement as HTMLElement);

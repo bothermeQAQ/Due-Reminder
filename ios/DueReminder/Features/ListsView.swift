@@ -8,13 +8,20 @@ final class TaskListLoader {
     var error: String?
 
     func load(_ model: AppModel, _ query: String) async {
+        let session = model.api.sessionVersion
         if model.me == nil { try? await model.loadShared() }
+        guard !Task.isCancelled, session == model.api.sessionVersion else { return }
         do {
-            tasks = try await model.api.get("/api/tasks?\(query)")
+            let loaded: [TaskItem] = try await model.api.get("/api/tasks?\(query)")
+            guard !Task.isCancelled, session == model.api.sessionVersion else { return }
+            tasks = loaded
             error = nil
         } catch is CancellationError {
         } catch {
-            // Keep what's on screen; say the refresh failed.
+            guard !Task.isCancelled, session == model.api.sessionVersion else { return }
+            if let status = (error as? APIError)?.status, [401, 403, 404].contains(status) {
+                tasks = nil
+            }
             if tasks == nil { self.error = model.handle(error) } else { model.show(model.handle(error)) }
         }
     }
@@ -43,7 +50,7 @@ struct UpcomingView: View {
                     LoadState(error: loader.error, loading: true) { await reload() }
                 }
             }
-            .workspaceNavigation("Upcoming") { adding = true }
+            .workspaceNavigation("Upcoming", copy: copyChoices, copyTasks: loader.tasks) { adding = true }
             .refreshable { await reload() }
             .task(id: model.revision) { await reload() }
             .sheet(isPresented: $adding) { QuickAddSheet().environment(model) }
@@ -73,6 +80,15 @@ struct UpcomingView: View {
             return Grouping.shownFromToday(t, clock: clock, now: now)
         }
         return Grouping.byWeek(list, clock: clock, weeks: TermWeeks(model.term, clock: clock), now: now)
+    }
+
+    /// The course chosen in the filter first, then the dates.
+    private var copyChoices: [AIScopeChoice] {
+        let chosen = model.activeCourses.first { $0.id == course }
+        return (chosen.map { [AIScopeChoice(label: $0.code, scope: .course($0.id))] } ?? []) + [
+            AIScopeChoice(label: "Today + next 7 days", scope: .next7),
+            AIScopeChoice(label: "All open tasks", scope: .open),
+        ]
     }
 
     private func reload() async { await loader.load(model, "status=open&sort=due_asc") }
@@ -196,6 +212,8 @@ struct CourseTasksView: View {
     @State private var loader = TaskListLoader()
     @State private var adding = false
     @State private var editing = false
+    @State private var chats: [ChatListItem] = []
+    @State private var openChat: ChatRoute?
 
     var body: some View {
         PageList {
@@ -211,18 +229,51 @@ struct CourseTasksView: View {
         }
         .navigationTitle(course.code)
         .toolbar {
+            if let first = chats.first {
+                ToolbarItem(placement: .primaryAction) {
+                    let unread = chats.reduce(0) { $0 + ($1.muted ? 0 : $1.unread) }
+                    let icon = unread > 0 ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
+                    if chats.count == 1 {
+                        Button("Class chat", systemImage: icon) { open(first) }
+                            .accessibilityValue(unread > 0 ? "\(unread) unread" : "")
+                    } else {
+                        Menu("Class chats", systemImage: icon) {
+                            ForEach(chats) { chat in
+                                Button("\(chat.courseCode) · \(chat.termLabel) · \(chat.school)") { open(chat) }
+                            }
+                        }
+                        .accessibilityValue(unread > 0 ? "\(unread) unread" : "")
+                    }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a task to \(course.code)")
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button { Task { await model.copyForAI(.course(course.id), from: loader.tasks) } } label: { Label("Copy for AI", systemImage: "doc.on.doc") }
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button { editing = true } label: { Label("Course settings", systemImage: "slider.horizontal.3") }
             }
         }
+        .navigationDestination(item: $openChat) { r in ChatRoomView(roomId: r.id, courseId: r.courseId) }
         .sheet(isPresented: $adding) { QuickAddSheet(defaultCourseId: course.id).environment(model) }
         .sheet(isPresented: $editing) { CourseEditSheet(course: model.courses.first { $0.id == course.id } ?? course).environment(model) }
-        .refreshable { await reload() }
+        .refreshable { await reload(); await loadChat() }
         .task(id: model.revision) { await reload() }
+        .task(id: model.revision) { await loadChat() }
     }
 
     private func reload() async { await loader.load(model, "status=all&course=\(course.id)&sort=due_asc") }
+
+    private func open(_ chat: ChatListItem) {
+        openChat = ChatRoute(id: chat.id, courseId: chat.state == "member" ? nil : course.id)
+    }
+
+    private func loadChat() async {
+        guard model.me?.isDemo == false else { chats = []; return }
+        let r: CourseChat? = try? await model.api.get("/api/chats/course/\(course.id)", cache: false)
+        guard !Task.isCancelled else { return }
+        chats = r?.choices ?? []
+    }
 }

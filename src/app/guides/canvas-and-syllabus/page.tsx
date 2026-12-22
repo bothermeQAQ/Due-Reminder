@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Logo, buttonClass } from "@/components/ui";
-import { guidePath, pilotContact, publicMetadata } from "@/server/public-site";
+import { guidePath, publicMetadata } from "@/server/public-site";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = () => publicMetadata(guidePath);
 
 export default function CanvasGuide() {
-  const contact = pilotContact();
   return (
     <div className="landing">
       <header className="site-header page-width">
@@ -43,14 +42,6 @@ export default function CanvasGuide() {
           <p>A calendar feed can only show events the course publishes there. Check the assignment page and the latest course schedule. Keep a week-only exam in that week until the instructor gives a day. A date without a time doesn’t imply midnight.</p>
           <p className="mt-4 text-small">Canvas guides on <a className="text-accent-text underline" href="https://community.instructure.com/en/instructure/kb/articles/662804-how-do-i-view-the-calendar-ical-feed-to-subscribe-to-an-external-calendar">calendar feeds</a> and <a className="text-accent-text underline" href="https://community.instructure.com/en/instructure/kb/articles/660663-what-is-the-difference-between-assignment-due-dates-and-availability-dates">due dates and availability</a>.</p>
 
-          {contact && (
-            <aside id="session" className="mt-9 rounded-panel bg-subtle px-5 pb-5 pt-1">
-              <h2>Check one course together</h2>
-              <p>A live, one-to-one session with the maker of Due Reminder costs <strong>US$15 for 20 minutes</strong>. Leave with a completed worksheet and questions to confirm with your instructor. The app and blank worksheet stay free.</p>
-              <p className="mt-3">Use public or redacted material. Keep your password, calendar link and student records private. Emailing asks about availability and creates no booking or charge.</p>
-              <a className="mt-4 inline-block font-medium text-accent-text underline underline-offset-4" href={`mailto:${contact}?subject=20-minute%20deadline%20check%20%28US%2415%29`}>Ask about a session</a>
-            </aside>
-          )}
           <footer className="mt-10 flex flex-wrap gap-5 border-t border-line pt-5 text-small text-accent-text">
             <Link className="underline" href="/#agenda">Explore a sample agenda</Link>
             <Link className="underline" href="/support">Support</Link>

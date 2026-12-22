@@ -140,7 +140,10 @@ struct TaskDetailView: View {
         do {
             let _: OK = try await model.api.post("/api/conflicts/\(c.id)", ["accept": accept])
             await model.changed()
-        } catch { model.show(model.handle(error)) }
+        } catch {
+            model.show(model.handle(error))
+            if (error as? APIError)?.status == 409 { await load() }
+        }
     }
 
     // MARK: Details
@@ -149,7 +152,7 @@ struct TaskDetailView: View {
         let t = d.task
         let clock = model.clock
         Section {
-            row(t.isExamLike ? "Date" : "Due") {
+            row(t.isScheduled ? "Date" : "Due") {
                 Button {
                     editingDate.toggle()
                 } label: {
@@ -162,7 +165,7 @@ struct TaskDetailView: View {
             if editingDate { DateEditor(task: t) { editingDate = false } }
             if let late = t.lateDate(in: clock) { row("Late until") { Text(clock.full(late, allDay: t.lateAllDay == true)).monospacedDigit() } }
             // Only a time the source gave: not a week's start, nor midnight on a date-only exam.
-            if t.isExamLike, t.eventTime != nil, !t.allDay, let s = ISO.date(t.startAt) {
+            if t.isScheduled, t.eventTime != nil, !t.allDay, let s = ISO.date(t.startAt) {
                 row("Time") { Text("\(clock.full(s))\(ISO.date(t.endAt).map { " – \(clock.time($0))" } ?? "")").monospacedDigit() }
             }
             if t.dateStatus != "confirmed" && t.dateStatus != "week_only" {
@@ -251,7 +254,7 @@ struct TaskDetailView: View {
             let fetched = s.sourceType == "web" || s.sourceType == "github" || (s.sourceType == "schedule_table" && s.sourceUrl != nil)
             // The student's own edit needs no label, quote or confidence: it is theirs.
             let mine = s.sourceType == "manual"
-            let exam = d.task.isExamLike
+            let scheduled = d.task.isScheduled
             let statedLabel = ["web": "Page edited", "github": "File edited", "schedule_table": "Sheet edited", "class_post": "Posted", "gmail": "Sent", "email_file": "Sent", "email_text": "Sent"][s.sourceType]
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
@@ -263,7 +266,7 @@ struct TaskDetailView: View {
                 }
                 if let label = s.sourceLabel, !mine { Text(label).font(.drMeta).foregroundStyle(DR.ink3).lineLimit(1) }
                 if let due = ISO.date(s.observedDueAt) {
-                    Text("\(mine ? (exam ? "" : "Due ") : exam ? "Says " : "Says due ")\(clock.deadline(due, allDay: s.observedAllDay == true, zone: d.task.timezone))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.deadline($0, allDay: s.observedLateAllDay == true, zone: d.task.timezone))" } ?? "")")
+                    Text("\(mine ? (scheduled ? "" : "Due ") : scheduled ? "Says " : "Says due ")\(clock.deadline(due, allDay: s.observedAllDay == true, zone: d.task.timezone))\(ISO.date(s.observedLateDueAt).map { " · late until \(clock.deadline($0, allDay: s.observedLateAllDay == true, zone: d.task.timezone))" } ?? "")")
                         .font(.drSmall).foregroundStyle(DR.ink2).monospacedDigit()
                 }
                 if let e = s.evidence, !mine {
@@ -333,6 +336,16 @@ struct TaskDetailView: View {
                         Label("Not cancelled", systemImage: "arrow.uturn.backward.circle")
                     }
                 }
+                if t.isActive && !done {
+                    Button {
+                        var visible = t
+                        let edited = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !edited.isEmpty { visible.title = edited }
+                        Task { [visible] in await model.copyForAI(.task(visible.id), from: [visible]) }
+                    } label: {
+                        Label("Copy for AI", systemImage: "doc.on.doc")
+                    }
+                }
                 Divider()
                 Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
             }
@@ -351,13 +364,20 @@ struct TaskDetailView: View {
     }
 
     private func load() async {
+        let session = model.api.sessionVersion
         do {
             let d: TaskDetail = try await model.api.get("/api/tasks/\(taskId)")
+            guard !Task.isCancelled, session == model.api.sessionVersion, d.task.id == taskId else { return }
             detail = d
             if !titleFocused { title = d.task.title }
             error = nil
         } catch is CancellationError {
         } catch {
+            guard !Task.isCancelled, session == model.api.sessionVersion else { return }
+            if let status = (error as? APIError)?.status, [401, 403, 404].contains(status) {
+                detail = nil
+                title = ""
+            }
             self.error = model.handle(error)
         }
     }
@@ -374,7 +394,7 @@ struct DateEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            DatePicker(task.isExamLike ? "Date" : "Due", selection: $date, displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
+            DatePicker(task.isScheduled ? "Date" : "Due", selection: $date, displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
                 .datePickerStyle(.graphical)
                 .environment(\.timeZone, model.clock.tz)
             Toggle("Has a time", isOn: $hasTime).font(.drSmall)
@@ -412,9 +432,9 @@ struct DateEditor: View {
             value = stored
         }
         let iso = ISO.string(value)
-        // An exam's date is its start time (the web inspector moves both).
-        let patch: [String: Any?] = task.isExamLike ? ["startAt": iso, "dueAt": iso, "allDay": !hasTime] : ["dueAt": iso, "allDay": !hasTime]
-        await commit(patch, message: task.isExamLike ? "Exam time changed" : "Due \(clock.deadline(value, allDay: !hasTime, zone: task.timezone))")
+        // An exam's or event's date is its start time (the web inspector moves both).
+        let patch: [String: Any?] = task.isScheduled ? ["startAt": iso, "dueAt": iso, "allDay": !hasTime] : ["dueAt": iso, "allDay": !hasTime]
+        await commit(patch, message: task.isExamLike ? "Exam time changed" : task.isEvent ? "Time changed" : "Due \(clock.deadline(value, allDay: !hasTime, zone: task.timezone))")
     }
 
     private func commit(_ patch: [String: Any?], message: String) async {

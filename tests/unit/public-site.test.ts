@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appSchema, pilotContact, publicMetadata, siteOrigin } from "@/server/public-site";
+import { readFileSync } from "node:fs";
+import { appSchema, publicMetadata, siteOrigin } from "@/server/public-site";
 import { webSignup } from "@/server/auth/web-signup";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -14,14 +15,13 @@ describe("public entry points", () => {
     }
   });
 
-  it("keeps session inquiries off by default and separate from the free app", () => {
-    for (const invalid of ["", "student", "hello?bcc=other@example.com", "a@example.org\r\nbcc:evil@example.org"]) {
-      vi.stubEnv("PILOT_CONTACT", invalid);
-      expect(pilotContact()).toBeNull();
-    }
+  it("lists the app as free and offers no paid session on the landing page or the guide", () => {
     vi.stubEnv("PILOT_CONTACT", "help+session@example.org");
-    expect(pilotContact()).toBe("help+session@example.org");
     expect(appSchema().offers.price).toBe("0");
+    for (const page of ["src/app/page.tsx", "src/app/guides/canvas-and-syllabus/page.tsx", "src/server/public-site.ts"]) {
+      const source = readFileSync(page, "utf8");
+      expect(source).not.toMatch(/PILOT_CONTACT|pilotContact|US\$\s?\d|id="session"|#session/);
+    }
   });
 
   it("offers signup only for methods available on the web for this audience", () => {

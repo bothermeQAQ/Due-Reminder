@@ -1,9 +1,9 @@
 /** Presentation helpers for tasks: tone, due labels, grouping. Pure (pass `now`). Rules come from task-rules. */
 import { DateTime } from "luxon";
-import { eventTime, isComplete, isExamLike, isOverdue, isStalePast, isSubmitted, windowEnd } from "./task-rules";
+import { eventTime, isComplete, isEvent, isExamLike, isOverdue, isScheduled, isStalePast, isSubmitted, windowEnd } from "./task-rules";
 import type { TaskDTO, TermDTO } from "./types";
 
-export { isComplete, isExamLike, isOverdue, isStalePast, isSubmitted, windowEnd };
+export { isComplete, isEvent, isExamLike, isOverdue, isScheduled, isStalePast, isSubmitted, windowEnd };
 
 export type Tone = "overdue" | "soon" | "exam" | "normal" | "done" | "past" | "inactive";
 
@@ -26,6 +26,13 @@ export function eventDateTime(t: Pick<TaskDTO, "allDay" | "timezone">, iso: stri
 export function eventIso(t: TaskDTO): string | null {
   if (t.dateStatus === "week_only") return null;
   return isExamLike(t) ? t.startAt ?? t.dueAt : t.dueAt;
+}
+
+/** What a calendar event is called: from its own title or type, and "Event" when neither says. */
+export function eventLabel(t: Pick<TaskDTO, "type" | "title">): string {
+  if (/\blectures?\b/i.test(t.title)) return "Lecture";
+  if (/\bmeetings?\b/i.test(t.title)) return "Meeting";
+  return t.type === "lab" ? "Lab" : t.type === "discussion" ? "Discussion" : t.type === "presentation" ? "Presentation" : "Event";
 }
 
 /** The start of the week or range a task is given instead of a day ("Week 5"); null for anything else. */
@@ -74,7 +81,7 @@ function dayName(d: DateTime, today: DateTime): string {
 /**
  * The right-hand label of a row.
  *  - `day`: "Today", "Tomorrow", "Friday", "Dec 12"
- *  - `time`: "11:59 PM", "7:00–9:00 PM" for exams, "" when the source gave no time
+ *  - `time`: "11:59 PM", "7:00–9:00 PM" for exams and events, "" when the source gave no time
  */
 export function dueParts(t: TaskDTO, tz: string, now: number): { day: string; time: string; noTime: boolean } {
   const at = eventIso(t);
@@ -91,7 +98,7 @@ export function dueParts(t: TaskDTO, tz: string, now: number): { day: string; ti
   const day = dayName(d, today);
   if (t.allDay) return { day, time: "", noTime: true };
   const fmt = (x: DateTime) => x.toFormat(x.minute ? "h:mm a" : "h a");
-  if (isExamLike(t) && t.endAt) {
+  if (isScheduled(t) && t.endAt) {
     const e = DateTime.fromISO(t.endAt, { zone: tz });
     const sameHalf = d.toFormat("a") === e.toFormat("a");
     return { day, time: `${sameHalf ? d.toFormat(d.minute ? "h:mm" : "h") : fmt(d)}–${fmt(e)}`, noTime: false };

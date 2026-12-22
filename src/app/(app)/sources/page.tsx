@@ -7,7 +7,7 @@ import { api, refreshAll, useApi } from "@/lib/api";
 import { eventIso } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { IntegrationCatalogDTO, IntegrationDTO, TaskDTO } from "@/lib/types";
-import { Button, ErrorText, Field, Input, LinkButton, PageTitle, Skeleton, StatusLine, cn, useToast } from "@/components/ui";
+import { Button, ErrorText, Field, Input, LinkButton, LoadError, PageTitle, Skeleton, StatusLine, cn, useToast } from "@/components/ui";
 import { CanvasCalendarLink } from "@/components/sources/CanvasCalendarLink";
 import { useAppData } from "@/components/app/AppData";
 import { SourceIcon } from "@/components/ui/SourceIcon";
@@ -185,7 +185,7 @@ function Flash() {
 
 export default function SourcesPage() {
   const { tz, user } = useAppData();
-  const { data: catalog, error } = useApi<IntegrationCatalogDTO[]>("/api/integrations", { refreshInterval: 30_000 });
+  const { data: catalog, error, mutate } = useApi<IntegrationCatalogDTO[]>("/api/integrations", { refreshInterval: 30_000 });
   const get = (k: string) => catalog?.find((c) => c.kind === k);
   const canvas = get("canvas");
   const gmail = get("gmail");
@@ -201,7 +201,7 @@ export default function SourcesPage() {
     <div className="mx-auto max-w-[760px]">
       <Flash />
       <PageTitle title="Sources" />
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!catalog && !error && <Skeleton rows={6} />}
       {catalog && (
         <>

@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Inbox, Menu as MenuIcon, Plus, Search, Settings, Waypoints, type LucideIcon } from "lucide-react";
+import { Bell, Inbox, Menu as MenuIcon, MessagesSquare, Plus, Search, Settings, ShieldCheck, Waypoints, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SWRConfig } from "swr";
-import { api } from "@/lib/api";
+import { forgetUnsent } from "@/lib/chat-unsent";
+import { signOutBrowser } from "@/lib/use-push";
 import type { AppUserDTO } from "@/lib/types";
-import { CourseDot, Dialog, IconButton, Kbd, Logo, LogoMark, ToastProvider, cn, useFocusTrap } from "@/components/ui";
+import { CourseDot, Dialog, IconButton, Kbd, Logo, LogoMark, ToastProvider, cn, useFocusTrap, useToast } from "@/components/ui";
 import { AgendaIcon, type AgendaDestination } from "@/components/ui/AgendaIcon";
 import { AppDataProvider, useAppData } from "./AppData";
 import { CommandPalette } from "./CommandPalette";
@@ -60,6 +61,7 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
 
 function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd: () => void; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const toast = useToast();
   const { summary, activeCourses, user } = useAppData();
   const main: NavItem[] = [
     { href: "/today", label: "Today", destination: "today", count: (summary?.today ?? 0) + (summary?.overdue ?? 0), tone: summary?.overdue ? "danger" : undefined },
@@ -71,6 +73,8 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
     { href: "/review", label: "Review", icon: Inbox, count: (summary?.review ?? 0) + (summary?.conflicts ?? 0) },
     { href: "/sources", label: "Sources", icon: Waypoints, count: summary?.sourceProblems.length, tone: "danger" },
     { href: "/notifications", label: "Notifications", icon: Bell, count: summary?.unread },
+    ...(user.isDemo ? [] : [{ href: "/chats", label: "Class chats", icon: MessagesSquare, count: summary?.chatUnread }]),
+    ...(summary?.staffQueue != null ? [{ href: "/admin", label: "Moderation", icon: ShieldCheck, count: summary.staffQueue }] : []),
     { href: "/settings", label: "Settings", icon: Settings },
   ];
   const at = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -130,8 +134,12 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
           type="button"
           className="hover:text-ink"
           onClick={async () => {
-            await api("/api/auth/logout", { method: "POST" });
-            window.location.assign("/");
+            try {
+              await signOutBrowser();
+              window.location.assign("/");
+            } catch (error) {
+              toast.error(error);
+            }
           }}
         >
           Sign out
@@ -227,6 +235,9 @@ function Shell({ children }: { children: ReactNode }) {
   const openAdd = useCallback(() => setAdding(true), []);
   const openHelp = useCallback(() => setHelp(true), []);
 
+  // Another account signed in here: what the last one didn't send is gone.
+  useEffect(() => forgetUnsent(user.id), [user.id]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -271,7 +282,7 @@ function Shell({ children }: { children: ReactNode }) {
           <Sidebar onSearch={() => setPalette(true)} onAdd={openAdd} />
         </aside>
         <div className="min-w-0 flex-1">
-          <header className={cn("sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-line bg-canvas px-4 lg:static lg:h-9 lg:bg-sidebar lg:px-10", !user.isDemo && "lg:hidden")}>
+          <header className={cn("app-header sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-line bg-canvas px-4 lg:static lg:h-9 lg:bg-sidebar lg:px-10", !user.isDemo && "lg:hidden")}>
             <Link href="/today" aria-label="Due Reminder — Today" className="text-ink lg:hidden">
               <LogoMark size={26} />
             </Link>

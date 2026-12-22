@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { z } from "zod";
 
 export const storeURL = "https://apps.apple.com/app/id6842716182";
 export const guidePath = "/guides/canvas-and-syllabus";
@@ -55,10 +54,4 @@ export function appSchema() {
     operatingSystem: "iOS, iPadOS, Web",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   };
-}
-
-// Only an explicitly configured public address opens the optional, independent live session.
-export function pilotContact() {
-  const value = process.env.PILOT_CONTACT?.trim();
-  return value && z.email().safeParse(value).success && !/[?#%&]/.test(value) ? value : null;
 }

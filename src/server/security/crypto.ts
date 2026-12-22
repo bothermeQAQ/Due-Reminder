@@ -41,6 +41,11 @@ export function decryptJson<T>(enc: string | null | undefined): T | null {
   return JSON.parse(decryptSecret(enc)) as T;
 }
 
+/** A keyed, one-way fingerprint (HMAC-SHA256 under ENCRYPTION_KEY), so a guessed value can't be confirmed from a database copy. */
+export function keyedHash(purpose: string, value: string): string {
+  return createHmac("sha256", key()).update(`${purpose}:${value}`).digest("hex");
+}
+
 export function sha256(s: string | Buffer): string {
   return createHash("sha256").update(s).digest("hex");
 }

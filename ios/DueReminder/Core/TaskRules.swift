@@ -88,6 +88,20 @@ extension TaskItem {
     var isSubmitted: Bool { ["submitted", "graded", "excused"].contains(submissionStatus) }
     var isComplete: Bool { status == "done" || isSubmitted }
     var isExamLike: Bool { Self.examTypes.contains(type) || (type == "quiz" && startAt != nil) }
+    /// A lecture, meeting or other calendar event: it happens at a time and nothing is due. Stored with
+    /// its start as both startAt and dueAt (src/lib/task-rules.ts isEvent).
+    var isEvent: Bool {
+        guard !isExamLike, dateStatus != "week_only", let start = ISO.date(startAt) else { return false }
+        return start == ISO.date(dueAt)
+    }
+    /// Exams and events: they start, they aren't due, and they are never overdue.
+    var isScheduled: Bool { isExamLike || isEvent }
+    /// What a calendar event is called: from its own title or type, and "Event" when neither says.
+    var eventLabel: String {
+        if title.range(of: #"\blectures?\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return "Lecture" }
+        if title.range(of: #"\bmeetings?\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return "Meeting" }
+        return ["lab": "Lab", "discussion": "Discussion", "presentation": "Presentation"][type] ?? "Event"
+    }
     var isActive: Bool { lifecycle == "active" }
     var isOpen: Bool { isActive && !isComplete }
 
@@ -97,7 +111,7 @@ extension TaskItem {
     var eventTime: Date? { ISO.date(eventISO) }
 
     func isOverdue(_ now: Date = Date()) -> Bool {
-        guard isActive, !isComplete, !isExamLike, let due = ISO.date(dueAt), due < now else { return false }
+        guard isActive, !isComplete, !isScheduled, let due = ISO.date(dueAt), due < now else { return false }
         if let late = ISO.date(lateDueAt), late > now { return true }
         return now.timeIntervalSince(due) <= 14 * 86_400
     }
@@ -167,7 +181,7 @@ extension TaskItem {
         }
         let day = Self.dayName(d, clock: clock, now: now)
         if allDay { return (day, "") }
-        if isExamLike, let e = ISO.date(endAt) {
+        if isScheduled, let e = ISO.date(endAt) {
             let sameHalf = clock.format(d, "a") == clock.format(e, "a")
             let start = sameHalf ? clock.format(d, clock.cal.component(.minute, from: d) == 0 ? "h" : "h:mm") : clock.time(d, compact: true)
             return (day, "\(start)–\(clock.time(e, compact: true))")

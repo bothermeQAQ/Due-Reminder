@@ -13,5 +13,5 @@ export default async function WelcomePage() {
   const user = await currentUser(db);
   if (!user) redirect("/login");
   const s = await getSettings(db, user);
-  return <AIConsent key={s.user.id} settings={s}><WelcomeFlow initial={s} user={{ email: user.email, name: user.name, isDemo: user.isDemo, demoExpiresAt: null, timezone: user.timezone }} /></AIConsent>;
+  return <AIConsent key={s.user.id} settings={s}><WelcomeFlow initial={s} user={{ id: user.id, email: user.email, name: user.name, isDemo: user.isDemo, demoExpiresAt: null, timezone: user.timezone }} /></AIConsent>;
 }

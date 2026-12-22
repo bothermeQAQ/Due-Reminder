@@ -14,7 +14,7 @@ npm run build && npm start        # or: npm run dev
 npm run worker                    # second terminal: background syncs, reminders, email/push
 ```
 
-`npm run mail-sink` starts a local SMTP server on `127.0.0.1:2525` that saves every message to `.data/mail/*.eml`. To use it, set `SMTP_HOST=127.0.0.1`, `SMTP_PORT=2525`, `SMTP_IGNORE_TLS=true`, `SMTP_FROM=Due Reminder <noreply@localhost>`.
+`scripts/local-review.sh start` builds and runs the app with made-up accounts, its own database and a mail sink, without reading `.env` values (macOS, PostgreSQL binaries required). `npm run mail-sink` starts a local SMTP server on `127.0.0.1:2525` that saves every message to `.data/mail/*.eml`. To use it, set `SMTP_HOST=127.0.0.1`, `SMTP_PORT=2525`, `SMTP_IGNORE_TLS=true`, `SMTP_FROM=Due Reminder <noreply@localhost>`.
 
 ## 2. Environment variables
 

@@ -18,6 +18,7 @@ import {
   uniqueIndex,
   index,
   primaryKey,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -782,6 +783,315 @@ export const rateLimits = pgTable("rate_limits", {
   windowStart: ts("window_start").notNull().defaultNow(),
 });
 
+// ───────────────────────────────── Staff ─────────────────────────────────
+
+/**
+ * Platform roles. Granted only from the server's command line (`npm run chat:admin`), never through
+ * the API, so no request can make its own sender an administrator.
+ */
+export const staffRoles = pgTable(
+  "staff_roles",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** platform_admin */
+    role: text("role").notNull(),
+    /** "cli", or the id of the administrator who granted it. */
+    grantedBy: text("granted_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.role] })],
+);
+
+// ───────────────────────────────── Class chat ─────────────────────────────────
+//
+// Verified course communities. Nothing here is derived from a student's private courses or sources:
+// staff create a room for one course in one term at one school, and access comes only from an
+// approved request (or, later, an institutional Canvas check the server enables explicitly).
+
+export const chatInstitutions = pgTable(
+  "chat_institutions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    /** Lower-case domains whose verified addresses may request access, matched exactly, e.g. ["ucsd.edu"]. */
+    emailDomains: jsonb("email_domains").$type<string[]>().notNull().default([]),
+    /** IPEDS UNITID when known (the id in user_settings.school_id). */
+    schoolId: integer("school_id"),
+    /** e.g. "canvas.ucsd.edu". Read only by the enrollment check, which the server must enable. */
+    canvasHost: text("canvas_host"),
+    /** active | archived */
+    status: text("status").notNull().default("active"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("chat_institutions_name_idx").on(sql`lower(${t.name})`)],
+);
+
+/** One course in one term at one school. A null section denotes the whole course. */
+export const chatRooms = pgTable(
+  "chat_rooms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    institutionId: uuid("institution_id")
+      .notNull()
+      .references(() => chatInstitutions.id, { onDelete: "restrict" }),
+    /** institution|year-season|COURSE CODE. Another term or another school is another room. */
+    offeringKey: text("offering_key").notNull(),
+    /** Normalised, e.g. "DSC 180A". */
+    courseCode: text("course_code").notNull(),
+    courseTitle: text("course_title"),
+    /** fall | winter | spring | summer | summer1 | summer2 */
+    termSeason: text("term_season").notNull(),
+    termYear: integer("term_year").notNull(),
+    /** As students know it, e.g. "Fall 2026". */
+    termLabel: text("term_label").notNull(),
+    section: text("section"),
+    startsOn: date("starts_on", { mode: "string" }),
+    /** Last day of the term, finals included. A week later the room becomes read-only. */
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    /** Canvas course ids of this offering (sections can be separate Canvas courses). */
+    canvasCourseIds: jsonb("canvas_course_ids").$type<string[]>().notNull().default([]),
+    /** open | closed (read-only) | archived (members lose access) */
+    status: text("status").notNull().default("open"),
+    /** Shown to students while their request waits: how enrollment is confirmed for this course. */
+    verificationNote: text("verification_note"),
+    pinnedNotice: text("pinned_notice"),
+    pinnedAt: ts("pinned_at"),
+    /** Bumped under the row lock for each message and each removal, so polls see changes in order. */
+    lastEventSeq: integer("last_event_seq").notNull().default(0),
+    lastMessageAt: ts("last_message_at"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("chat_rooms_offering_idx").on(t.offeringKey), index("chat_rooms_institution_idx").on(t.institutionId, t.status)],
+);
+
+export const chatMemberships = pgTable(
+  "chat_memberships",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => chatRooms.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** member | moderator */
+    role: text("role").notNull().default("member"),
+    /** active | left | removed | banned */
+    status: text("status").notNull().default("active"),
+    /** The only name classmates see. Unique in the room, including former members. */
+    displayName: text("display_name").notNull(),
+    /** manual | canvas | staff */
+    verifiedVia: text("verified_via").notNull(),
+    verifiedBy: uuid("verified_by").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: ts("verified_at").notNull(),
+    /** Access lapses after this until enrollment is confirmed again. */
+    verifiedUntil: ts("verified_until").notNull(),
+    /** The school address the approval was for. A different address suspends access. */
+    verifiedEmail: text("verified_email").notNull(),
+    /** A moderator's temporary mute: the member can read but not post. */
+    silencedUntil: ts("silenced_until"),
+    /** The member's own setting: the room adds nothing to unread badges. */
+    notificationsMuted: boolean("notifications_muted").notNull().default(false),
+    lastReadSeq: integer("last_read_seq").notNull().default(0),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+    endedAt: ts("ended_at"),
+    endedReason: text("ended_reason"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("chat_memberships_room_user_idx").on(t.roomId, t.userId),
+    uniqueIndex("chat_memberships_room_name_idx").on(t.roomId, sql`lower(${t.displayName})`),
+    index("chat_memberships_user_idx").on(t.userId, t.status),
+  ],
+);
+
+export const chatApplications = pgTable(
+  "chat_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => chatRooms.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Shown to the student and the reviewer, e.g. "DR-7K4Q-9M2X". */
+    reference: text("reference").notNull(),
+    /** join | reverify */
+    kind: text("kind").notNull().default("join"),
+    /** pending | approved | rejected | cancelled | expired */
+    status: text("status").notNull().default("pending"),
+    displayName: text("display_name").notNull(),
+    section: text("section"),
+    /** The verified school address when the request was made. */
+    schoolEmail: text("school_email").notNull(),
+    rulesVersion: text("rules_version").notNull(),
+    rulesAcceptedAt: ts("rules_accepted_at").notNull(),
+    /** What an automatic enrollment check found, for the reviewer. Never a token. */
+    autoCheck: jsonb("auto_check").$type<Record<string, unknown> | null>(),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: ts("decided_at"),
+    /** enrollment_not_confirmed | wrong_course | wrong_term | display_name | other */
+    rejectionReason: text("rejection_reason"),
+    rejectionNote: text("rejection_note"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("chat_applications_reference_idx").on(t.reference),
+    uniqueIndex("chat_applications_one_pending_idx").on(t.roomId, t.userId).where(sql`status = 'pending'`),
+    index("chat_applications_status_idx").on(t.status, t.createdAt),
+    index("chat_applications_user_idx").on(t.userId),
+  ],
+);
+
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => chatRooms.id, { onDelete: "cascade" }),
+    /** Null once the author's account is deleted: the row stays as a deleted message, so open chats drop it on their next update. */
+    memberId: uuid("member_id").references(() => chatMemberships.id, { onDelete: "set null" }),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    /** Order in the room, assigned under the room's row lock. */
+    seq: integer("seq").notNull(),
+    /** The room event that last changed this message (sent, deleted, removed, released). */
+    changedSeq: integer("changed_seq").notNull(),
+    /** Emptied when the message is deleted or removed. */
+    body: text("body").notNull(),
+    /** Hash of the normalised text, for repeat and cross-posting checks. Cleared with the body. */
+    bodyHash: text("body_hash"),
+    /** The sender's key for this message: a retried send returns the first one. */
+    clientId: text("client_id").notNull(),
+    replyToId: uuid("reply_to_id").references((): AnyPgColumn => chatMessages.id, { onDelete: "set null" }),
+    /** visible | held (only its author and moderators see it) | deleted | removed */
+    state: text("state").notNull().default("visible"),
+    holdReason: text("hold_reason"),
+    createdAt: createdAt(),
+    changedAt: ts("changed_at"),
+    changedBy: uuid("changed_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("chat_messages_room_seq_idx").on(t.roomId, t.seq),
+    index("chat_messages_room_changed_idx").on(t.roomId, t.changedSeq),
+    uniqueIndex("chat_messages_author_client_idx").on(t.authorId, t.clientId),
+    index("chat_messages_author_time_idx").on(t.authorId, t.createdAt),
+  ],
+);
+
+export const chatReports = pgTable(
+  "chat_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => chatRooms.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id").references(() => chatMessages.id, { onDelete: "set null" }),
+    reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
+    /** The reported member's account, kept for moderation if the message goes. */
+    subjectUserId: uuid("subject_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** message | contact (a note to the moderators) */
+    kind: text("kind").notNull().default("message"),
+    /** cheating | harassment | spam | impersonation | private_info | other | contact */
+    reason: text("reason").notNull(),
+    note: text("note"),
+    /** The message as reported: moderation evidence, wiped 180 days after the report is resolved. */
+    messageSnapshot: text("message_snapshot"),
+    subjectName: text("subject_name"),
+    /** open | actioned | dismissed */
+    status: text("status").notNull().default("open"),
+    resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    resolvedAt: ts("resolved_at"),
+    resolutionNote: text("resolution_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("chat_reports_message_reporter_idx").on(t.messageId, t.reporterId),
+    index("chat_reports_status_idx").on(t.status, t.createdAt),
+    index("chat_reports_room_idx").on(t.roomId),
+  ],
+);
+
+/** One student hiding another everywhere. The blocked student is not told. */
+export const chatBlocks = pgTable(
+  "chat_blocks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    blockerId: uuid("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: uuid("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Who it is, as the blocker saw them: the display name and the room. */
+    blockedName: text("blocked_name").notNull(),
+    roomId: uuid("room_id").references(() => chatRooms.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("chat_blocks_pair_idx").on(t.blockerId, t.blockedId)],
+);
+
+/** Removal from every class chat. Keyed by a hash of the school address too, so deleting the account doesn't lift it. */
+export const chatBans = pgTable(
+  "chat_bans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    emailHash: text("email_hash").notNull(),
+    reason: text("reason").notNull(),
+    expiresAt: ts("expires_at"),
+    liftedAt: ts("lifted_at"),
+    liftedBy: uuid("lifted_by").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("chat_bans_user_idx").on(t.userId), index("chat_bans_email_idx").on(t.emailHash)],
+);
+
+/** What staff did, for review. */
+export const chatModerationActions = pgTable(
+  "chat_moderation_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    roomId: uuid("room_id").references(() => chatRooms.id, { onDelete: "set null" }),
+    targetUserId: uuid("target_user_id").references(() => users.id, { onDelete: "set null" }),
+    applicationId: uuid("application_id"),
+    messageId: uuid("message_id"),
+    reportId: uuid("report_id"),
+    /** Reason, duration, the fields changed. A removed message's text is kept here for 180 days. */
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index("chat_moderation_actions_time_idx").on(t.createdAt), index("chat_moderation_actions_room_idx").on(t.roomId, t.createdAt)],
+);
+
+/** A student's own course, remembered with the room they chose for it. Grants nothing. */
+export const chatCourseLinks = pgTable(
+  "chat_course_links",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => chatRooms.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.courseId] }), index("chat_course_links_room_idx").on(t.roomId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type UserIdentity = typeof userIdentities.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
@@ -795,3 +1105,9 @@ export type UserSettings = typeof userSettings.$inferSelect;
 export type ImportBatch = typeof importBatches.$inferSelect;
 export type ImportItem = typeof importItems.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
+export type ChatInstitution = typeof chatInstitutions.$inferSelect;
+export type ChatRoom = typeof chatRooms.$inferSelect;
+export type ChatMembership = typeof chatMemberships.$inferSelect;
+export type ChatApplication = typeof chatApplications.$inferSelect;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type ChatReport = typeof chatReports.$inferSelect;

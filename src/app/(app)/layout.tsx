@@ -14,5 +14,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // New accounts go through onboarding first (it can be skipped).
   const s = await getSettings(db, user);
   if (!s.onboardedAt && !user.isDemo) redirect("/welcome");
-  return <AIConsent key={s.user.id} settings={s}><AppShell user={{ email: user.email, name: user.name, isDemo: user.isDemo, demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null, timezone: user.timezone }}>{children}</AppShell></AIConsent>;
+  return <AIConsent key={s.user.id} settings={s}><AppShell user={{ id: user.id, email: user.email, name: user.name, isDemo: user.isDemo, demoExpiresAt: user.demoExpiresAt?.toISOString() ?? null, timezone: user.timezone }}>{children}</AppShell></AIConsent>;
 }

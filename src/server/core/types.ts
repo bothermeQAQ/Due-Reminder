@@ -133,6 +133,8 @@ export interface AdapterResult {
   candidates: Candidate[];
   /** External ids seen in a full snapshot (for removal detection); undefined = not a snapshot. */
   snapshotIds?: string[];
+  /** Calendar entries still listed whose meetings aren't in snapshotIds: a series cancelled as a whole, or an entry that couldn't be read. */
+  snapshotUids?: string[];
   /** Items whose removal may be inferred only inside this window (Canvas ICS: -30d…+366d). */
   snapshotWindow?: { start: Date; end: Date };
   warnings: string[];

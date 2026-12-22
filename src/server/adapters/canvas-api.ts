@@ -6,7 +6,7 @@
  */
 import { DateTime } from "luxon";
 import { blocksFromPlainText, detectIntent, extractDeadlines } from "../core/extract";
-import { inferType } from "../core/normalize";
+import { inferType, readCalendarEntry } from "../core/normalize";
 import type { AdapterResult, Candidate, SubmissionStatus, TaskType, TermInfo } from "../core/types";
 import { safeFetch } from "../security/safe-fetch";
 import { htmlToBlocks, htmlToText } from "./html";
@@ -184,6 +184,8 @@ interface CanvasEvent {
   title: string;
   start_at: string | null;
   end_at: string | null;
+  all_day?: boolean;
+  all_day_date?: string | null;
   html_url: string;
   context_code: string;
   description?: string | null;
@@ -379,22 +381,29 @@ export async function syncCanvasApi(client: CanvasClient, baseUrl: string, opts:
       for (const ev of events) {
         if (!ev.start_at || !ACADEMIC_EVENT.test(ev.title)) continue;
         const course = coursesList.find((c) => `course_${c.id}` === ev.context_code);
-        const type = inferType(ev.title);
+        const { type, deadline } = readCalendarEntry(ev.title, !!ev.end_at && Date.parse(ev.end_at) > Date.parse(ev.start_at));
+        const allDay = !!ev.all_day && !!ev.all_day_date;
+        // An all-day entry's stored clock time is a placeholder: only its day is stated.
+        const day = allDay ? DateTime.fromISO(ev.all_day_date!, { zone: opts.timezone }) : null;
+        const exam = !deadline && ["exam", "midterm", "final", "quiz"].includes(type);
+        const at = day?.isValid ? (exam ? day.startOf("day") : day.endOf("day").startOf("minute")).toUTC().toISO({ suppressMilliseconds: true })! : ev.start_at;
+        const endAt = !allDay && !deadline && ev.end_at && Date.parse(ev.end_at) > Date.parse(ev.start_at) ? ev.end_at : null;
         candidates.push({
           sourceType: "canvas_api",
           externalId: `event:${ev.id}`,
           crossKeys: [],
           course: course ? { code: course.course_code, name: course.name, canvasCourseId: String(course.id) } : undefined,
           title: ev.title,
-          type: type === "other" ? "other" : type,
-          startAt: ev.start_at,
-          endAt: ev.end_at,
-          dueAt: ev.start_at,
+          type,
+          startAt: deadline ? null : at,
+          endAt,
+          dueAt: at,
+          allDay,
           timezone: opts.timezone,
           dateStatus: "confirmed",
           url: ev.html_url,
           evidence: `Canvas calendar event “${ev.title}” ${ev.start_at}–${ev.end_at ?? ""}`,
-          evidenceLocation: { eventId: ev.id },
+          evidenceLocation: { eventId: ev.id, endAt },
           evidenceAt: ev.updated_at ?? null,
           sourceUrl: ev.html_url,
           sourceLabel: "Canvas API",

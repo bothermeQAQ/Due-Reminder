@@ -80,7 +80,7 @@ describe("migration from the previous release", () => {
   it("stamps each release's new migration after the newest one production ran", () => {
     const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: Array<{ tag: string; when: number }> };
     const added = journal.entries.slice(journal.entries.findIndex((e) => e.tag === "0006_ai_consent_choice") + 1);
-    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice", "0009_signup_codes", "0010_auth_identities"]);
+    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice", "0009_signup_codes", "0010_auth_identities", "0011_class_chat", "0012_chat_sections"]);
     for (const e of added) expect(e.when).toBeGreaterThan(1796510612588);
     for (let i = 1; i < added.length; i++) expect(added[i].when).toBeGreaterThan(added[i - 1].when);
     expect(added[1].when).toBeGreaterThan(1796538828229);
@@ -173,6 +173,98 @@ describe("migration from the previous release", () => {
     expect((await client.query("select * from tasks order by id")).rows).toEqual(after.rows);
     await client.close();
   });
+
+  // Class chats (0011) only add tables. From production's 1.2 database (0008) and from 2.0 before chats (0010), nothing
+  // that existed changes, the new tables start empty, and deleting an account still removes what it owns.
+  for (const from of ["0008_optional_work_and_ai_notice", "0010_auth_identities"]) {
+    it(`adds class chats to a populated database at ${from} without changing anyone's data`, async () => {
+      const folder = join(dir, `chat-${from}`);
+      cpSync("drizzle", folder, { recursive: true });
+      const journalPath = join(folder, "meta", "_journal.json");
+      const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
+      const cut = journal.entries.findIndex((e) => e.tag === from);
+      expect(cut).toBeGreaterThanOrEqual(0);
+      journal.entries = journal.entries.slice(0, cut + 1);
+      writeFileSync(journalPath, JSON.stringify(journal));
+
+      const client = new PGlite();
+      const db = drizzle(client);
+      await migrate(db as never, { migrationsFolder: folder });
+      const U = "00000000-0000-4000-8000-000000000301";
+      const V = "00000000-0000-4000-8000-000000000302";
+      await client.exec(`
+        insert into users (id, email, name, timezone) values ('${U}', 'ana@example.edu', 'Ana', 'America/Los_Angeles'), ('${V}', 'ben@example.edu', 'Ben', 'America/New_York');
+        insert into user_settings (user_id) values ('${U}'), ('${V}');
+        insert into sessions (id, user_id, expires_at, user_agent) values ('session-a', '${U}', now() + interval '20 days', 'DueReminder/1.2');
+        insert into terms (id, user_id, name, start_date, end_date, week1_start, finals_start, finals_end, timezone)
+          values ('00000000-0000-4000-8000-0000000003a1', '${U}', 'Fall 2026', '2026-09-24', '2026-12-12', '2026-09-28', '2026-12-05', '2026-12-12', 'America/Los_Angeles');
+        insert into courses (id, user_id, term_id, code, name) values ('00000000-0000-4000-8000-0000000003c1', '${U}', '00000000-0000-4000-8000-0000000003a1', 'DSC 190', 'Tools');
+        insert into tasks (id, user_id, course_id, term_id, title, normalized_title, type, due_at, all_day, date_status, status, lifecycle, confidence)
+          values ('00000000-0000-4000-8000-0000000003f1', '${U}', '00000000-0000-4000-8000-0000000003c1', '00000000-0000-4000-8000-0000000003a1', 'Project 1', 'project 1', 'project', '2026-10-10T06:59:00Z', false, 'confirmed', 'open', 'active', 0.9);
+        insert into notifications (id, user_id, task_id, kind, title, body, url, dedupe_key)
+          values ('00000000-0000-4000-8000-0000000003d1', '${U}', '00000000-0000-4000-8000-0000000003f1', 'reminder', 'Project 1', 'Due tomorrow', '/tasks/x', 'reminder:x:1440');
+      `);
+      const tables = ["users", "user_settings", "sessions", "terms", "courses", "tasks", "notifications"];
+      const snapshot = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await client.query(`select * from ${t} order by 1`)).rows] as const)));
+      const before = await snapshot();
+
+      await migrate(db as never, { migrationsFolder: "drizzle" });
+
+      const after = await snapshot();
+      // Migrations after 0008 add columns to some of these tables: everything that was there is unchanged.
+      for (const t of tables) {
+        const rows = after[t] as Array<Record<string, unknown>>;
+        const old = before[t] as Array<Record<string, unknown>>;
+        expect(rows.map((r) => Object.fromEntries(Object.keys(old[0] ?? {}).map((k) => [k, r[k]])))).toEqual(old);
+      }
+      const chatTables = ["chat_institutions", "chat_rooms", "chat_memberships", "chat_applications", "chat_messages", "chat_reports", "chat_blocks", "chat_bans", "chat_moderation_actions", "chat_course_links", "staff_roles"];
+      for (const t of chatTables) expect((await client.query<{ n: number }>(`select count(*)::int as n from ${t}`)).rows[0].n).toBe(0);
+      // Running the migrations again changes nothing.
+      await migrate(db as never, { migrationsFolder: "drizzle" });
+      expect(await snapshot()).toEqual(after);
+
+      // One room per school, term and course code.
+      await client.exec(`
+        insert into chat_institutions (id, name, email_domains) values ('00000000-0000-4000-8000-0000000003b1', 'Example University', '["example.edu"]');
+        insert into chat_rooms (id, institution_id, offering_key, course_code, term_season, term_year, term_label, ends_on, last_event_seq)
+          values ('00000000-0000-4000-8000-0000000003e1', '00000000-0000-4000-8000-0000000003b1', 'k|2026-fall|DSC 190', 'DSC 190', 'fall', 2026, 'Fall 2026', '2026-12-12', 1);
+      `);
+      await expect(client.exec(`insert into chat_rooms (institution_id, offering_key, course_code, term_season, term_year, term_label, ends_on) values ('00000000-0000-4000-8000-0000000003b1', 'k|2026-fall|DSC 190', 'DSC 190', 'fall', 2026, 'Fall 2026', '2026-12-12')`)).rejects.toThrow();
+      await client.exec(`
+        insert into chat_memberships (id, room_id, user_id, display_name, verified_via, verified_at, verified_until, verified_email)
+          values ('00000000-0000-4000-8000-000000000391', '00000000-0000-4000-8000-0000000003e1', '${U}', 'Ana', 'manual', now(), now() + interval '30 days', 'ana@example.edu'),
+                 ('00000000-0000-4000-8000-000000000392', '00000000-0000-4000-8000-0000000003e1', '${V}', 'Ben', 'manual', now(), now() + interval '30 days', 'ben@example.edu');
+        insert into chat_applications (room_id, user_id, reference, display_name, school_email, rules_version, rules_accepted_at, status)
+          values ('00000000-0000-4000-8000-0000000003e1', '${U}', 'DR-AAAA-BBBB', 'Ana', 'ana@example.edu', 'class-chat-rules-v1', now(), 'approved');
+        insert into chat_messages (id, room_id, member_id, author_id, seq, changed_seq, body, client_id)
+          values ('00000000-0000-4000-8000-000000000381', '00000000-0000-4000-8000-0000000003e1', '00000000-0000-4000-8000-000000000391', '${U}', 1, 1, 'Hi', 'c1');
+        insert into chat_reports (room_id, message_id, reporter_id, subject_user_id, reason, message_snapshot)
+          values ('00000000-0000-4000-8000-0000000003e1', '00000000-0000-4000-8000-000000000381', '${V}', '${U}', 'spam', 'Hi');
+        insert into chat_blocks (blocker_id, blocked_id, blocked_name) values ('${U}', '${V}', 'Ben'), ('${V}', '${U}', 'Ana');
+        insert into chat_bans (user_id, email_hash, reason) values ('${U}', 'fingerprint', 'spam');
+        insert into chat_course_links (user_id, course_id, room_id) values ('${U}', '00000000-0000-4000-8000-0000000003c1', '00000000-0000-4000-8000-0000000003e1');
+        insert into staff_roles (user_id, role, granted_by) values ('${U}', 'platform_admin', 'cli');
+        insert into chat_moderation_actions (actor_id, action, room_id, target_user_id) values ('${V}', 'member.remove', '00000000-0000-4000-8000-0000000003e1', '${U}');
+      `);
+      await client.exec(`delete from users where id = '${U}'`);
+      const count = async (sql: string) => (await client.query<{ n: number }>(sql)).rows[0].n;
+      expect(await count(`select count(*)::int as n from chat_memberships where user_id = '${U}'`)).toBe(0);
+      expect(await count(`select count(*)::int as n from chat_applications`)).toBe(0);
+      expect(await count(`select count(*)::int as n from chat_blocks`)).toBe(0);
+      expect(await count(`select count(*)::int as n from chat_course_links`)).toBe(0);
+      expect(await count(`select count(*)::int as n from staff_roles`)).toBe(0);
+      // Rows other people need stay without the account: the message loses its author, the report and log their subject,
+      // and the ban keeps only its fingerprint.
+      expect((await client.query("select author_id, member_id from chat_messages")).rows).toEqual([{ author_id: null, member_id: null }]);
+      expect((await client.query("select reporter_id, subject_user_id from chat_reports")).rows).toEqual([{ reporter_id: V, subject_user_id: null }]);
+      expect((await client.query("select user_id, email_hash from chat_bans")).rows).toEqual([{ user_id: null, email_hash: "fingerprint" }]);
+      expect((await client.query("select actor_id, target_user_id from chat_moderation_actions")).rows).toEqual([{ actor_id: V, target_user_id: null }]);
+      expect(await count(`select count(*)::int as n from chat_memberships where user_id = '${V}'`)).toBe(1);
+      // A school with rooms can't be deleted by accident.
+      await expect(client.exec(`delete from chat_institutions`)).rejects.toThrow();
+      await client.close();
+    });
+  }
 
   it("upgrades the released 1.0 database (0005) to 2.0's account tables without changing anyone's data", async () => {
     const released = "0005_release_consent";

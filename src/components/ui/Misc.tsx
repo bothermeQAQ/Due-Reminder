@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+import { useState, type ReactNode } from "react";
 import { coursePigment } from "@/lib/course-colors";
+import { Button } from "./Button";
 import { cn } from "./cn";
 
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
@@ -40,6 +42,25 @@ export function Empty({ children, action, className }: { children: ReactNode; ac
     <div className={cn("py-10 text-center", className)}>
       <p className="mx-auto max-w-md text-[17px] leading-relaxed text-ink-2">{children}</p>
       {action && <div className="mt-4 flex justify-center gap-2">{action}</div>}
+    </div>
+  );
+}
+
+/** Something that didn't load, with a way to try again. The page keeps retrying by itself too. */
+export function LoadError({ error, retry, className }: { error: unknown; retry: () => Promise<unknown>; className?: string }) {
+  const [busy, setBusy] = useState(false);
+  const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
+  const offline = status === 0 && !!error && typeof error === "object" && "code" in error;
+  const again = () => {
+    setBusy(true);
+    void retry().catch(() => undefined).finally(() => setBusy(false));
+  };
+  return (
+    <div role="alert" className={cn("mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-body text-ink-2", className)}>
+      <p className="min-w-0">{offline || (status >= 400 && status < 500) ? (error as Error).message : "Couldn’t load"}</p>
+      <Button size="sm" loading={busy} onClick={again}>
+        Try again
+      </Button>
     </div>
   );
 }

@@ -381,9 +381,14 @@ export interface SummaryDTO {
   unread: number;
   /** Connections that need the user (failing or signed out). */
   sourceProblems: Array<{ id: string; label: string; status: string }>;
+  /** Unread class chat messages, leaving out muted chats. */
+  chatUnread: number;
+  /** Requests, reports and held messages waiting for this reviewer; null for students. */
+  staffQueue: number | null;
 }
 
 export interface AppUserDTO {
+  id: string;
   email: string;
   name: string | null;
   isDemo: boolean;

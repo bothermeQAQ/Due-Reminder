@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme version = "1.7">
+   <TestAction buildConfiguration = "Debug" selectedDebuggerIdentifier = "" selectedLauncherIdentifier = "Xcode.IDEFoundation.Launcher.PosixSpawn" shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables><TestableReference skipped = "NO"><BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "C000000000000000000000B6" BuildableName = "ReviewUI.xctest" BlueprintName = "ReviewUI" ReferencedContainer = "container:ReviewUI.xcodeproj"></BuildableReference></TestableReference></Testables>
+   </TestAction>
+</Scheme>

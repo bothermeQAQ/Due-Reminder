@@ -124,6 +124,37 @@ describe("conflicts", () => {
     expect((await only()).dueAt?.toISOString()).toBe(dueAt);
   });
 
+  it.each([true, false])("an old screen cannot resolve a newer proposal (accept: %s)", async (accept) => {
+    await disputed();
+    const [old] = await listPendingConflicts(db, user.id);
+    await ingestCandidates(db, user.id, [page({ dueAt: THU })]);
+    await expect(resolveConflict(db, user.id, old.id, accept)).rejects.toMatchObject({ status: 409 });
+    const pending = await listPendingConflicts(db, user.id);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].proposedValue).toBe(THU);
+    expect((await only()).dueAt?.toISOString()).toBe(old.currentValue);
+    await resolveConflict(db, user.id, pending[0].id, true);
+    expect((await only()).dueAt?.toISOString()).toBe(THU);
+  });
+
+  it("an old proposal cannot overwrite a date the student just edited on another device", async () => {
+    const id = await disputed();
+    const [old] = await listPendingConflicts(db, user.id);
+    await updateTask(db, user.id, id, { dueAt: THU });
+    await expect(resolveConflict(db, user.id, old.id, true)).rejects.toMatchObject({ status: 409 });
+    expect((await only()).dueAt?.toISOString()).toBe(THU);
+    expect(await listPendingConflicts(db, user.id)).toEqual([]);
+  });
+
+  it("rechecks the current value before applying a pending record from an older version", async () => {
+    const id = await disputed();
+    const [old] = await listPendingConflicts(db, user.id);
+    await db.update(s.tasks).set({ dueAt: new Date(THU) }).where(eq(s.tasks.id, id));
+    await expect(resolveConflict(db, user.id, old.id, true)).rejects.toMatchObject({ status: 409 });
+    expect((await only()).dueAt?.toISOString()).toBe(THU);
+    expect(await listPendingConflicts(db, user.id)).toEqual([]);
+  });
+
   it("accepting a date-only proposal makes the deadline a date, and history says so", async () => {
     const id = await disputed();
     const [c] = await listPendingConflicts(db, user.id);

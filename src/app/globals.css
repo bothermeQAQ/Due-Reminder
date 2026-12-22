@@ -438,3 +438,15 @@ body {
   border-radius: 9px;
   background: var(--nav-surface, var(--surface-2));
 }
+
+/* An open class chat fills the window: no page padding, and no app bar or tab bar on phones. */
+.chat-frame { height: var(--chat-vh, 100dvh); }
+/* The message box shows focus on its frame, so the text area inside needs no second ring. */
+.chat-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.chat-box textarea:focus-visible { outline: none; }
+html[data-chat="open"] body { overflow: hidden; }
+html[data-chat="open"] #main { padding-top: 0; padding-bottom: 0; }
+@media (max-width: 63.99rem) {
+  html[data-chat="open"] .app-header,
+  html[data-chat="open"] .mobile-tabs { display: none; }
+}

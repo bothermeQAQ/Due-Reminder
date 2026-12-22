@@ -1,9 +1,10 @@
 "use client";
 import { useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { fmtDate, relative } from "@/lib/format";
 import type { NotificationDTO } from "@/lib/types";
-import { Button, Empty, PageTitle, Skeleton, cn } from "@/components/ui";
+import { Button, Empty, LoadError, PageTitle, Skeleton, cn } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { useInspector } from "@/components/app/Inspector";
 
@@ -15,6 +16,7 @@ const KIND: Record<string, string> = {
   new_task: "New",
   conflict: "Sources disagree",
   sync_error: "Sync problem",
+  chat: "Class chat",
   test: "Test",
 };
 
@@ -36,6 +38,7 @@ function delivery(n: NotificationDTO) {
 export default function NotificationsPage() {
   const { tz } = useAppData();
   const inspector = useInspector();
+  const router = useRouter();
   const { data, error, mutate } = useApi<{ items: NotificationDTO[]; unread: number }>("/api/notifications", { refreshInterval: 30_000 });
   const items = useMemo(() => data?.items ?? [], [data]);
   const read = async (id: string | "all") => {
@@ -56,7 +59,7 @@ export default function NotificationsPage() {
           )
         }
       />
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!data && !error && <Skeleton rows={6} />}
       {data && items.length === 0 && <Empty>No notifications</Empty>}
       {items.length > 0 && (
@@ -76,6 +79,7 @@ export default function NotificationsPage() {
                     onClick={() => {
                       if (!n.readAt) read(n.id);
                       if (n.taskId) inspector.open(n.taskId);
+                      else if (n.kind === "chat" && n.url?.startsWith("/chats/")) router.push(n.url);
                     }}
                   >
                     {n.title}

@@ -7,9 +7,10 @@ import { useApi } from "@/lib/api";
 import { academicWeek, eventDateTime, eventIso, groupByWeek, windowStartIso, groupByDay, isComplete, isExamLike, termWeeks, tone } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO } from "@/lib/types";
-import { Button, IconButton, PageTitle, Segmented, Skeleton, cn } from "@/components/ui";
+import { Button, IconButton, LoadError, PageTitle, Segmented, Skeleton, cn } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { useInspector } from "@/components/app/Inspector";
+import { CopyForAIMenu } from "@/components/app/CopyForAI";
 import { TaskList } from "@/components/tasks/TaskList";
 
 type View = "month" | "week" | "agenda";
@@ -72,7 +73,7 @@ export default function CalendarPage() {
     return { start: c.startOf("day"), end: c.plus({ weeks: 6 }).endOf("day") };
   }, [view, c]);
 
-  const { data, error } = useApi<TaskDTO[]>(`/api/tasks?status=all&sort=due_asc&from=${encodeURIComponent(range.start.minus({ days: 1 }).toUTC().toISO()!)}&to=${encodeURIComponent(range.end.plus({ days: 1 }).toUTC().toISO()!)}`);
+  const { data, error, mutate } = useApi<TaskDTO[]>(`/api/tasks?status=all&sort=due_asc&from=${encodeURIComponent(range.start.minus({ days: 1 }).toUTC().toISO()!)}&to=${encodeURIComponent(range.end.plus({ days: 1 }).toUTC().toISO()!)}`);
 
   const byDay = useMemo(() => {
     const m = new Map<string, TaskDTO[]>();
@@ -113,6 +114,9 @@ export default function CalendarPage() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Copy for AI covers the days the page is about: a month's own days, not the grid's neighbours.
+  const [first, last] = view === "month" ? [c.startOf("month"), c.endOf("month")] : [range.start, range.end];
+  const shownDays = first.year !== last.year ? `${first.toFormat("LLL d, yyyy")} – ${last.toFormat("LLL d, yyyy")}` : `${first.toFormat("LLL d")} – ${last.toFormat(last.month === first.month ? "d" : "LLL d")}`;
   const title = view === "month" ? c.toFormat("LLLL yyyy") : view === "week" ? `${range.start.toFormat("LLL d")} – ${range.end.toFormat(range.end.month === range.start.month ? "d, yyyy" : "LLL d, yyyy")}` : `From ${c.toFormat("LLL d")}`;
   const aw = academicWeek(view === "month" ? c.startOf("month") : c, weeks);
   const windows = (data ?? []).filter((t) => t.lifecycle === "active" && !t.course?.archived && windowStartIso(t)
@@ -174,10 +178,17 @@ export default function CalendarPage() {
                 <ChevronRight className="h-4 w-4" />
               </IconButton>
             </div>
+            <CopyForAIMenu
+              scopes={[
+                { label: shownDays, scope: { kind: "range", from: first.toISODate()!, to: last.toISODate()! } },
+                { label: "Today + next 7 days", scope: { kind: "next7" } },
+                { label: "All open tasks", scope: { kind: "open" } },
+              ]}
+            />
           </>
         }
       />
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!data && !error && <Skeleton rows={6} />}
 
       {data && view === "month" && (

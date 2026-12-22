@@ -72,16 +72,16 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         // A date-only task has no exact time to count down to.
         let summary: String
         if p.task.allDay {
-            summary = p.task.isExamLike
+            summary = p.task.isScheduled
                 ? String(localized: "Starts \(when) (time not specified)")
                 : String(localized: "Due \(when) (time not specified)")
         } else {
-            summary = "\(p.task.isExamLike ? "Starts" : "Due") in \(Relative.offset(p.offset)) · \(when)"
+            summary = "\(p.task.isScheduled ? "Starts" : "Due") in \(Relative.offset(p.offset)) · \(when)"
         }
         content.body = [summary, p.task.course?.code].compactMap { $0 }.joined(separator: " · ")
         content.sound = .default
         content.threadIdentifier = p.task.id
-        content.categoryIdentifier = p.task.isExamLike ? "" : category
+        content.categoryIdentifier = p.task.isScheduled ? "" : category
         content.userInfo = ["taskId": p.task.id]
         return content
     }

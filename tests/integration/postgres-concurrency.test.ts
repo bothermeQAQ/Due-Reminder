@@ -22,6 +22,12 @@ import { acquireLease, tick } from "../../src/server/jobs/tick";
 import { addWebSource, recoverInterruptedSyncs, runSync } from "../../src/server/services/integrations";
 import { signInWithIdentity, unlinkIdentity } from "../../src/server/services/sign-in";
 import { deleteAllTaskData } from "../../src/server/services/accounts";
+import { clientId, join, makeAdmin, seedRoom, seedSchool, student } from "../helpers/chat";
+import { CHAT_RULES_VERSION } from "../../src/server/community/constants";
+import { decideRequest } from "../../src/server/community/review";
+import { requestAccess } from "../../src/server/community/rooms";
+import { sendMessage } from "../../src/server/community/messages";
+import { createInstitution } from "../../src/server/community/admin";
 import { startMockServer } from "../helpers/mock-server";
 
 /** A course page whose next response can be held back, to keep one sync in flight. */
@@ -112,6 +118,32 @@ describe.runIf(available)("real PostgreSQL: two workers racing", () => {
     await admin.connect();
     await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
     await admin.end();
+  });
+
+  it("accepts one request, one review and one copy of a message across independent app instances", async () => {
+    const school = await seedSchool(a.db, "Class concurrency", ["class.example.edu"]);
+    const room = await seedRoom(a.db, school);
+    const admin = await student(a.db, "reviewer@class.example.edu");
+    await makeAdmin(a.db, admin);
+    const user = await student(a.db, "alex@class.example.edu");
+    const pools = [a.db, b.db];
+    const requests = await Promise.allSettled(pools.map(db => requestAccess(db, user, room.id, join(CHAT_RULES_VERSION, "Alex"))));
+    expect(requests.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(requests.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "already_pending" } });
+    const [app] = await a.db.select().from(s.chatApplications).where(eq(s.chatApplications.roomId, room.id));
+    const decisions = await Promise.allSettled(pools.map(db => decideRequest(db, admin, app.id, { action: "approve" })));
+    expect(decisions.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(decisions.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "already_decided" } });
+    const same = { clientId: clientId(), body: "Where are office hours?" };
+    const messages = await Promise.all(pools.map(db => sendMessage(db, user, room.id, same)));
+    expect(messages[0].id).toBe(messages[1].id);
+    const duplicate = await Promise.allSettled(pools.map(db => sendMessage(db, user, room.id, { clientId: clientId(), body: "See you on Friday" })));
+    expect(duplicate.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(duplicate.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "duplicate" } });
+    expect(await a.db.select().from(s.chatMessages).where(eq(s.chatMessages.roomId, room.id))).toHaveLength(2);
+    const schools = await Promise.allSettled(pools.map((db, i) => createInstitution(db, admin, { name: `Concurrent ${i}`, emailDomains: ["shared.example.edu"] })));
+    expect(schools.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(schools.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "domain_taken" } });
   });
 
   it("allows only one new account when two signed identities claim the same school inbox", async () => {

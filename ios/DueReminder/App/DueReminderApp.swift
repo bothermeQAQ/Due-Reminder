@@ -68,7 +68,7 @@ struct RootView: View {
                     } else { workspace }
                 }
                 .task(id: scenePhase) {
-                    guard scenePhase == .active, !DebugLaunch.demo, Reminders.shared.enabled,
+                    guard scenePhase == .active, !DebugLaunch.demo, DebugLaunch.account == nil, Reminders.shared.enabled,
                           await Reminders.shared.authorizationStatus() == .notDetermined else { return }
                     if await Reminders.shared.requestPermission() {
                         await Reminders.shared.refresh(model)
@@ -82,7 +82,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private var workspace: some View {
-        if model.needsSetup { SetupView() } else { MainTabs() }
+        if model.needsSetup { SetupView() } else { MainTabs().id(model.me?.id) }
     }
 
 }
@@ -131,7 +131,7 @@ struct MainTabs: View {
                 tab = "tasks"
                 searching = true
             })
-            if phoneBar {
+            if phoneBar && !model.chatOpen {
                 if typeSize.isAccessibilitySize {
                     Menu {
                         Picker("Page", selection: $tab) {
@@ -168,8 +168,8 @@ struct MainTabs: View {
 
     private var moreBadge: Int {
         guard let s = model.summary else { return 0 }
-        // Things only More shows: unread alerts and failing sources. Review has its own line on Today.
-        return s.unread + s.sourceProblems.count
+        // Review has its own line on Today. Chat totals already exclude muted rooms.
+        return s.unread + (s.chatUnread ?? 0) + s.sourceProblems.count
     }
 }
 

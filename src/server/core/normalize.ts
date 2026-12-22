@@ -143,6 +143,25 @@ export function extractNumber(title: string): string | null {
  */
 export const EXAM_SUPPORT = /\b(tutoring|tutor|office\s+hours?|study\s+(session|group|hall)|q\s*&\s*a|help\s+(session|hours)|prep|preparation|recap|walk-?through|solutions?|practice|(midterm|exam|final|quiz)\s+review|review\s+(session|for))\b/i;
 
+/** A gathering, whatever work its title mentions ("Lecture: Project 2 intro", "Group project meeting"). */
+const SESSION = /\b(lectures?|meetings?|seminars?|workshops?|recitations?)\b/i;
+const WORK_TYPES: TaskType[] = ["assignment", "homework", "project", "paper", "reading"];
+
+/**
+ * What an entry in a calendar is, when the platform doesn't mark it as an assignment: an exam or a
+ * lecture that happens at a time, or work that is due. Work is due when the title says so, or when a
+ * piece of work is a single moment or a bare day, the way calendars write a deadline. Anything else
+ * that has a start is an event and never becomes a deadline.
+ */
+export function readCalendarEntry(title: string, hasLength: boolean): { type: TaskType; deadline: boolean } {
+  let type = inferType(title);
+  if (["exam", "midterm", "final"].includes(type)) return { type, deadline: false };
+  if (SESSION.test(title)) return { type: ["lab", "discussion", "presentation"].includes(type) ? type : "other", deadline: false };
+  if (/\b(due|deadline|submit|submission|hand[- ]?in|turn[- ]?in)\b/i.test(title)) return { type, deadline: true };
+  if (type === "quiz") return { type, deadline: false };
+  return { type, deadline: !hasLength && WORK_TYPES.includes(type) };
+}
+
 /** Infer a task type from free text (title or context). */
 export function inferType(text: string): TaskType {
   const type = inferTypeRaw(text);

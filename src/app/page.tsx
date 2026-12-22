@@ -12,7 +12,7 @@ import { getDb } from "@/server/db/client";
 import { googleOAuthConfig } from "@/server/adapters/gmail";
 import { pushConfigured } from "@/server/notifications/channels";
 import { webSignup } from "@/server/auth/web-signup";
-import { appSchema, guidePath, pilotContact, publicMetadata, storeURL } from "@/server/public-site";
+import { appSchema, guidePath, publicMetadata, storeURL } from "@/server/public-site";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = () => publicMetadata("/");
@@ -20,7 +20,7 @@ export const generateMetadata = () => publicMetadata("/");
 const sources = [
   { name: "Canvas", icon: "canvas", summary: "Assignments, quizzes and exams from your calendar feed.", detail: "Paste your private Calendar Feed link once. It keeps syncing." },
   { name: "Gradescope", icon: "gradescope", summary: "Course-linked assignments and submission receipts.", detail: "Through Canvas, or import a saved course page." },
-  { name: "Gmail", icon: "gmail", summary: "Extensions, cancellations and instructor updates.", detail: "Read-only. Only mail from course platforms and your course codes." },
+  { name: "Gmail", icon: "gmail", summary: "Extensions, cancellations and instructor updates.", detail: "Read-only. You choose which senders, course codes and labels to search." },
   { name: "Syllabi", icon: "syllabus", summary: "Dates and exam weeks from text or scanned PDFs.", detail: "Each date is shown beside the sentence it came from." },
   { name: "GitHub", icon: "github", summary: "Assignment dates published in public repositories.", detail: "Revised deadlines are picked up and recorded." },
   { name: "Class posts", icon: "class_post", summary: "Deadline changes posted on Ed Discussion, Piazza or Teams.", detail: "Paste a post with the day it was posted." },
@@ -68,7 +68,6 @@ export default async function Home() {
               <p>Canvas says Tuesday. Your professor gives you until Wednesday. Both dates stay with the assignment.</p>
               <p>When the new date is unclear, you decide in Review.</p>
               <p><Link className="text-accent-text underline underline-offset-4" href={guidePath}>How to check Canvas deadlines against a syllabus</Link></p>
-              {pilotContact() && <p><Link className="text-accent-text underline underline-offset-4" href={guidePath + "#session"}>One-to-one deadline check · US$15</Link></p>}
             </div>
             <div className="evidence-example">
               <div className="flex flex-wrap items-baseline justify-between gap-2"><h3>Problem Set 5</h3><span className="text-meta text-ink-3">MGT 71</span></div>

@@ -31,6 +31,7 @@ final class AppModel {
     var settings: Settings?
     /// Bumped after every change so visible pages reload.
     var revision = 0
+    @ObservationIgnored var copyRequestID: UUID?
     /// Task opened from a notification, search or link.
     var openTaskId: String?
     var toast: Toast?
@@ -38,6 +39,8 @@ final class AppModel {
     var offline = false
     /// Done/not-done shown at once, before the server answers.
     var doneOverrides: [String: Bool] = [:]
+    /// A class chat fills the screen: the phone tab bar steps aside while one is open.
+    var chatOpen = false
     private var lastLoaded = Date.distantPast
 
     struct Toast: Identifiable, Equatable {
@@ -66,6 +69,9 @@ final class AppModel {
         if let server = DebugLaunch.server { try? api.setServer(server, persist: false) }
         if DebugLaunch.demo, !api.isSignedIn {
             do { try await startDemo(); return } catch { phase = .signedOut; return }
+        }
+        if let account = DebugLaunch.account, !api.isSignedIn {
+            do { try await signIn(email: account.email, password: account.password); return } catch { phase = .signedOut; return }
         }
         guard api.isSignedIn else { phase = .signedOut; return }
         do {
@@ -181,7 +187,7 @@ final class AppModel {
         lastLoaded = .distantPast
         me = nil; courses = []; terms = []; presets = []; summary = nil; settings = nil
         school = nil; schoolPresets = []; typicalTerms = []; needsSetup = false
-        openTaskId = nil; toast = nil; doneOverrides = [:]; offline = false
+        openTaskId = nil; toast = nil; doneOverrides = [:]; offline = false; chatOpen = false
         Reminders.shared.clear()
         phase = .signedOut
     }
@@ -227,7 +233,8 @@ final class AppModel {
     }
 
     func refreshSummary() async {
-        if let s: Summary = try? await api.get("/api/summary") { summary = s }
+        let version = api.sessionVersion
+        if let s: Summary = try? await api.get("/api/summary"), version == api.sessionVersion { summary = s }
     }
 
     /// After any edit: reload shared data, reschedule reminders and tell pages to reload.

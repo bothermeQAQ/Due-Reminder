@@ -1,11 +1,11 @@
 /**
  * The background tick: due syncs → reminders/overdue/digests → deliveries → queued semantic
- * extraction (only when configured) → cleanup.
+ * extraction (only when configured) → cleanup (including class chat retention).
  * Idempotent and safe to run concurrently: a DB lease prevents overlapping ticks, integration
  * leases prevent double syncs, and notification dedupe keys prevent duplicate reminders.
  * Triggered by `npm run worker`, `POST /api/cron/tick`, or the opt-in in-process scheduler.
  */
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { DB } from "../db/client";
 import { rateLimits } from "../db/schema";
 import { purgeExpiredSessions } from "../auth/session";
@@ -13,20 +13,30 @@ import { deliverPending, generateDigests, generateReminders } from "../notificat
 import { runDueSyncs } from "../services/integrations";
 import { purgeExpiredDemos } from "../services/accounts";
 import { cleanupIntelligence, processSemanticQueue } from "../intelligence/service";
+import { chatMaintenance } from "../community/cleanup";
 
-export async function acquireLease(db: DB, name: string, ttlSeconds: number): Promise<boolean> {
+// Each acquisition increments count, even after expiry. It identifies the current owner.
+async function claimLease(db: DB, name: string, ttlSeconds: number) {
   const now = new Date();
   const stale = new Date(now.getTime() - ttlSeconds * 1000);
   const rows = await db
     .insert(rateLimits)
     .values({ key: `lease:${name}`, count: 1, windowStart: now })
     .onConflictDoUpdate({ target: rateLimits.key, set: { windowStart: now, count: sql`${rateLimits.count} + 1` }, setWhere: sql`${rateLimits.windowStart} < ${stale}` })
-    .returning({ key: rateLimits.key });
-  return rows.length > 0;
+    .returning({ generation: rateLimits.count });
+  return rows[0]?.generation;
 }
 
-export async function releaseLease(db: DB, name: string) {
-  await db.update(rateLimits).set({ windowStart: new Date(0) }).where(sql`${rateLimits.key} = ${`lease:${name}`}`);
+export async function acquireLease(db: DB, name: string, ttlSeconds: number): Promise<boolean> {
+  return (await claimLease(db, name, ttlSeconds)) !== undefined;
+}
+
+function leaseOwner(name: string, generation?: number) {
+  return and(eq(rateLimits.key, `lease:${name}`), generation === undefined ? undefined : eq(rateLimits.count, generation));
+}
+
+export async function releaseLease(db: DB, name: string, generation?: number) {
+  await db.update(rateLimits).set({ windowStart: new Date(0) }).where(leaseOwner(name, generation));
 }
 
 export interface TickResult {
@@ -38,16 +48,33 @@ export interface TickResult {
   deliveries?: { sent: number; failed: number; skipped: number };
   semanticRuns?: number;
   purgedDemos?: number;
+  chat?: Awaited<ReturnType<typeof chatMaintenance>>;
   ms?: number;
   errors?: string[];
 }
 
-export async function tick(db: DB, now = new Date(), opts: { skipSyncs?: boolean } = {}): Promise<TickResult> {
-  if (!(await acquireLease(db, "tick", 300))) return { ran: false };
+// Passing a time fixes it for a replay. Live steps read their own time after any slow sync.
+export async function tick(db: DB, now?: Date, opts: { skipSyncs?: boolean } = {}): Promise<TickResult> {
   const t0 = Date.now();
+  const ttl = 300;
+  const generation = await claimLease(db, "tick", ttl);
+  if (generation === undefined) return { ran: false };
+  let renewedAt = t0;
+  let superseded = false;
   const res: TickResult = { ran: true, errors: [] };
   const step = async <T>(name: string, fn: () => Promise<T>): Promise<T | undefined> => {
+    if (superseded) return;
     try {
+      // A single slow step may outlive the lease. Leave the remaining work to its new owner.
+      if (Date.now() - renewedAt >= ttl * 1000) {
+        const renewed = await db.update(rateLimits).set({ windowStart: new Date() })
+          .where(leaseOwner("tick", generation)).returning({ key: rateLimits.key });
+        if (!renewed.length) {
+          superseded = true;
+          return;
+        }
+        renewedAt = Date.now();
+      }
       return await fn();
     } catch (e) {
       res.errors!.push(`${name} failed`);
@@ -71,8 +98,9 @@ export async function tick(db: DB, now = new Date(), opts: { skipSyncs?: boolean
       await cleanupIntelligence(db, now);
       return purgeExpiredDemos(db);
     });
+    res.chat = await step("chat", () => chatMaintenance(db, now));
   } finally {
-    await releaseLease(db, "tick");
+    await releaseLease(db, "tick", generation);
   }
   res.ms = Date.now() - t0;
   return res;

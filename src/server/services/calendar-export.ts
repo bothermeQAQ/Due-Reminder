@@ -1,6 +1,6 @@
 /**
  * Calendar export (ICS). One VEVENT per active task with a date: deadlines as a point in time
- * (DTSTART = DTEND, the convention Canvas' own feed uses), exams with their real start/end, and
+ * (DTSTART = DTEND, the convention Canvas' own feed uses), exams and events with their real start/end, and
  * date-only items as all-day events. Archived courses, cancelled and deleted tasks are left out.
  * Completed items stay, prefixed with "✓", so the calendar doubles as a record.
  */
@@ -10,7 +10,7 @@ import { DateTime } from "luxon";
 import type { DB } from "../db/client";
 import { courses, tasks, userSettings, users } from "../db/schema";
 import { ApiError } from "../errors";
-import { isComplete, isExamLike, windowEnd } from "@/lib/task-rules";
+import { isComplete, isExamLike, isScheduled, windowEnd } from "@/lib/task-rules";
 
 const TYPE_LABEL: Record<string, string> = { homework: "Homework", assignment: "Assignment", quiz: "Quiz", exam: "Exam", midterm: "Midterm", final: "Final exam", project: "Project", presentation: "Presentation", paper: "Paper", reading: "Reading", lab: "Lab", discussion: "Discussion", other: "Task" };
 
@@ -52,6 +52,7 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
 
   for (const { t, code, courseName } of rows) {
     const exam = isExamLike({ type: t.type, startAt: t.startAt });
+    const scheduled = isScheduled(t);
     const window = windowEnd(t) !== null;
     if (t.dateStatus === "week_only" && !window) continue;
     const at = window ? t.startAt : exam ? t.startAt ?? t.dueAt : t.dueAt;
@@ -66,16 +67,16 @@ export async function buildCalendar(db: DB, userId: string, now = new Date()): P
     if (t.allDay || window) {
       const zone = t.timezone || u.timezone;
       const day = icalDate(at, zone);
-      const next = ((exam || window) && t.endAt && t.endAt > at ? icalDate(t.endAt, zone) : day).clone();
+      const next = ((scheduled || window) && t.endAt && t.endAt > at ? icalDate(t.endAt, zone) : day).clone();
       next.adjust(1, 0, 0, 0);
       ev.updatePropertyWithValue("dtstart", day);
       ev.updatePropertyWithValue("dtend", next);
     } else {
       ev.updatePropertyWithValue("dtstart", icalTime(at));
-      ev.updatePropertyWithValue("dtend", icalTime(exam && t.endAt && t.endAt > at ? t.endAt : at));
+      ev.updatePropertyWithValue("dtend", icalTime(scheduled && t.endAt && t.endAt > at ? t.endAt : at));
     }
     const lines = [
-      `${TYPE_LABEL[t.type] ?? "Task"}${courseName ? ` · ${courseName}` : code ? ` · ${code}` : ""}`,
+      `${scheduled && !exam && t.type === "other" ? "Event" : TYPE_LABEL[t.type] ?? "Task"}${courseName ? ` · ${courseName}` : code ? ` · ${code}` : ""}`,
       t.lateDueAt ? `Late submissions until ${DateTime.fromJSDate(t.lateDueAt, { zone: t.lateAllDay ? t.timezone || u.timezone : u.timezone }).toFormat(t.lateAllDay ? "ccc LLL d" : "ccc LLL d, h:mm a")}` : null,
       window ? (t.dateText ?? "Exact day not announced.") : null,
       t.dateStatus === "time_assumed" ? "The source didn't give a time." : null,

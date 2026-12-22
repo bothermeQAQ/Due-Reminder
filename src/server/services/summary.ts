@@ -7,6 +7,9 @@ import { pendingReviewCount } from "./imports";
 import { loadTaskDTOs } from "./tasks";
 import { eventTime, isOpen, isOverdue } from "@/lib/task-rules";
 import type { SummaryDTO } from "@/lib/types";
+import { chatUnreadTotal } from "../community/rooms";
+import { staffCounts } from "../community/review";
+import { staffScope } from "../community/access";
 
 export async function getSummary(db: DB, user: User): Promise<SummaryDTO> {
   const now = DateTime.now().setZone(user.timezone);
@@ -24,5 +27,16 @@ export async function getSummary(db: DB, user: User): Promise<SummaryDTO> {
     .select({ id: integrations.id, label: integrations.label, status: integrations.status })
     .from(integrations)
     .where(and(eq(integrations.userId, user.id), inArray(integrations.status, ["error", "authorization_required"])));
-  return { today, overdue, review: await pendingReviewCount(db, user.id), conflicts: Number(conflicts), unread: Number(unread), sourceProblems: problems };
+  const scope = await staffScope(db, user);
+  const staff = scope ? await staffCounts(db, scope, user.id) : null;
+  return {
+    today,
+    overdue,
+    review: await pendingReviewCount(db, user.id),
+    conflicts: Number(conflicts),
+    unread: Number(unread),
+    sourceProblems: problems,
+    chatUnread: await chatUnreadTotal(db, user),
+    staffQueue: staff ? staff.requests + staff.reports + staff.held : null,
+  };
 }

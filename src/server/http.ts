@@ -4,7 +4,7 @@
  * service function.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { ZodError, type ZodType } from "zod";
+import { z, ZodError, type ZodType } from "zod";
 import { getDb, type DB } from "./db/client";
 import type { User } from "./db/schema";
 import { currentUser } from "./auth/session";
@@ -62,6 +62,10 @@ export function authed<P = Record<string, string>>(handler: Handler<P>) {
       const user = await currentUser(db);
       if (!user) throw new ApiError(401, "Please sign in.", "unauthenticated");
       const params = (await context?.params) ?? ({} as P);
+      // Every id in a link is a UUID (a sign-in provider is a name). Reject a broken one before a PostgreSQL cast.
+      const query = req.nextUrl?.searchParams;
+      const ids = [...Object.entries(params as Record<string, unknown>).filter(([name]) => name !== "provider").map(([, id]) => id), ...["roomId", "schoolId", "courseId"].map((name) => query?.get(name) || null)];
+      if (ids.some((id) => id !== null && id !== "none" && !z.guid().safeParse(id).success)) throw new ApiError(404, "Not found.");
       const result = await handler({ db, user, req }, params);
       if (result instanceof Response) return result;
       return NextResponse.json(result ?? { ok: true });

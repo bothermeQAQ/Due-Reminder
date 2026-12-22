@@ -32,7 +32,7 @@ struct CalendarScreen: View {
                     LoadState(error: error, loading: true) { await load() }
                 }
             }
-            .workspaceNavigation(clock.format(anchor, "MMMM yyyy")) { adding = true }
+            .workspaceNavigation(clock.format(anchor, "MMMM yyyy"), copy: copyChoices(clock)) { adding = true }
             .refreshable { await load() }
             .task(id: "\(model.revision)-\(range(clock).start.timeIntervalSinceReferenceDate)-\(view)") { await load() }
             .sheet(isPresented: $adding) { QuickAddSheet().environment(model) }
@@ -83,6 +83,21 @@ struct CalendarScreen: View {
             anchor = clock.cal.date(byAdding: .month, value: n, to: clock.startOfMonth(anchor))!
             selected = anchor
         }
+    }
+
+    /// The days the page is about, named: a week, or a month's own days without the grid's neighbours.
+    private func copyChoices(_ clock: Clock) -> [AIScopeChoice] {
+        let period = view == "week" ? range(clock) : clock.cal.dateInterval(of: .month, for: anchor)!
+        let first = period.start, last = clock.add(days: -1, to: period.end)
+        let same = { (unit: Calendar.Component) in clock.cal.component(unit, from: first) == clock.cal.component(unit, from: last) }
+        let label = same(.year)
+            ? "\(clock.format(first, "MMM d")) – \(clock.format(last, same(.month) ? "d" : "MMM d"))"
+            : "\(clock.format(first, "MMM d, yyyy")) – \(clock.format(last, "MMM d, yyyy"))"
+        return [
+            AIScopeChoice(label: label, scope: .range(from: clock.dayKey(first), to: clock.dayKey(last))),
+            AIScopeChoice(label: "Today + next 7 days", scope: .next7),
+            AIScopeChoice(label: "All open tasks", scope: .open),
+        ]
     }
 
     // MARK: Data

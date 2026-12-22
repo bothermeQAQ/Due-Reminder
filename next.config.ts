@@ -46,6 +46,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // Class chat and review data must never sit in a browser or proxy cache.
+      { source: "/api/chats/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/api/admin/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     ];
   },
 };

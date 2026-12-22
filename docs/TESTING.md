@@ -2,32 +2,57 @@
 
 ## How to run
 
+On a Mac with PostgreSQL's binaries, one script builds the app, starts it with its own database and mail sink, and adds made-up accounts, calendar entries and class chats. It reads no value from `.env`:
+
+```bash
+scripts/local-review.sh start            # http://127.0.0.1:3107, accounts are printed
+scripts/local-review.sh e2e              # desktop and mobile browser tests (--project=mobile for one)
+scripts/local-review.sh ios iphone       # open the app signed in; ios ipad; WHO=classmate|banned|outsider|admin
+scripts/local-review.sh ios-test iphone  # tap through chats and the calendar; then ios-test ipad
+scripts/local-review.sh clean            # stop, delete the data and the simulators this script created (by recorded id)
+```
+
+By hand:
+
 ```bash
 npm test               # Vitest: unit + integration (no external services needed)
 npm run typecheck      # tsc --noEmit
 npm run lint           # ESLint (Next.js config)
+scripts/check-ios-copy-for-ai.sh  # iOS Copy for AI against the same fixture as the web (swiftc, no simulator)
 
 # 2.0 browser signup tests need SIGNUP_AUDIENCE=school, the default .edu policy
 # and only the local SMTP sink as configured in SETUP.md. No real delivery service.
 # Run npm run mail-sink in a separate terminal. E2E_MAIL_DIR defaults to .data/mail.
-# Browser E2E (Playwright) against a running app:
-npm run build && npm start &          # needs DATABASE_URL etc.
-npm run test:e2e                      # desktop + mobile (Pixel 7) projects
+# The two projects create about 70 demo workspaces from one IP. Use a disposable local DB and local SMTP only.
+# The higher demo allowance applies only to this local test process.
+export E2E_BASE_URL=http://127.0.0.1:3000
+export E2E_CHAT_DB_URL="$DATABASE_URL" # explicit loopback URL for the disposable dr_e2e database
+npm run db:migrate
+npm run build
+DEMO_RATE_LIMIT_PER_HOUR=200 npm start -- -H 127.0.0.1 &
+# Wait until the test server is ready, then run both desktop and mobile projects.
+npm run test:e2e
 # Reuse an already-installed Chromium instead of downloading one:
 PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome-headless-shell npm run test:e2e
 ```
 
 Integration tests run against an **in-process PostgreSQL (PGlite)** with the real migrations, a programmable **mock HTTP server** (Canvas API, Google OAuth and Gmail API, ICS feeds, web pages) and a **real SMTP server** (`smtp-server`). Tests run with `TZ=UTC`, so any accidental reliance on the machine's timezone fails.
 
-## Results (2026-11-26)
+## Results (2026-12-21, isolated local 2.0 build)
 
 | Suite | Result |
 |---|---|
-| Vitest unit + integration | **14 files, 114 tests, all passing** |
-| Playwright E2E | **12 tests (6 × desktop + mobile), all passing** |
+| Vitest unit + integration | **61 files, 696 tests, all passing** |
+| Playwright E2E | **86 passed (45 desktop, 41 mobile)**, 6 skipped: keyboard and modifier-click flows on mobile, the narrow layout on desktop |
 | `tsc --noEmit` | clean |
-| ESLint | 0 errors, 1 intentional warning (global 401 redirect in the API client) |
+| ESLint | 0 errors, 10 existing navigation, download and ref warnings |
 | Production build (`next build`) | succeeds |
+| `npm audit` | 0 vulnerabilities |
+| `npm run bench` (measured, rules only) | unchanged from before the calendar changes: 90% found, 95% precision, 0 invented times |
+| Swift prompt comparison | 22 shared examples match, plus a separate 2,000-task run |
+| iOS simulator, iOS 27.2 | 5 tap tests on iPhone 17 Pro and on iPad Pro 11-inch, and all 21 self-checks on iPhone |
+
+Not verified here: a physical device, a live Canvas account, real email or push delivery.
 
 ## Coverage map
 
@@ -43,7 +68,11 @@ Integration tests run against an **in-process PostgreSQL (PGlite)** with the rea
 | Recurrence | `unit/recurrence.test.ts`: weekly series in local wall time across DST, counts, holidays, numbering, stable keys |
 | Semantic extraction (off) | `unit/semantic.test.ts`: availability, validation, chunking, orchestration with the test-only mock, identity and reconciliation with the rules, cache keys |
 | Shared course sources | `integration/shared-sources.test.ts`: one fetch per window, privacy of private links, term rollover, queue and retries, identity across extractor versions on the DSC 190 and DSC 180A snapshots |
-| Migrations | `integration/migration-upgrade.test.ts`: 0004 applied to a populated database |
+| Migrations | `integration/migration-upgrade.test.ts`: 0004 and later migrations, including 0011 class chats and 0012 sections, applied to a populated database |
+| Class chats | `integration/class-chat.test.ts` (requests, review, isolation between schools, terms and rooms, posting, polling, blocks, reports, deletion and export), `integration/class-chat-staff.test.ts` (roles, moderator scope, bans, retention), `integration/class-chat-guard.test.ts` (revocation, conflicts, section boundaries), `integration/postgres-concurrency.test.ts` (racing requests, approvals and sends) |
+| Chat browser flow | `e2e/chat.spec.ts` tests two signed-in sessions on desktop and mobile. Set `E2E_BASE_URL` to a loopback test app and `E2E_CHAT_DB_URL` to its disposable migrated loopback PostgreSQL database. Use a name such as `dr_e2e`. Set `E2E_CHAT_SHOTS` for screenshots. The test skips without an explicit database. |
+| Chat recovery | `e2e/chat-unsent.spec.ts` (failed messages after a refresh, other accounts, removal, support links, term dates), `unit/chat-unsent.test.ts`, `unit/chat-policy.test.ts`, `ios/Checks/ReviewUI` (find row, rejoin, removal) |
+| Loading and broken links | `e2e/recovery.spec.ts`: add a task by key and button from three pages, seven pages that fail and recover, malformed and missing ids, the 404 page, 320 and 390 px |
 | Extraction accuracy | `npm run bench` on real course snapshots ([bench/README.md](../bench/README.md)) |
 | Deduplication | `integration/engine.test.ts`, `integration/services.test.ts` (demo merge) |
 | Deadline change detection | `integration/engine.test.ts`, `integration/gmail.test.ts`, `integration/canvas-api.test.ts` (announcement) |
@@ -54,6 +83,8 @@ Integration tests run against an **in-process PostgreSQL (PGlite)** with the rea
 | Error handling / API failure recovery | `integration/feed-outage.test.ts`, `integration/canvas-api.test.ts` (throttling retry, busy lease), `integration/web.test.ts` (redirect to private IP, size cap, unreachable host) |
 | Security | `unit/safe-fetch.test.ts` (SSRF ranges, schemes, ports, credentials), `unit/semantic.test.ts` (injected and unsupported items dropped, mock refused in production) |
 | Persistence | Every integration test runs on real Postgres semantics (PGlite + migrations) |
+| Calendar events | `integration/calendar-events.test.ts`: lectures and meetings keep their start and end, unknown ends stay unknown, all-day entries, cancellations across re-syncs, identity by the entry's own id, a student's changes kept; cancellations with only an id (one meeting, later meetings, a whole series, an emailed file), unknown ids and same names left alone, and files with entries that can't be read |
+| Copy for AI | 46 unit tests cover scope, a date range across months and clock changes, events, exclusions, date-only entries, missing times, overnight exams, repeated DST hours, late deadlines, conflicts, redaction and large lists. Run scripts/check-ios-copy-for-ai.sh to compare Swift output with tests/fixtures/copy-for-ai.json. Regenerate deliberately with UPDATE_COPY_FOR_AI=1. The browser suite covers Today, Upcoming, Calendar, task and course pages, clipboard refusal and fallback, retries, and edits or completions during a slow save. The iOS DR_SELFTEST checks single, all-open, superseded and completed task copies. |
 | Frontend interactions | `e2e/app.spec.ts`: demo start, dashboard, task drawer (sources, evidence, history, mark done), import review commit, calendar list, paste-email update, integrations honesty, auth redirect, on desktop and mobile |
 
 ## The 14 required scenarios

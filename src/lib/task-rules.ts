@@ -35,6 +35,21 @@ export function isExamLike(t: Pick<TaskLike, "type" | "startAt">): boolean {
 }
 
 /**
+ * A lecture, meeting or other calendar event: it happens at a time and nothing is due. Stored like a
+ * scheduled exam, with its start as both startAt and dueAt. Work with a window ("opens Monday, closes
+ * Wednesday") starts before it is due, so it stays a deadline.
+ */
+export function isEvent(t: Pick<TaskLike, "type" | "startAt" | "dueAt" | "dateStatus">): boolean {
+  const start = ms(t.startAt);
+  return !isExamLike(t) && t.dateStatus !== "week_only" && start !== null && start === ms(t.dueAt);
+}
+
+/** Exams and events: they start, they aren't due, and they are never overdue. */
+export function isScheduled(t: Pick<TaskLike, "type" | "startAt" | "dueAt" | "dateStatus">): boolean {
+  return isExamLike(t) || isEvent(t);
+}
+
+/**
  * The moment that matters: exam start for exams, due time for everything else. A week the source
  * gives instead of a day ("Finals week") has none: its start is not the exam's.
  */
@@ -44,7 +59,7 @@ export function eventTime(t: Pick<TaskLike, "type" | "startAt" | "dueAt" | "date
 }
 
 export function isOverdue(t: TaskLike, now = Date.now()): boolean {
-  if (t.lifecycle !== "active" || isComplete(t) || isExamLike(t)) return false;
+  if (t.lifecycle !== "active" || isComplete(t) || isScheduled(t)) return false;
   const due = ms(t.dueAt);
   if (due === null || due >= now) return false;
   const late = ms(t.lateDueAt);

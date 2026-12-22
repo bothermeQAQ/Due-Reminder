@@ -8,7 +8,7 @@ import { DateTime } from "luxon";
 import { groupByCourse, sortByTime, termWeeks, groupByWeek, isStalePast } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO, TaskType } from "@/lib/types";
-import { Empty, PageTitle, Segmented, Select, Skeleton } from "@/components/ui";
+import { Empty, LoadError, PageTitle, Segmented, Select, Skeleton } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { QuickAdd } from "@/components/app/QuickAdd";
 import { TaskList, type ListGroup } from "@/components/tasks/TaskList";
@@ -33,7 +33,7 @@ function TasksInner() {
   const [type, setType] = useState<"all" | TaskType>("all");
   const [q, setQ] = useState("");
   const [group, setGroup] = useState<"week" | "course" | "none">("week");
-  const { data, error } = useApi<TaskDTO[]>(`/api/tasks?status=${status}&sort=${status === "done" ? "due_desc" : "due_asc"}`);
+  const { data, error, mutate } = useApi<TaskDTO[]>(`/api/tasks?status=${status}&sort=${status === "done" ? "due_desc" : "due_asc"}`);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -79,14 +79,14 @@ function TasksInner() {
     <div className="mx-auto max-w-[860px]">
       <PageTitle title="All tasks" sub={data ? `${filtered.length} ${filtered.length === 1 ? "task" : "tasks"}${filtered.length !== data.length ? ` of ${data.length}` : ""}` : " "} />
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <div className="-mx-1 w-full overflow-x-auto px-1 sm:w-auto">
-          <Segmented label="Status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s.value, label: s.label }))} />
+        <div className="w-full sm:w-auto">
+          <Segmented label="Status" className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s.value, label: s.label }))} />
         </div>
-        <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control border border-line-strong bg-surface px-2.5 focus-within:border-accent sm:max-w-[240px] pointer-coarse:h-10">
+        <label className="flex h-8 min-w-0 basis-full items-center gap-2 rounded-control border border-line-strong bg-surface px-2.5 focus-within:border-accent sm:max-w-[240px] sm:flex-1 sm:basis-0 pointer-coarse:h-10">
           <Search className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter tasks" className="min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-3 focus:outline-none" />
         </label>
-        <Select aria-label="Course" className="w-auto" value={course} onChange={(e) => setCourse(e.target.value)}>
+        <Select aria-label="Course" className="min-w-0 flex-1 basis-[calc(50%-4px)] sm:w-auto sm:flex-none sm:basis-auto" value={course} onChange={(e) => setCourse(e.target.value)}>
           <option value="all">All courses</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
@@ -96,7 +96,7 @@ function TasksInner() {
           ))}
           <option value="none">No course</option>
         </Select>
-        <Select aria-label="Type" className="w-auto" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+        <Select aria-label="Type" className="min-w-0 flex-1 basis-[calc(50%-4px)] sm:w-auto sm:flex-none sm:basis-auto" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
           <option value="all">All types</option>
           {Object.entries(TYPE_LABELS).map(([k, v]) => (
             <option key={k} value={k}>
@@ -104,14 +104,14 @@ function TasksInner() {
             </option>
           ))}
         </Select>
-        <Select aria-label="Group by" className="w-auto" value={group} onChange={(e) => setGroup(e.target.value as typeof group)}>
+        <Select aria-label="Group by" className="min-w-0 flex-1 sm:w-auto sm:flex-none" value={group} onChange={(e) => setGroup(e.target.value as typeof group)}>
           <option value="week">Group by {status === "done" ? "day" : "week"}</option>
           <option value="course">Group by course</option>
           <option value="none">No grouping</option>
         </Select>
       </div>
       {status === "open" && <QuickAdd className="mb-6" defaultCourseId={course !== "all" && course !== "none" ? course : undefined} />}
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!data && !error && <Skeleton rows={8} />}
       {data && <TaskList now={now} groups={groups} showCourse={group !== "course"} empty={<Empty>{q || course !== "all" || type !== "all" ? "No results" : status === "done" ? "Nothing completed" : "No tasks"}</Empty>} />}
     </div>

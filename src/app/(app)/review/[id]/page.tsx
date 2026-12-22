@@ -3,11 +3,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { DateTime } from "luxon";
 import { useRef, useState } from "react";
-import { api, refreshAll, useApi } from "@/lib/api";
+import { ApiClientError, api, refreshAll, useApi } from "@/lib/api";
 import { DATE_STATUS_LABEL, fmtDate, isoToLocalInput, editedDeadlineIso, reviewWarnings, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
-import { isExamLike } from "@/lib/task-rules";
+import { isEvent, isExamLike } from "@/lib/task-rules";
 import type { ImportBatchDTO, ImportItemDTO, TaskType } from "@/lib/types";
-import { Button, Dialog, Empty, ErrorText, Field, Input, Note, PageTitle, Select, Skeleton, cn, useToast } from "@/components/ui";
+import { Button, Dialog, Empty, ErrorText, Field, Input, LinkButton, LoadError, Note, PageTitle, Select, Skeleton, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 
 const ACTION: Record<string, { label: string; tone: string }> = {
@@ -26,7 +26,7 @@ const zoneOf = (c: ImportItemDTO["candidate"], tz: string, allDay: boolean) => (
 
 /** An exam's stated time, else the deadline, else the day or the week the source gives: never a time it doesn't state. */
 function when(c: ImportItemDTO["candidate"], tz: string) {
-  const exam = ["exam", "midterm", "final", "quiz"].includes(c.type);
+  const exam = ["exam", "midterm", "final", "quiz"].includes(c.type) || isEvent(c);
   if (exam && c.startAt && !c.allDay) return `${fmtDate(c.startAt, tz)}${c.endAt ? `–${DateTime.fromISO(c.endAt, { zone: tz }).toFormat("h:mm a")}` : ""}`;
   if (c.dueAt) return `Due ${fmtDate(c.dueAt, zoneOf(c, tz, c.allDay), { allDay: c.allDay })}${c.allDay ? " (no time given)" : ""}`;
   if (c.startAt) {
@@ -182,7 +182,8 @@ export default function BatchPage() {
     router.push("/upcoming");
   });
 
-  if (error) return <p className="text-danger">{(error as Error).message}</p>;
+  if (error instanceof ApiClientError && error.status === 404) return <Empty action={<LinkButton href="/review">Review</LinkButton>}>This import isn’t available.</Empty>;
+  if (error && !b) return <LoadError error={error} retry={() => mutate()} />;
   if (!b) return <Skeleton rows={6} />;
   const items = b.items!;
   const warnings = (b.meta?.warnings as string[] | undefined) ?? [];

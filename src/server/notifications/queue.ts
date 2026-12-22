@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 import type { DB } from "../db/client";
 import { courses, notificationDeliveries, notifications, tasks, userSettings, users, type UserSettings } from "../db/schema";
 
-export type NotificationKind = "reminder" | "digest" | "overdue" | "change" | "new_task" | "conflict" | "sync_error" | "test";
+export type NotificationKind = "reminder" | "digest" | "overdue" | "change" | "new_task" | "conflict" | "sync_error" | "test" | "chat";
 
 export interface NewNotification {
   kind: NotificationKind;
@@ -46,6 +46,11 @@ async function isSuppressed(db: DB, settings: UserSettings | undefined, n: NewNo
 export async function queueNotification(db: DB, userId: string, n: NewNotification): Promise<{ id: string } | null> {
   const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
   if (await isSuppressed(db, settings, n)) return null;
+  // If a channel insert fails, the dedupe key must also roll back so a retry can enqueue it.
+  return db.transaction((tx) => insertNotification(tx, userId, n, settings));
+}
+
+async function insertNotification(db: DB, userId: string, n: NewNotification, settings: UserSettings | undefined) {
   const [row] = await db
     .insert(notifications)
     .values({

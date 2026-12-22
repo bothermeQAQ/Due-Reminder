@@ -320,7 +320,8 @@ export function extractFromEmail(e: ParsedEmail, ctx: EmailExtractContext): Emai
     if (/calendar|ics/i.test(a.contentType) || /\.ics$/i.test(a.filename)) {
       try {
         const r = parseIcs(a.content.toString("utf8"), { timezone: ctx.timezone, now: refDate, sourceType: ctx.sourceType, includeAllEvents: true });
-        candidates.push(...r.candidates.map((c) => ({ ...c, externalId: `${ctx.messageKey}:ics:${c.externalId}`, crossKeys: c.crossKeys, evidenceLocation: { ...evidenceLocationBase, attachment: a.filename } })));
+        warnings.push(...r.warnings.map((w) => `Attachment ${a.filename}: ${w}`));
+        candidates.push(...r.candidates.map((c) => ({ ...c, externalId: `${ctx.messageKey}:ics:${c.externalId}`, crossKeys: c.crossKeys, evidenceLocation: { ...c.evidenceLocation, ...evidenceLocationBase, attachment: a.filename } })));
       } catch (err) {
         warnings.push(`Attachment ${a.filename}: ${(err as Error).message}`);
       }

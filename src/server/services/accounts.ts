@@ -12,6 +12,7 @@ import { notifySecurityEvent } from "./account-email";
 import { reserveMailbox } from "../auth/enrollment";
 import { revokeAllIdentities } from "./sign-in";
 import { revokeCanvasGrants } from "./integrations";
+import { exportChatData, retireChatAccount } from "../community/account";
 
 export const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -73,7 +74,12 @@ export async function deleteAccount(db: DB, userId: string) {
   }
   await revokeCanvasGrants(db, userId);
   await revokeAllIdentities(db, userId);
-  await db.delete(s.users).where(eq(s.users.id, userId));
+  await db.transaction(async (raw) => {
+    const tx = raw as unknown as DB;
+    await tx.select({ id: s.users.id }).from(s.users).where(eq(s.users.id, userId)).for("update");
+    await retireChatAccount(tx, userId);
+    await tx.delete(s.users).where(eq(s.users.id, userId));
+  });
 }
 
 /** Delete all task data but keep the account and settings. */
@@ -144,6 +150,7 @@ export async function exportData(db: DB, userId: string) {
     deliveries: await db.select().from(s.notificationDeliveries).where(by(s.notificationDeliveries.userId)),
     processedEmails: await db.select().from(s.processedMessages).where(by(s.processedMessages.userId)),
     notifications: await db.select().from(s.notifications).where(by(s.notifications.userId)),
+    classChat: await exportChatData(db, userId),
   };
 }
 

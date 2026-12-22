@@ -70,6 +70,10 @@ SIMCTL_CHILD_DR_SERVER=http://127.0.0.1:3100 SIMCTL_CHILD_DR_DEMO=1 SIMCTL_CHILD
 ```
 
 `DR_PAGE` opens review, sources, notifications or settings; `DR_TASK=first` opens a task;
+`scripts/local-review.sh start`, then `scripts/local-review.sh ios iphone` or `ios ipad`, opens the app signed in to a made-up account
+(`WHO=classmate`, `banned`, `outsider` or `admin` for the others). `ios-test iphone` and `ios-test ipad` tap through class chats and
+the calendar (`ios/Checks/ReviewUI`), one device at a time. Both use their own "DR Review" simulators, known by the ids recorded in `.data/review` when the script creates them; no other device is touched.
+
 `DR_SELFTEST=1` (with `--console-pty`) runs the app's own actions against the server after sign-in and prints
 PASS/FAIL for each: quick add, done and undo, date change, delete and undo, reminder planning and wording,
 Mark done from a notification, notifications, review, sources, terms, settings and forgot password.

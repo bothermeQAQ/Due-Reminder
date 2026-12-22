@@ -115,7 +115,7 @@ export function supportedPushEndpoint(raw: string): boolean {
 }
 
 let vapidSet = false;
-export async function sendPush(sub: { endpoint: string; p256dh: string; auth: string }, payload: { title: string; body: string; url?: string | null; tag?: string }): Promise<"sent" | "gone"> {
+export async function sendPush(sub: { id: string; endpoint: string; p256dh: string; auth: string }, payload: { title: string; body: string; url?: string | null; tag?: string }): Promise<"sent" | "gone"> {
   if (!supportedPushEndpoint(sub.endpoint)) throw new Error("Unsupported browser push service.");
   if (!pushConfigured()) throw new Error("Browser notifications aren't available.");
   if (!vapidSet) {
@@ -123,7 +123,7 @@ export async function sendPush(sub: { endpoint: string; p256dh: string; auth: st
     vapidSet = true;
   }
   try {
-    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 3600 });
+    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({ ...payload, subscriptionId: sub.id }), { TTL: 3600 });
     return "sent";
   } catch (e) {
     const status = (e as { statusCode?: number }).statusCode;

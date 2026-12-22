@@ -7,7 +7,7 @@ import { timeZoneOptions } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useClientValue } from "@/lib/use-client";
 import { AI_NOTICE, type SettingsDTO, type TermListDTO } from "@/lib/types";
-import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
+import { Button, CourseDot, Dialog, ErrorText, Field, Group, Input, LoadError, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
 import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
@@ -163,11 +163,12 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
   const email = (s.notificationEmail ?? s.user.email).toLowerCase();
   const canReceive = recipients.includes(email);
   const mailAvailable = s.capabilities.emailConfigured && !s.user.isDemo;
-  const push = useBrowserPush(s.capabilities.vapidPublicKey);
+  const pushAvailable = s.capabilities.pushConfigured && !s.user.isDemo;
+  const push = useBrowserPush(pushAvailable ? s.capabilities.vapidPublicKey : null, s.user.id);
   const enablePush = async () => {
     try {
       await push.enable();
-      await save({ channels: { ...s.channels, push: true } }, "Push is on for this browser");
+      toast("Push is on for this browser");
     } catch (e) {
       toast.error(e);
     }
@@ -243,8 +244,12 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
               <div>
                 <p className="text-body text-ink">Push on this browser</p>
                 <p className="mt-0.5 text-small text-ink-3">
-                  {!s.capabilities.pushConfigured
+                  {!pushAvailable
                     ? "Not available"
+                    : push.state === "unknown"
+                      ? "Checking…"
+                    : push.state === "unavailable"
+                      ? "Couldn’t check"
                     : push.state === "unsupported"
                       ? "On iPhone, add Due Reminder to the Home Screen first."
                       : push.state === "denied"
@@ -254,9 +259,9 @@ function Notifications({ s, save }: { s: SettingsDTO; save: ReturnType<typeof us
                           : "Off"}
                 </p>
               </div>
-              {s.capabilities.pushConfigured && push.state !== "unsupported" && push.state !== "denied" && (push.state === "on" ? <Button loading={push.busy} onClick={disablePush}>Turn off</Button> : <Button variant="primary" loading={push.busy} onClick={enablePush}>Turn on</Button>)}
+              {pushAvailable && (push.state === "on" || push.state === "off") && (push.state === "on" ? <Button loading={push.busy} onClick={disablePush}>Turn off</Button> : <Button variant="primary" loading={push.busy} onClick={enablePush}>Turn on</Button>)}
             </div>
-            {push.state === "on" && (
+            {pushAvailable && push.state === "on" && (
               <Button variant="ghost" size="sm" className="mt-2" onClick={() => test("push")}>
                 Send a test push
               </Button>
@@ -481,7 +486,7 @@ export default function SettingsPage() {
           </a>
         ))}
       </nav>
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!s && !error && <Skeleton rows={8} />}
       {s && (
         <>

@@ -208,6 +208,8 @@ struct Summary: Decodable {
     let conflicts: Int
     let unread: Int
     let sourceProblems: [Problem]
+    /// Unread class chat messages, muted chats left out. Optional: older servers don't send it.
+    let chatUnread: Int?
 }
 
 struct AppUser: Decodable {

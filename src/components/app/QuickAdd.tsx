@@ -37,7 +37,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
   const [text, setText] = useState("");
   const [parsed, setParsed] = useState<(Parsed & { input: string }) | null>(null);
   const [focused, setFocused] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // A ref, not state: a second Enter can arrive before React renders.
+  const saving = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }));
 
@@ -62,8 +63,8 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
 
   const submit = async () => {
     const q = text.trim();
-    if (!q || busy) return;
-    setBusy(true);
+    if (!q || saving.current) return;
+    saving.current = true;
     try {
       const p = current?.text ? current : await api<Parsed>("/api/tasks/parse", { method: "POST", json: { text: q } });
       const r = await api<{ id: string }>("/api/tasks", {
@@ -81,16 +82,17 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
       });
       setText("");
       setParsed(null);
-      await refreshAll();
       toast.undo(`Added “${p.title}”`, async () => {
         await api("/api/tasks/bulk", { method: "POST", json: { ids: [r.id], action: "delete" } });
         await refreshAll();
       });
       onAdded?.(r.id);
+      // Saved: a list that fails to refresh here retries by itself and isn't a failed add.
+      await refreshAll().catch(() => undefined);
     } catch (e) {
       toast.error(e);
     } finally {
-      setBusy(false);
+      saving.current = false;
     }
   };
 
@@ -108,9 +110,13 @@ export const QuickAdd = forwardRef<QuickAddHandle, { onAdded?: (id: string) => v
         <input
           ref={input}
           value={text}
-          autoFocus={autoFocus}
+          // The dialog's focus trap moves focus here. The autoFocus attribute would do it before the
+          // trap notes what opened the dialog, and focus couldn't go back there.
+          data-autofocus={autoFocus || undefined}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
+            // Enter that confirms an input-method choice (Chinese, Japanese…) isn't a submit.
+            if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
             if (e.key === "Escape") {
               setText("");
               (e.target as HTMLInputElement).blur();

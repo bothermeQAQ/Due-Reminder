@@ -19,7 +19,7 @@ import { courses, notificationDeliveries, notifications, pushSubscriptions, task
 import { emailConfigured, pushConfigured, sendEmail, sendPush } from "./channels";
 import { queueNotification } from "./queue";
 import { reminderRecipients } from "./recipients";
-import { isExamLike, isOverdue, OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
+import { isExamLike, isOverdue, isScheduled, OVERDUE_WINDOW_DAYS } from "@/lib/task-rules";
 
 const OVERDUE_ALERT_WINDOW_MS = 7 * 86_400_000;
 const DONE_SUBMISSION = ["submitted", "graded", "excused"];
@@ -73,15 +73,15 @@ type OverdueTask = Pick<typeof tasks.$inferSelect, "type" | "startAt" | "dueAt" 
 
 /** Work imported after its deadline merits an alert only while it can still be handed in. */
 function eligibleForOverdueAlert(t: OverdueTask, now: Date): t is OverdueTask & { dueAt: Date } {
-  return t.dueAt !== null && t.dateStatus !== "week_only" && !isExamLike(t)
+  return t.dueAt !== null && t.dateStatus !== "week_only" && !isScheduled(t)
     && t.dueAt <= now && now.getTime() - t.dueAt.getTime() < OVERDUE_ALERT_WINDOW_MS
     && (t.createdAt < t.dueAt || (t.lateDueAt !== null && t.lateDueAt > now));
 }
 
-type ReminderTask = Pick<typeof tasks.$inferSelect, "type" | "title" | "startAt" | "allDay" | "timezone" | "lateDueAt" | "lateAllDay">;
+type ReminderTask = Pick<typeof tasks.$inferSelect, "type" | "title" | "startAt" | "dueAt" | "dateStatus" | "allDay" | "timezone" | "lateDueAt" | "lateAllDay">;
 
 function deadlineMessage(t: ReminderTask, eventAt: Date, timezone: string, courseCode: string | null, now: Date, offset: number | null) {
-  const isExam = isExamLike(t);
+  const starts = isScheduled(t);
   const where = courseCode ? ` (${courseCode})` : "";
   // A date-only deadline is named by its own calendar day (its import zone), not shifted by travel.
   const when = t.allDay && t.timezone ? DateTime.fromJSDate(eventAt, { zone: t.timezone }) : DateTime.fromJSDate(eventAt, { zone: timezone });
@@ -92,8 +92,8 @@ function deadlineMessage(t: ReminderTask, eventAt: Date, timezone: string, cours
     : null;
   if (offset !== null) {
     return {
-      title: `${isExam ? "Starts" : "Due"} ${t.allDay ? when.toFormat("ccc LLL d") : `in ${humanUntil(eventAt.getTime() - now.getTime())}`}: ${t.title}${where}`,
-      body: `${isExam ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}.${t.allDay ? "" : ` (${humanOffset(offset)} reminder)`}`,
+      title: `${starts ? "Starts" : "Due"} ${t.allDay ? when.toFormat("ccc LLL d") : `in ${humanUntil(eventAt.getTime() - now.getTime())}`}: ${t.title}${where}`,
+      body: `${starts ? "Starts" : "Due"} ${whenText}${lateText ? ` · late deadline ${lateText}` : ""}.${t.allDay ? "" : ` (${humanOffset(offset)} reminder)`}`,
     };
   }
   return {
@@ -115,9 +115,10 @@ interface Row {
   overdueAlerts: boolean;
 }
 
-export async function generateReminders(db: DB, now = new Date()): Promise<{ reminders: number; overdue: number }> {
-  const horizon = new Date(now.getTime() + 60 * 24 * 3600 * 1000);
-  const past = new Date(now.getTime() - OVERDUE_ALERT_WINDOW_MS);
+export async function generateReminders(db: DB, at?: Date): Promise<{ reminders: number; overdue: number }> {
+  const scanTime = at ?? new Date();
+  const horizon = new Date(scanTime.getTime() + 60 * 24 * 3600 * 1000);
+  const past = new Date(scanTime.getTime() - OVERDUE_ALERT_WINDOW_MS);
   const rows: Row[] = (
     await db
       .select({
@@ -141,10 +142,10 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
           eq(tasks.status, "open"),
           eq(tasks.lifecycle, "active"),
           sql`${tasks.submissionStatus} NOT IN ('submitted','graded','excused')`,
-          or(and(gt(tasks.dueAt, past), lte(tasks.dueAt, horizon)), and(gt(tasks.startAt, now), lte(tasks.startAt, horizon))),
+          or(and(gt(tasks.dueAt, past), lte(tasks.dueAt, horizon)), and(gt(tasks.startAt, scanTime), lte(tasks.startAt, horizon))),
         ),
       )
-  ).filter((r) => !r.demoExp || r.demoExp > now);
+  ).filter((r) => !r.demoExp || r.demoExp > scanTime);
 
   let reminders = 0;
   let overdue = 0;
@@ -154,6 +155,7 @@ export async function generateReminders(db: DB, now = new Date()): Promise<{ rem
     if (DONE_SUBMISSION.includes(t.submissionStatus)) continue;
     const eventAt = eventAtOf(t);
     if (!eventAt) continue;
+    const now = at ?? new Date();
     const off = activeOffset(eventAt, now, t.reminderOffsets ?? r.courseOffsets ?? r.offsets ?? []);
     if (off !== null) {
       const created = await queueNotification(db, t.userId, {
@@ -225,7 +227,7 @@ async function digestMessage(db: DB, userId: string, local: DateTime) {
   };
 }
 
-export async function generateDigests(db: DB, now = new Date()): Promise<number> {
+export async function generateDigests(db: DB, at?: Date): Promise<number> {
   const list = await db
     .select({ userId: users.id, tz: users.timezone, hour: userSettings.digestHour, demoExp: users.demoExpiresAt })
     .from(users)
@@ -233,6 +235,7 @@ export async function generateDigests(db: DB, now = new Date()): Promise<number>
     .where(eq(userSettings.digestEnabled, true));
   let sent = 0;
   for (const u of list) {
+    const now = at ?? new Date();
     if (u.demoExp && u.demoExp < now) continue;
     const local = DateTime.fromJSDate(now, { zone: u.tz });
     if (local.hour < u.hour) continue;
@@ -312,6 +315,10 @@ async function claimDeliveries(db: DB, now: Date, limit: number): Promise<string
   return rows.map((r) => r.id);
 }
 
+function deliveryClaim(id: string, claimedAt: Date) {
+  return and(eq(notificationDeliveries.id, id), eq(notificationDeliveries.status, "sending"), eq(notificationDeliveries.lastAttemptAt, claimedAt));
+}
+
 // A slow delivery can outlive a settings or task change. Read each claimed row just
 // before use and skip rows already removed or reclaimed by another worker.
 async function currentDelivery(db: DB, id: string, claimedAt: Date) {
@@ -330,30 +337,37 @@ async function currentDelivery(db: DB, id: string, claimedAt: Date) {
     .leftJoin(userSettings, eq(userSettings.userId, notificationDeliveries.userId))
     .leftJoin(tasks, eq(tasks.id, notifications.taskId))
     .leftJoin(courses, eq(courses.id, tasks.courseId))
-    .where(and(eq(notificationDeliveries.id, id), eq(notificationDeliveries.status, "sending"), eq(notificationDeliveries.lastAttemptAt, claimedAt)));
+    .where(deliveryClaim(id, claimedAt));
   return row;
 }
 
-export async function deliverPending(db: DB, now = new Date(), limit = 100): Promise<{ sent: number; failed: number; skipped: number }> {
-  const ids = await claimDeliveries(db, now, limit);
+export async function deliverPending(db: DB, at?: Date, limit = 100): Promise<{ sent: number; failed: number; skipped: number }> {
+  const claimedAt = at ?? new Date();
+  const ids = await claimDeliveries(db, claimedAt, limit);
   if (!ids.length) return { sent: 0, failed: 0, skipped: 0 };
   let sent = 0;
   let failed = 0;
   let skipped = 0;
   for (const id of ids) {
-    const row = await currentDelivery(db, id, now);
+    const row = await currentDelivery(db, id, claimedAt);
     if (!row) continue;
     const { d, n } = row;
-    const mark = (status: string, err?: string | null) =>
-      db
+    // The claim time stays fixed. Delivery windows and retry delays follow the live clock.
+    const now = at ?? new Date();
+    const mark = (status: string, err?: string | null) => {
+      const finished = at ?? new Date();
+      return db
         .update(notificationDeliveries)
-        .set({ status, attempts: d.attempts + 1, lastError: err ?? null, sentAt: status === "sent" ? now : null, lastAttemptAt: now })
-        .where(eq(notificationDeliveries.id, d.id));
+        .set({ status, attempts: d.attempts + 1, lastError: err ?? null, sentAt: status === "sent" ? finished : null, lastAttemptAt: finished })
+        .where(deliveryClaim(id, claimedAt));
+    };
     // A delivery can wait (retries, a backlog after downtime). Send it only if it is still true and
     // still wanted: not after the deadline moved, the student turned the channel off, and so on.
-    const stale = staleReason(row, now);
+    const staleAt = (time: Date) => n.kind === "digest" && digestKey(DateTime.fromJSDate(time, { zone: row.timezone })) !== n.dedupeKey
+      ? "This daily digest no longer applies." : staleReason(row, time);
+    const stale = staleAt(now);
     if (stale) {
-      await db.update(notificationDeliveries).set({ status: "skipped", lastError: stale }).where(eq(notificationDeliveries.id, d.id));
+      await db.update(notificationDeliveries).set({ status: "skipped", lastError: stale }).where(deliveryClaim(id, claimedAt));
       skipped++;
       continue;
     }
@@ -364,7 +378,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
     try {
       if (n.kind === "digest") {
         const local = DateTime.fromJSDate(now, { zone: row.timezone });
-        const digest = digestKey(local) === n.dedupeKey ? await digestMessage(db, d.userId, local) : null;
+        const digest = await digestMessage(db, d.userId, local);
         if (!digest) {
           await mark("skipped", "This daily digest no longer applies.");
           skipped++;
@@ -390,6 +404,12 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           skipped++;
           continue;
         }
+        const expired = staleAt(at ?? new Date());
+        if (expired) {
+          await mark("skipped", expired);
+          skipped++;
+          continue;
+        }
         await sendEmail(recipient, message.title, message.body, n.url);
         await mark("sent");
         sent++;
@@ -406,7 +426,10 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           continue;
         }
         let ok = 0;
+        let expired: string | null = null;
         for (const s of subs) {
+          expired = staleAt(at ?? new Date());
+          if (expired) break;
           const r = await sendPush(s, { title: message.title, body: message.body, url: n.url, tag: n.dedupeKey });
           if (r === "gone") await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
           else ok++;
@@ -415,7 +438,7 @@ export async function deliverPending(db: DB, now = new Date(), limit = 100): Pro
           await mark("sent");
           sent++;
         } else {
-          await mark("skipped", "All push subscriptions had expired.");
+          await mark("skipped", expired ?? "All push subscriptions had expired.");
           skipped++;
         }
       }

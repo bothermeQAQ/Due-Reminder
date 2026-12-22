@@ -10,7 +10,7 @@
  */
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { DateTime } from "luxon";
-import { isExamLike } from "@/lib/task-rules";
+import { isEvent, isScheduled } from "@/lib/task-rules";
 import type { DB } from "../db/client";
 import { courses, taskChanges, taskConflicts, taskSources, tasks, userSettings, users, type Course, type Task, type TaskSource } from "../db/schema";
 import { linkedExamTimes, retainedExamEnd } from "../core/exam-times";
@@ -260,6 +260,8 @@ async function ingestOne(
   forced: string | "new" | undefined,
 ): Promise<IngestItemResult> {
   const cleanTitle = stripCourseSuffix(c.title).title || c.title;
+  // A calendar cancels an entry by its id. Another lecture or meeting of the same name isn't it.
+  if (c.intent === "cancellation" && c.evidenceLocation?.uid) return cancelCalendarEntry(tx, userId, c, state, opts, now);
   const existingSource = state.sourceByIdentity.get(idKey(c.sourceType, c.externalId)) ?? (await adoptPreviousSource(tx, c, state, opts));
   let task: Task | undefined;
   let source: TaskSource | undefined = existingSource;
@@ -285,7 +287,12 @@ async function ingestOne(
     task = state.tasks.find((t) => t.id === forced);
     matchNote = "merged by you";
   } else {
-    const pool = state.tasks.map((t) => toMatchable(t, state.sourcesByTask.get(t.id) ?? []));
+    // Two lectures, meetings or exams of one calendar are two items, however alike their names and times
+    // are. (A deadline can be listed twice, as the assignment and as a reminder of it.)
+    const anotherEntry = (s: TaskSource) => s.sourceType === "canvas_ics" && !s.removedAt && (s.integrationId ?? null) === (opts.integrationId ?? null)
+      && !!s.evidenceLocation?.uid && s.externalId !== c.externalId && !s.crossKeys.some((k) => c.crossKeys?.includes(k));
+    const candidates = c.sourceType === "canvas_ics" && c.evidenceLocation?.uid && c.startAt ? state.tasks.filter((t) => !(state.sourcesByTask.get(t.id) ?? []).some(anotherEntry)) : state.tasks;
+    const pool = candidates.map((t) => toMatchable(t, state.sourcesByTask.get(t.id) ?? []));
     const { match, possible, ambiguous } = bestMatch({ ...c, title: cleanTitle }, courseId, pool);
     // A split overrides a title/date suggestion. A shared platform ID still identifies one task.
     const changeOnly = c.intent === "cancellation" || c.intent === "submission";
@@ -334,6 +341,81 @@ async function ingestOne(
   if (changes.cancelled) return { action: "cancelled", taskId: task.id, title: task.title, changes: changes.applied };
   if (changes.applied.length) return { action: "updated", canSeparate, matchedTitle, taskId: task.id, title: task.title, changes: changes.applied, note: matchNote };
   return { action: existingSource ? "unchanged" : "linked", canSeparate, matchedTitle, taskId: task.id, title: task.title, note: matchNote };
+}
+
+/** A source's calendar entry: the entry's own id, and which meeting of a series. */
+function calendarEntry(s: Pick<TaskSource, "sourceType" | "externalId" | "evidenceLocation">): { uid: string; occurrence: string | null } | null {
+  // The id holds both, also for rows stored before evidenceLocation did.
+  const id = s.sourceType === "canvas_ics" ? s.externalId : s.externalId.match(/:ics:(.+)$/s)?.[1];
+  if (!id) return null;
+  const m = id.match(/^(.+)::(\d{4}-\d\d-\d\dT[\d:.]+Z)$/s);
+  return m ? { uid: m[1], occurrence: m[2] } : { uid: id, occurrence: null };
+}
+
+/** Canvas numbers its entries per school, so the same id at another school is another entry. */
+const isCanvasUid = (uid: string) => /^event-[a-z-]+-\d+$/.test(uid);
+const canvasHosts = (keys: string[]) => keys.filter((k) => k.startsWith("canvas:")).map((k) => k.split(":assignment:")[0]);
+
+/** The stored entries a cancellation names: one meeting, that one and all later ones, or everything with the id. */
+function cancelledSources(c: Candidate, state: State, opts: IngestOptions): TaskSource[] {
+  const { uid, occurrence, following } = c.evidenceLocation as { uid: string; occurrence?: string; following?: boolean };
+  const matches = [...state.sourcesByTask.values()].flat().filter((s) => {
+    const entry = calendarEntry(s);
+    if (!entry || entry.uid !== uid) return false;
+    return !occurrence || entry.occurrence === occurrence || (!!following && !!entry.occurrence && entry.occurrence > occurrence);
+  });
+  const integrationId = opts.integrationId ?? null;
+  const own = matches.filter((s) => s.sourceType === c.sourceType && (s.integrationId ?? null) === integrationId);
+  // A connected calendar speaks for its own entries first, and by a Canvas number only for those.
+  if (c.sourceType === "canvas_ics" && integrationId && (own.length || isCanvasUid(uid))) return own;
+  if (!isCanvasUid(uid)) return matches;
+  const hosts = new Set(canvasHosts(c.crossKeys ?? []));
+  const possible = hosts.size ? matches.filter((s) => { const at = canvasHosts(s.crossKeys); return !at.length || at.some((h) => hosts.has(h)); }) : matches;
+  // Two connected calendars have an entry with this number and nothing says which is meant.
+  return new Set(possible.map((s) => s.integrationId).filter(Boolean)).size > 1 ? [] : possible;
+}
+
+/**
+ * Cancels what the student has of a calendar entry. The cancellation may give no title or time, and what
+ * it gives isn't a new date: each source keeps what it last said, so an entry put back on is compared to that.
+ */
+async function cancelCalendarEntry(tx: DB, userId: string, c: Candidate, state: State, opts: IngestOptions, now: Date): Promise<IngestItemResult> {
+  await adoptPreviousSource(tx, c, state, opts);
+  const { occurrence } = c.evidenceLocation as { occurrence?: string };
+  const base = occurrence && c.externalId.endsWith(`::${occurrence}`) ? c.externalId.slice(0, -occurrence.length - 2) : c.externalId;
+  const results: IngestItemResult[] = [];
+  const handled = new Set<string>();
+  for (const match of cancelledSources(c, state, opts)) {
+    const task = state.tasks.find((t) => t.id === match.taskId);
+    if (!task || handled.has(task.id)) continue;
+    // Older versions could attach another assignment to this task. That one being cancelled isn't this one.
+    const owner = (state.sourcesByTask.get(task.id) ?? []).find((s) => s.id === task.dueSourceId);
+    if (owner && distinctCanvasAssignments(match.crossKeys, owner.crossKeys)) continue;
+    handled.add(task.id);
+    const at = calendarEntry(match)!.occurrence;
+    const said: Candidate = {
+      ...c,
+      externalId: at ? `${base}::${at}` : base,
+      title: match.observedTitle ?? task.title,
+      evidenceLocation: { ...c.evidenceLocation, occurrence: at ?? undefined, following: undefined },
+    };
+    const known = state.sourceByIdentity.get(idKey(c.sourceType, said.externalId));
+    if (known && known.taskId !== task.id) continue;
+    const source = known ?? (await insertSource(tx, userId, task.id, said, opts, now, state));
+    const outcome = task.deletedAt ? null : await updateTask(tx, userId, task, source, said, state, opts, now, !!known);
+    const patch = { lastSeenAt: now, removedAt: null, evidence: c.evidence, evidenceLocation: { ...source.evidenceLocation, cancelled: true }, evidenceAt: d(c.evidenceAt) ?? source.evidenceAt };
+    await tx.update(taskSources).set(patch).where(eq(taskSources.id, source.id));
+    Object.assign(source, patch);
+    const found = { taskId: task.id, title: task.title, matchedTitle: task.title };
+    if (!outcome) results.push({ ...found, action: "skipped_deleted", note: "you deleted this task earlier" });
+    else if (outcome.conflict) results.push({ ...found, action: "conflict", note: outcome.conflict, changes: outcome.applied });
+    else results.push({ ...found, action: outcome.cancelled ? "cancelled" : "unchanged", changes: outcome.applied });
+  }
+  for (const action of ["conflict", "cancelled", "unchanged", "skipped_deleted"] as const) {
+    const first = results.find((r) => r.action === action);
+    if (first) return first;
+  }
+  return { action: "skipped_no_match", title: c.title, note: "no existing task to update" };
 }
 
 /**
@@ -497,7 +579,7 @@ async function createTask(tx: DB, userId: string, c: Candidate, title: string, c
       kind: "new_task",
       taskId: row.id,
       title: `New: ${title}`,
-      body: `${row.dueAt ? `Due ${fmtDue(row.dueAt, row.timezone, row.allDay)}` : row.dateText ?? "Date to be confirmed"} · from ${SOURCE_LABELS[c.sourceType]}`,
+      body: `${row.dueAt ? `${isScheduled(row) ? "Starts" : "Due"} ${fmtDue(row.dueAt, row.timezone, row.allDay)}` : row.dateText ?? "Date to be confirmed"} · from ${SOURCE_LABELS[c.sourceType]}`,
       url: `/tasks?task=${row.id}`,
       dedupeKey: `new:${row.id}`,
     });
@@ -541,13 +623,17 @@ async function retireDateProposal(tx: DB, task: Task, source: TaskSource, field:
 
 async function addConflict(tx: DB, userId: string, task: Task, field: string, current: string | null, proposed: string | null, source: TaskSource, c: Candidate, reason: string, notify: boolean, precision = NO_PRECISION) {
   const allDay = { currentAllDay: current === null ? null : precision.old, proposedAllDay: proposed === null ? null : precision.new };
-  const existing = await tx
-    .select({ id: taskConflicts.id })
-    .from(taskConflicts)
+  const [existing] = await tx.select().from(taskConflicts)
     .where(and(eq(taskConflicts.taskId, task.id), eq(taskConflicts.field, field), eq(taskConflicts.status, "pending"), eq(taskConflicts.sourceId, source.id)));
-  if (existing.length) {
-    await tx.update(taskConflicts).set({ proposedValue: proposed, currentValue: current, ...allDay, evidence: c.evidence.slice(0, 1000), reason }).where(eq(taskConflicts.id, existing[0].id));
-    return;
+  if (existing) {
+    // Clients confirm by ID. Keep an ID only while the two choices it represents are unchanged.
+    const unchanged = existing.currentValue === current && existing.proposedValue === proposed &&
+      existing.currentAllDay === allDay.currentAllDay && existing.proposedAllDay === allDay.proposedAllDay;
+    if (unchanged) {
+      await tx.update(taskConflicts).set({ evidence: c.evidence.slice(0, 1000), reason }).where(eq(taskConflicts.id, existing.id));
+      return;
+    }
+    await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: new Date() }).where(eq(taskConflicts.id, existing.id));
   }
   await tx.insert(taskConflicts).values({
     userId,
@@ -581,8 +667,11 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
   const tz = task.timezone;
 
   // ── Cancellation ──
+  // A calendar keeps listing a cancelled entry. Only the first report is news: a student who brought
+  // the task back, or kept it when asked, isn't overruled by the next sync.
+  const wasCancelled = knownSource && source.evidenceLocation?.cancelled === true;
   if (c.intent === "cancellation") {
-    if (task.lifecycle !== "cancelled") {
+    if (task.lifecycle !== "cancelled" && !wasCancelled) {
       // A task the student changed (its date or its name) is theirs: a cancellation is put to them.
       const edited = task.dueLockedByUser || state.userNamedTasks.has(task.id);
       if (c.confidence >= 0.6 && !edited) {
@@ -674,7 +763,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     Object.assign(patch, linkedExamTimes(task, incomingDue, patch.allDay));
     if (c.startAt !== undefined || task.dateStatus === "week_only") patch.startAt = d(c.startAt);
     if (c.endAt !== undefined || task.dateStatus === "week_only") patch.endAt = d(c.endAt);
-    else if (c.startAt !== undefined && !sameInstant(task.startAt, d(c.startAt)) && isExamLike(task)) {
+    else if (c.startAt !== undefined && !sameInstant(task.startAt, d(c.startAt)) && isScheduled(task)) {
       patch.endAt = retainedExamEnd(task, d(c.startAt), patch.allDay);
     }
     patch.needsReview = c.confidence < 0.6;
@@ -682,8 +771,12 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     // didn't change, only how its words were read, so the deadline moves without an alert. A date with
     // no time is named by its day in the zone it was read in, so the task takes that zone.
     const zone = c.timezone && c.timezone !== tz && DateTime.now().setZone(c.timezone).isValid ? c.timezone : tz;
-    const reread = !!old && zone !== tz && !c.inheritTime && sameWallTime(old, tz, incomingDue, zone);
-    if (zone !== tz && (reread || patch.allDay)) patch.timezone = zone;
+    const rezoned = !!old && zone !== tz && !c.inheritTime && sameWallTime(old, tz, incomingDue, zone);
+    if (zone !== tz && (rezoned || patch.allDay)) patch.timezone = zone;
+    // The same event, once stored as due when it ends (or at midnight on its day).
+    const unmoved = !!old && owner?.id === source.id && isEvent({ type: c.type, startAt: c.startAt ?? null, dueAt: c.dueAt ?? null, dateStatus: c.dateStatus })
+      && ((sameInstant(task.startAt, incomingDue) && sameInstant(task.endAt, d(c.endAt))) || (!!c.allDay && DateTime.fromJSDate(old, { zone }).hasSame(DateTime.fromJSDate(incomingDue, { zone }), "day")));
+    const reread = rezoned || unmoved;
     const newTz = patch.timezone ?? tz;
     await recordChange(tx, userId, task, "due_at", old?.toISOString() ?? null, incomingDue.toISOString(), source, c, now, { old: task.allDay, new: patch.allDay }, reread ? "reread" : "auto");
     out.applied.push(old ? `due date ${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, newTz, patch.allDay)}` : `due date set to ${fmtDue(incomingDue, newTz, patch.allDay)}`);
@@ -692,7 +785,7 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
       await queueNotification(tx, userId, {
         kind: "change",
         taskId: task.id,
-        title: `${later ? "Deadline extended" : "Deadline moved"}: ${task.title}`,
+        title: `${isScheduled(task) ? "Moved" : later ? "Deadline extended" : "Deadline moved"}: ${task.title}`,
         body: `${fmtDue(old, tz, task.allDay)} → ${fmtDue(incomingDue, newTz, patch.allDay)} (${SOURCE_LABELS[c.sourceType]})`,
         url: `/tasks?task=${task.id}`,
         dedupeKey: `change:${task.id}:${incomingDue.toISOString()}`,
@@ -731,6 +824,18 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     patch.dateStatus = "confirmed";
     patch.allDay = false;
     out.applied.push(`time confirmed: ${fmtDue(incomingDue, tz)}`);
+  }
+
+  // The start or end can change while the date the task is listed under stays.
+  if (decision.action === "ignore" && c.extractor === "structured" && incomingDue && sameInstant(task.dueAt, incomingDue) && owner?.id === source.id && !task.dueLockedByUser) {
+    if (c.startAt !== undefined && !sameInstant(task.startAt, d(c.startAt)) && !["exam", "midterm", "final"].includes(task.type)) patch.startAt = d(c.startAt);
+    // An end the student set isn't the one this source last gave, so it stays.
+    const lastEnd = source.evidenceLocation?.endAt;
+    const ownEnd = lastEnd === undefined ? c.startAt === null && sameInstant(task.endAt, task.dueAt) : sameInstant(task.endAt, d(lastEnd as string | null));
+    if (c.endAt !== undefined && ownEnd && !sameInstant(task.endAt, d(c.endAt))) {
+      patch.endAt = d(c.endAt);
+      out.applied.push(c.endAt ? `ends ${fmtDue(d(c.endAt), tz, !!c.allDay)}` : "end time removed");
+    }
   }
 
   // ── Late due date ──
@@ -814,6 +919,18 @@ async function updateTask(tx: DB, userId: string, task: Task, source: TaskSource
     await recordChange(tx, userId, task, "lifecycle", "removed_at_source", "active", source, c, now);
     out.applied.push("reappeared at source");
   }
+  if (wasCancelled) {
+    // The calendar entry is back on. A task this source cancelled comes back; one the student cancelled doesn't.
+    await tx.update(taskConflicts).set({ status: "rejected", resolvedAt: now })
+      .where(and(eq(taskConflicts.sourceId, source.id), eq(taskConflicts.taskId, task.id), eq(taskConflicts.field, "lifecycle"), eq(taskConflicts.status, "pending")));
+    const [last] = await tx.select({ kind: taskChanges.kind, sourceId: taskChanges.sourceId }).from(taskChanges)
+      .where(and(eq(taskChanges.taskId, task.id), eq(taskChanges.field, "lifecycle"))).orderBy(desc(taskChanges.changedAt), desc(taskChanges.id)).limit(1);
+    if (task.lifecycle === "cancelled" && last?.kind !== "user" && last?.sourceId === source.id) {
+      patch.lifecycle = "active";
+      await recordChange(tx, userId, task, "lifecycle", "cancelled", "active", source, c, now);
+      out.applied.push("no longer cancelled");
+    }
+  }
   patch.lastSyncedAt = now;
   await saveTask(tx, task, patch, now);
   return out;
@@ -844,13 +961,14 @@ async function saveTask(tx: DB, task: Task, patch: Partial<Task>, now: Date) {
 export async function findMissing(
   db: DB,
   userId: string,
-  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date } },
+  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; seenUids?: string[]; window?: { start: Date; end: Date } },
 ): Promise<{ missing: Array<typeof taskSources.$inferSelect>; tracked: number }> {
   const rows = await db
     .select()
     .from(taskSources)
     .where(and(eq(taskSources.userId, userId), eq(taskSources.integrationId, args.integrationId), eq(taskSources.sourceType, args.sourceType), isNull(taskSources.removedAt)));
   const seen = new Set(args.seenExternalIds);
+  const seenUids = new Set(args.seenUids);
   const inWindow = rows.filter((r) => {
     if (!args.window) return true;
     const at = r.observedDueAt;
@@ -858,7 +976,7 @@ export async function findMissing(
     // Allow a 1-day margin at the edges of the feed window.
     return !(at.getTime() < args.window.start.getTime() + 86_400_000 || at.getTime() > args.window.end.getTime() - 86_400_000);
   });
-  return { missing: inWindow.filter((r) => !seen.has(r.externalId)), tracked: inWindow.length };
+  return { missing: inWindow.filter((r) => !seen.has(r.externalId) && !(seenUids.size && seenUids.has(calendarEntry(r)?.uid ?? ""))), tracked: inWindow.length };
 }
 
 /**
@@ -920,7 +1038,7 @@ export async function adoptRenamedSources(
 export async function markMissingAsRemoved(
   db: DB,
   userId: string,
-  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; window?: { start: Date; end: Date }; notify: boolean; now?: Date; only?: string[] },
+  args: { integrationId: string; sourceType: SourceType; seenExternalIds: string[]; seenUids?: string[]; window?: { start: Date; end: Date }; notify: boolean; now?: Date; only?: string[] },
 ): Promise<number> {
   const now = args.now ?? new Date();
   const only = args.only ? new Set(args.only) : null;

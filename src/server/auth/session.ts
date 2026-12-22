@@ -58,7 +58,9 @@ export async function currentUser(db: DB): Promise<User | null> {
 }
 
 export async function destroySession(db: DB, token: string | undefined) {
-  if (token) await db.delete(sessions).where(eq(sessions.id, sha256(token)));
+  if (!token) return;
+  const [session] = await db.delete(sessions).where(eq(sessions.id, sha256(token))).returning({ userId: sessions.userId });
+  return session?.userId;
 }
 
 export async function purgeExpiredSessions(db: DB) {

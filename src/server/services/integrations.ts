@@ -476,7 +476,7 @@ async function applyResult(db: DB, user: User, integ: Integration, r: AdapterRes
     const warnings = [...r.warnings];
     let cursor: Record<string, unknown> | undefined;
     if (r.snapshotIds && !opts.forceReview) {
-      const args = { integrationId: integ.id, sourceType, seenExternalIds: [...r.snapshotIds, ...claimed], window: r.snapshotWindow };
+      const args = { integrationId: integ.id, sourceType, seenExternalIds: [...r.snapshotIds, ...claimed], seenUids: r.snapshotUids, window: r.snapshotWindow };
       const { missing, tracked } = await findMissing(tx, user.id, args);
       // A sudden large drop (an empty, truncated or partial feed during Canvas maintenance) is not
       // trusted on one sync. Only items missing from *every* sync over several hours are removed, so a

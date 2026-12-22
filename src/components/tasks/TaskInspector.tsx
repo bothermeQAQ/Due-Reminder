@@ -6,11 +6,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, refreshAll, useApi } from "@/lib/api";
 import { SourceIcon } from "@/components/ui/SourceIcon";
 import { editedDeadlineIso, fmtChangeValue, fmtDate, relative, SOURCE_NAMES, TYPE_LABELS } from "@/lib/format";
-import { eventIso, windowStartIso, isComplete, isExamLike, isSubmitted } from "@/lib/tasks";
+import { eventIso, windowStartIso, isComplete, isExamLike, isScheduled, isSubmitted } from "@/lib/tasks";
 import type { SourceDTO, TaskDetailDTO, TaskType } from "@/lib/types";
-import { Button, CourseDot, ErrorText, IconButton, Menu, Note, Segmented, Select, Sheet, Skeleton, cn, useToast } from "@/components/ui";
+import { Button, CourseDot, IconButton, LoadError, Menu, Note, Segmented, Select, Sheet, Skeleton, cn, useToast } from "@/components/ui";
 import { useAppData, useTaskActions } from "@/components/app/AppData";
 import { CheckCircle } from "./CheckCircle";
+import { useCopyForAI } from "@/components/app/CopyForAI";
 
 const FIELD_LABEL: Record<string, string> = { due_at: "Due", late_due_at: "Late deadline", start_at: "Start", lifecycle: "Status at source", status: "Done", title: "Title", submission_status: "Submission", course_id: "Course", type: "Type" };
 const REMINDER_CHOICES = [
@@ -147,7 +148,7 @@ const STATED_AT: Record<string, { label: string; allDay?: boolean }> = {
 };
 
 /** zone: the task's own time zone, where a date with no time is named. */
-function SourceItem({ s, tz, zone, exam }: { s: SourceDTO; tz: string; zone: string; exam: boolean }) {
+function SourceItem({ s, tz, zone, scheduled }: { s: SourceDTO; tz: string; zone: string; scheduled: boolean }) {
   // The student's own edit needs no label, quote or confidence: it is theirs.
   const mine = s.sourceType === "manual";
   const page = typeof s.evidenceLocation?.page === "number" ? (s.evidenceLocation.page as number) : null;
@@ -168,7 +169,7 @@ function SourceItem({ s, tz, zone, exam }: { s: SourceDTO; tz: string; zone: str
       {s.sourceLabel && !mine && <p className="truncate text-meta text-ink-3">{s.sourceLabel}</p>}
       {s.observedDueAt && (
         <p className="mt-1 text-small text-ink-2 tnum">
-          {mine ? (exam ? "" : "Due ") : exam ? "Says " : "Says due "}{fmtDate(s.observedDueAt, s.observedAllDay ? zone : tz, { allDay: s.observedAllDay })}
+          {mine ? (scheduled ? "" : "Due ") : scheduled ? "Says " : "Says due "}{fmtDate(s.observedDueAt, s.observedAllDay ? zone : tz, { allDay: s.observedAllDay })}
           {s.observedLateDueAt ? ` · late until ${fmtDate(s.observedLateDueAt, s.observedLateAllDay ? zone : tz, { allDay: s.observedLateAllDay })}` : ""}
         </p>
       )}
@@ -193,10 +194,11 @@ function SourceItem({ s, tz, zone, exam }: { s: SourceDTO; tz: string; zone: str
 }
 
 export function TaskInspector({ id, onClose, focusField }: { id: string; onClose: () => void; focusField: "date" | "title" | "history" | null }) {
-  const { tz, activeCourses, settings } = useAppData();
+  const { tz, activeCourses, settings, savingTasks } = useAppData();
   const { data: t, error, mutate } = useApi<TaskDetailDTO>(`/api/tasks/${id}`);
   const { setDone, remove, update } = useTaskActions();
   const toast = useToast();
+  const copyForAI = useCopyForAI();
   const [tab, setTab] = useState<"details" | "sources" | "history">(focusField === "history" ? "history" : "details");
   const [title, setTitle] = useState<string | null>(null);
   const [titleFor, setTitleFor] = useState(id);
@@ -237,6 +239,8 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
   };
 
   const exam = t ? isExamLike(t) : false;
+  // An exam or a calendar event: it starts at a time instead of being due.
+  const scheduled = t ? isScheduled(t) : false;
   const pending = t?.conflicts.filter((c) => c.status === "pending") ?? [];
   const href = safeHref(t?.url);
   const offsets = t?.reminderOffsets;
@@ -288,6 +292,13 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                   ? { label: "Mark cancelled", onSelect: () => save({ lifecycle: "cancelled" }, { lifecycle: "active" }, "Marked cancelled") }
                   : { label: "Restore (not cancelled)", onSelect: () => save({ lifecycle: "active" }) },
                 { label: "Copy link", onSelect: () => navigator.clipboard?.writeText(`${window.location.origin}/tasks?task=${t.id}`).then(() => toast("Link copied")) },
+                ...(!error && t.lifecycle === "active" && !isComplete(t)
+                  ? [{
+                      label: "Copy for AI",
+                      disabled: savingTasks || resolving !== null,
+                      onSelect: () => void copyForAI([{ ...t, title: title?.trim() || t.title }], { kind: "task", id: t.id }),
+                    }]
+                  : []),
                 "divider",
                 {
                   label: "Delete task",
@@ -312,7 +323,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
       </div>
 
       <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-4">
-        {error && <ErrorText error={error} />}
+        {error && <LoadError error={error} retry={() => mutate()} />}
         {!t && !error && <Skeleton rows={4} />}
         {t && (
           <>
@@ -393,10 +404,10 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
 
             {tab === "details" && (
               <div className="mt-2">
-                {exam && !windowStartIso(t) ? (
+                {scheduled && !windowStartIso(t) ? (
                   <>
                     <Row label="Starts">
-                      <DateTimeEdit key={`s-${t.id}-${t.startAt ?? t.dueAt}-${t.allDay}`} label="Start" dayStart value={t.startAt ?? t.dueAt} tz={tz} dateZone={t.timezone} allDay={t.allDay} autoFocus={focusField === "date"} onCommit={(iso, allDay) => save({ startAt: iso, dueAt: iso, allDay }, { startAt: t.startAt, dueAt: t.dueAt, endAt: t.endAt, dateStatus: t.dateStatus, allDay: t.allDay }, "Exam time changed")} />
+                      <DateTimeEdit key={`s-${t.id}-${t.startAt ?? t.dueAt}-${t.allDay}`} label="Start" dayStart={exam} value={t.startAt ?? t.dueAt} tz={tz} dateZone={t.timezone} allDay={t.allDay} autoFocus={focusField === "date"} onCommit={(iso, allDay) => save({ startAt: iso, dueAt: iso, allDay }, { startAt: t.startAt, dueAt: t.dueAt, endAt: t.endAt, dateStatus: t.dateStatus, allDay: t.allDay }, exam ? "Exam time changed" : "Time changed")} />
                     </Row>
                     <Row label="Ends">
                       <DateTimeEdit key={`e-${t.id}-${t.endAt}`} label="End" timeRequired value={t.endAt} tz={tz} allDay={false} allowClear onCommit={(iso) => save({ endAt: iso }, { endAt: t.endAt })} />
@@ -422,7 +433,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
                     {t.dateText && t.dateStatus !== "confirmed" && <p className="mt-1 text-meta text-ink-3">Source says: “{t.dateText}”</p>}
                   </Row>
                 )}
-                {!exam && (
+                {!scheduled && (
                   <Row label="Late until">
                     <DateTimeEdit key={`l-${t.id}-${t.lateDueAt}-${t.lateAllDay}`} label="Late deadline" value={t.lateDueAt} tz={tz} dateZone={t.timezone} allDay={t.lateAllDay} allowClear onCommit={(iso, allDay) => save({ lateDueAt: iso, lateAllDay: allDay }, { lateDueAt: t.lateDueAt, lateAllDay: t.lateAllDay })} />
                   </Row>
@@ -482,7 +493,7 @@ export function TaskInspector({ id, onClose, focusField }: { id: string; onClose
               <ul className="mt-1">
                 {t.sources.length === 0 && <li className="py-6 text-small text-ink-3">Added by you.</li>}
                 {t.sources.map((s) => (
-                  <SourceItem key={s.id} s={s} tz={tz} zone={t.timezone} exam={exam} />
+                  <SourceItem key={s.id} s={s} tz={tz} zone={t.timezone} scheduled={scheduled} />
                 ))}
               </ul>
             )}

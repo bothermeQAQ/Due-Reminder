@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { api, refreshAll, useApi } from "@/lib/api";
+import { ApiClientError, api, refreshAll, useApi } from "@/lib/api";
 import { fmtChangeValue, fmtDate, relative, SOURCE_NAMES } from "@/lib/format";
 import type { ConflictDTO, ImportBatchDTO } from "@/lib/types";
-import { Button, Empty, PageTitle, SectionHeading, Skeleton, useToast } from "@/components/ui";
+import { Button, Empty, LoadError, PageTitle, SectionHeading, Skeleton, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { useInspector } from "@/components/app/Inspector";
 import { isImportKind } from "@/lib/import-kinds";
@@ -18,8 +18,8 @@ function ReviewInner() {
   const toast = useToast();
   const kind = sp.get("import") ?? "";
   const [showImport, setShowImport] = useState(!!kind);
-  const { data: batches, error } = useApi<ImportBatchDTO[]>("/api/imports");
-  const { data: conflicts } = useApi<ConflictDTO[]>("/api/conflicts");
+  const { data: batches, error, mutate } = useApi<ImportBatchDTO[]>("/api/imports");
+  const { data: conflicts, mutate: reloadConflicts } = useApi<ConflictDTO[]>("/api/conflicts");
   const pending = (batches ?? []).filter((b) => b.status === "pending_review");
   const done = (batches ?? []).filter((b) => b.status !== "pending_review");
   const openConflicts = (conflicts ?? []).filter((c) => c.status === "pending");
@@ -31,6 +31,7 @@ function ReviewInner() {
       toast(accept ? "Updated to the new value" : "Kept the current value");
     } catch (e) {
       toast.error(e);
+      if (e instanceof ApiClientError && e.status === 409) await reloadConflicts();
     }
   };
 
@@ -52,7 +53,7 @@ function ReviewInner() {
           <ImportPanel key={kind} defaultKind={isImportKind(kind) ? kind : "auto"} pasteFirst={sp.get("paste") === "1"} samples={user.isDemo} />
         </section>
       )}
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!batches && !error && <Skeleton rows={4} />}
 
       {openConflicts.length > 0 && (

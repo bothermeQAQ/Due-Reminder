@@ -23,6 +23,8 @@ private struct WorkspaceNavigation: ViewModifier {
     let title: String
     let add: (() -> Void)?
     let showsSearch: Bool
+    let copy: [AIScopeChoice]
+    let copyTasks: [TaskItem]?
     @Environment(\.searchWorkspace) private var search
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -50,6 +52,9 @@ private struct WorkspaceNavigation: ViewModifier {
                     }
                     .unframed()
                     ToolbarItemGroup(placement: .topBarTrailing) {
+                        if !copy.isEmpty {
+                            CopyForAIMenu(choices: copy, tasks: copyTasks)
+                        }
                         if showsSearch, let search {
                             Button("Search tasks", systemImage: "magnifyingglass", action: search)
                         }
@@ -58,9 +63,16 @@ private struct WorkspaceNavigation: ViewModifier {
                         }
                     }
                     .unframed()
-                } else if let add {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Add a task", systemImage: "plus", action: add)
+                } else {
+                    if !copy.isEmpty {
+                        ToolbarItem(placement: .primaryAction) {
+                            CopyForAIMenu(choices: copy, tasks: copyTasks)
+                        }
+                    }
+                    if let add {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Add a task", systemImage: "plus", action: add)
+                        }
                     }
                 }
             }
@@ -74,8 +86,9 @@ private extension ToolbarContent {
 }
 
 extension View {
-    func workspaceNavigation(_ title: String, showsSearch: Bool = true, add: (() -> Void)? = nil) -> some View {
-        modifier(WorkspaceNavigation(title: title, add: add, showsSearch: showsSearch))
+    /// `copy`: the page's "Copy for AI" choices, from `copyTasks` (every open task when nil).
+    func workspaceNavigation(_ title: String, showsSearch: Bool = true, copy: [AIScopeChoice] = [], copyTasks: [TaskItem]? = nil, add: (() -> Void)? = nil) -> some View {
+        modifier(WorkspaceNavigation(title: title, add: add, showsSearch: showsSearch, copy: copy, copyTasks: copyTasks))
     }
 }
 

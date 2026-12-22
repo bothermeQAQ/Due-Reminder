@@ -65,12 +65,14 @@ Every adapter produces the same shape: course hint, title, type, number, `dueAt`
 | `oauth_states`, `rate_limits` | OAuth CSRF/PKCE state; rate-limit windows and job leases |
 | `public_sources`, `source_versions`, `course_offerings` | Shared: one row per public course URL (fetch lease, current version), its parsed content by hash, and the offering it belongs to (institution, term, course) |
 | `extraction_runs`, `source_obligations` | Semantic readings keyed by everything that can change a result, with status, lease, attempts and reported usage; each reading's obligations for change detection. Public runs are shared; private runs belong to one user |
+| `chat_institutions`, `chat_rooms`, `chat_memberships`, `chat_applications`, `chat_messages`, `chat_reports`, `chat_blocks`, `chat_bans`, `chat_moderation_actions`, `chat_course_links`, `staff_roles` | Class chats: one room per school + term + course code + optional section, reviewed requests, members, messages with a per-room sequence for polling, reports, blocks, bans, the staff activity log and administrator roles ([CLASS_CHAT.md](CLASS_CHAT.md)) |
 
-Every user-owned row carries `user_id`, and every service query filters on it. That column is the isolation boundary, and the tests check it. The shared tables hold only public content and what was read from it; private links and files never enter them ([DEADLINE_ENGINE.md](DEADLINE_ENGINE.md#shared-course-intelligence)).
+Every user-owned row carries `user_id`, and every service query filters on it. That column is the isolation boundary, and the tests check it. Class chat rows are shared within a room instead: `server/community/access.ts` decides on every request whether the account may read, post or moderate there, and nothing from a chat reaches tasks, courses or reminders. The shared tables hold only public content and what was read from it; private links and files never enter them ([DEADLINE_ENGINE.md](DEADLINE_ENGINE.md#shared-course-intelligence)).
 
 ## Engine rules (engine/ingest.ts, core/matching.ts)
 
 1. **Identity.** A known `(source_type, external_id)` updates the same task. Re-running any sync or re-importing a file is idempotent.
+   Calendar entries that happen at a time (lectures, meetings) are known by the feed's own id and occurrence, are never merged with another entry of the same feed by title, and are cancelled only by that id: one meeting, that one and later ones, or the whole series. A cancellation needs no title or time, applies whether or not all events are included, and adds nothing when the student doesn't have the entry. A cancelled entry that returns comes back unless the student cancelled it.
 2. **Matching.** A shared cross key (e.g. the same Canvas assignment id) is a match by definition. Otherwise matching needs the same course and compatible type, and the number must not differ ("Homework 1" ≠ "Homework 11"). It then scores title similarity (including subtitle containment: "Assignment 08" ⊂ "Assignment 08: SSH") and date proximity. A score ≥ 0.70 merges; 0.50–0.70 is reported as a possible duplicate. When no course is known and two courses have equally good matches, the result is *ambiguous* and nothing is merged.
 3. **Due-date decision** (`decideDueChange`):
    - Only **new observations** move a deadline. A source repeating the value it already reported never reverts a newer change.
@@ -97,7 +99,7 @@ chrono-node finds date expressions; Due Reminder decides the year, timezone and 
 
 ## Background jobs
 
-`jobs/tick.ts` runs syncs that are due, then reminders (only the *current* offset window, deduplicated by `reminder:<task>:<offset>:<dueAt>` so a changed deadline re-arms), overdue alerts, daily digests, email/push delivery with retries, queued semantic readings (only when a provider is configured), and cleanup. A DB lease prevents overlapping ticks. Integration leases prevent double syncs, and unique dedupe keys prevent duplicate notifications. There are three triggers: `npm run worker`, `GET|POST /api/cron/tick` with `CRON_SECRET`, or `ENABLE_INPROCESS_SCHEDULER=true` (`src/instrumentation.ts`).
+`jobs/tick.ts` runs syncs that are due, then reminders (only the *current* offset window, deduplicated by `reminder:<task>:<offset>:<dueAt>` so a changed deadline re-arms), overdue alerts, daily digests, email/push delivery with retries, queued semantic readings (only when a provider is configured), and cleanup. The tick also runs class chat retention (`community/cleanup.ts`). A DB lease prevents overlapping ticks. Integration leases prevent double syncs, and unique dedupe keys prevent duplicate notifications. There are three triggers: `npm run worker`, `GET|POST /api/cron/tick` with `CRON_SECRET`, or `ENABLE_INPROCESS_SCHEDULER=true` (`src/instrumentation.ts`).
 
 ## Deadline engine and semantic extraction
 

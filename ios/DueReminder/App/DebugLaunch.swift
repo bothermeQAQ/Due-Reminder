@@ -1,21 +1,31 @@
 import Foundation
+#if DEBUG
+import UIKit
+#endif
 
 /// Development-only launch settings, for screenshots and checks from the command line:
 ///   SIMCTL_CHILD_DR_SERVER=http://127.0.0.1:3100 SIMCTL_CHILD_DR_DEMO=1 SIMCTL_CHILD_DR_TAB=calendar \
 ///   xcrun simctl launch booted app.duereminder.ios
-/// DR_PAGE opens a page from More (review, sources, notifications, settings); DR_TASK=first opens the
+/// DR_EMAIL and DR_PASSWORD sign in to a local test account instead of the sample workspace.
+/// DR_PAGE opens a page from More (review, sources, notifications, chats, chat:<id>, settings); DR_TASK=first opens the
 /// first task on Today. Release builds ignore all of them.
 enum DebugLaunch {
     #if DEBUG
     private static let env = ProcessInfo.processInfo.environment
     static var server: String? { env["DR_SERVER"] }
     static var demo: Bool { env["DR_DEMO"] == "1" }
+    /// Only for a server on this computer, so a real password never goes on a command line.
+    static var account: (email: String, password: String)? {
+        guard let email = env["DR_EMAIL"], let password = env["DR_PASSWORD"], let server, ["127.0.0.1", "localhost"].contains(URL(string: server)?.host() ?? "") else { return nil }
+        return (email, password)
+    }
     static var tab: String? { env["DR_TAB"] }
     static var page: String? { env["DR_PAGE"] }
     static var openFirstTask: Bool { env["DR_TASK"] == "first" }
     #else
     static let server: String? = nil
     static let demo = false
+    static let account: (email: String, password: String)? = nil
     static let tab: String? = nil
     static let page: String? = nil
     static let openFirstTask = false
@@ -44,6 +54,26 @@ enum SelfTest {
             let created: Created = try await api.post("/api/tasks", QuickAddSheet.createBody(parsed, defaultCourseId: nil))
             var detail: TaskDetail = try await api.get("/api/tasks/\(created.id)")
             check("created task opens in details", detail.task.title == "Lab 9" && detail.task.dueAt != nil, "sources: \(detail.sources.map(\.sourceType))")
+
+            await model.copyForAI(.task(detail.task.id), from: [detail.task])
+            let copiedTask = UIPasteboard.general.string ?? ""
+            check("copy one task for AI", model.toast?.text == "Copied 1 task" && copiedTask.contains("\"[DATA 101] Lab 9\" | Due: ") && !copiedTask.contains(detail.task.id), copiedTask.components(separatedBy: "\n").last ?? "")
+            await model.copyForAI(.open)
+            let copiedOpen = UIPasteboard.general.string ?? ""
+            check("copy all open tasks for AI", copiedOpen.hasPrefix("Please add the following academic deadlines and exams to my schedule.") && copiedOpen.contains("Lab 9") && model.toast?.text.hasPrefix("Copied ") == true, model.toast?.text ?? "no toast")
+
+            let previous = model.copyRequestID
+            let earlier = Task { await model.copyForAI(.open) }
+            for _ in 0..<100 {
+                if model.copyRequestID != previous { break }
+                await Task.yield()
+            }
+            var edited = detail.task
+            edited.title = "Lab 10 student@example.edu"
+            await model.copyForAI(.task(edited.id), from: [edited])
+            await earlier.value
+            let latest = UIPasteboard.general.string ?? ""
+            check("latest copy wins and hides an email in the title", latest.contains("Lab 10 [redacted]") && !latest.contains("student@example.edu") && model.toast?.text == "Copied 1 task")
 
             await model.setDone(detail.task, true)
             detail = try await api.get("/api/tasks/\(created.id)")
@@ -107,6 +137,8 @@ enum SelfTest {
             await Reminders.markDone(quick.id)
             let marked: TaskDetail = try await api.get("/api/tasks/\(quick.id)")
             check("mark done from a notification", marked.task.isComplete)
+            await model.copyForAI(.task(quick.id), from: [marked.task])
+            check("a done task isn't copied for AI", model.toast?.text == "Nothing to copy")
             let _: OK = try await api.post("/api/tasks/bulk", ["ids": [quick.id], "action": "delete"])
 
             let terms: TermList = try await api.get("/api/terms")

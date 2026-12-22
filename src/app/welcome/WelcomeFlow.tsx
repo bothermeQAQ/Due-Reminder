@@ -119,14 +119,12 @@ function Flow({ initial }: { initial: SettingsDTO }) {
       setBusy(false);
     }
   };
-  const push = useBrowserPush(s?.capabilities.vapidPublicKey ?? null);
+  const push = useBrowserPush(s?.capabilities.vapidPublicKey ?? null, s?.user.id);
   const togglePush = async (on: boolean) => {
     setErr(null);
     try {
-      if (on) {
-        await push.enable();
-        await patch({ channels: { ...s!.channels, push: true } });
-      } else await push.disable();
+      if (on) await push.enable();
+      else await push.disable();
     } catch (error) {
       setErr(error);
     }
@@ -354,10 +352,10 @@ function Flow({ initial }: { initial: SettingsDTO }) {
             {s.capabilities.pushConfigured && push.state !== "unsupported" && (
               <Switch
                 checked={push.state === "on"}
-                disabled={busy || push.busy || push.state === "denied" || push.state === "unknown"}
+                disabled={busy || push.busy || push.state === "denied" || push.state === "unknown" || push.state === "unavailable"}
                 onChange={(v) => void togglePush(v)}
                 label="Browser notifications"
-                description={push.state === "denied" ? "Blocked in browser settings" : undefined}
+                description={push.state === "denied" ? "Blocked in browser settings" : push.state === "unavailable" ? "Couldn’t check" : undefined}
               />
             )}
             {s.capabilities.emailConfigured && (

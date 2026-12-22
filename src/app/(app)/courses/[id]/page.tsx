@@ -6,10 +6,12 @@ import { COURSE_COLORS, COURSE_COLOR_NAMES, coursePigment } from "@/lib/course-c
 import { eventIso, groupByWeek, isComplete, isOverdue, isStalePast, termWeeks } from "@/lib/tasks";
 import { useNow } from "@/lib/use-now";
 import type { TaskDTO } from "@/lib/types";
-import { Button, Dialog, Empty, Field, Input, Note, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
+import { Button, Dialog, Empty, Field, Input, LinkButton, Note, LoadError, PageTitle, Segmented, Select, Skeleton, Switch, cn, useToast } from "@/components/ui";
 import { useAppData } from "@/components/app/AppData";
 import { QuickAdd } from "@/components/app/QuickAdd";
 import { TaskList, type ListGroup } from "@/components/tasks/TaskList";
+import { CourseChatButton } from "@/components/chat/CourseChatButton";
+import { CopyForAIButton } from "@/components/app/CopyForAI";
 
 const OFFSETS = [
   { m: 10080, label: "1 week" },
@@ -24,9 +26,9 @@ export default function CoursePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const { courses, tz, term, settings } = useAppData();
+  const { courses, coursesLoaded, tz, term, settings, user } = useAppData();
   const course = courses.find((c) => c.id === id);
-  const { data, error } = useApi<TaskDTO[]>(`/api/tasks?status=all&course=${id}&sort=due_asc`);
+  const { data, error, mutate } = useApi<TaskDTO[]>(`/api/tasks?status=all&course=${id}&sort=due_asc`);
   const now = useNow();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [name, setName] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export default function CoursePage() {
     }
   };
 
-  if (!course && courses.length) return <Empty>This course doesn’t exist any more.</Empty>;
+  if (!course && coursesLoaded) return <Empty action={<LinkButton href="/upcoming">Upcoming</LinkButton>}>This course isn’t available.</Empty>;
   const open = (data ?? []).filter((t) => !isComplete(t) && t.lifecycle === "active").length;
   const mode = course?.reminderOffsets == null ? "default" : course.reminderOffsets.length === 0 ? "off" : "custom";
 
@@ -70,7 +72,13 @@ export default function CoursePage() {
           </span>
         }
         sub={[course?.name, data ? `${open} open` : null, course?.muted ? "muted" : null, course?.archived ? "archived" : null].filter(Boolean).join(" · ")}
-        actions={<Button onClick={() => setSettingsOpen(true)}>Course settings</Button>}
+        actions={
+          <>
+            {!user.isDemo && <CourseChatButton courseId={id} />}
+            <CopyForAIButton scope={{ kind: "course", id }} tasks={error ? undefined : data} />
+            <Button onClick={() => setSettingsOpen(true)}>Course settings</Button>
+          </>
+        }
       />
       {course?.archived && (
         <Note className="mb-6">
@@ -81,7 +89,7 @@ export default function CoursePage() {
         </Note>
       )}
       {!course?.archived && <QuickAdd className="mb-6" defaultCourseId={id} />}
-      {error && <p className="text-danger">{(error as Error).message}</p>}
+      {error && <LoadError error={error} retry={() => mutate()} />}
       {!data && !error && <Skeleton rows={6} />}
       {data && <TaskList now={now} groups={groups} showCourse={false} empty={<Empty>No tasks for {course?.code} yet.</Empty>} />}
 

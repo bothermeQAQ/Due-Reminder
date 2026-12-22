@@ -29,6 +29,11 @@ struct MoreView: View {
                     NavigationLink { NotificationsView() } label: {
                         row("Notifications", "bell", badge: model.summary?.unread ?? 0, tone: DR.accent)
                     }
+                    if model.me?.isDemo == false {
+                        NavigationLink { ClassChatsView() } label: {
+                            row("Class chats", "bubble.left.and.bubble.right", badge: model.summary?.chatUnread ?? 0, tone: DR.accent)
+                        }
+                    }
                 }
                 Section("Courses") {
                     ForEach(model.activeCourses) { c in
@@ -74,6 +79,8 @@ struct MoreView: View {
                 case "review": ReviewListView()
                 case "sources": SourcesView()
                 case "notifications": NotificationsView()
+                case "chats": ClassChatsView()
+                case let p where p.hasPrefix("chat:"): ChatRoomView(roomId: String(p.dropFirst(5)))
                 default: SettingsView()
                 }
             }
@@ -321,6 +328,7 @@ struct NotificationsView: View {
             switch r {
             case "review": ReviewListView()
             case "settings": SettingsView()
+            case let r where r.hasPrefix("chat:"): ChatRoomView(roomId: String(r.dropFirst(5)))
             default: SourcesView()
             }
         }
@@ -350,7 +358,8 @@ struct NotificationsView: View {
         // Alerts about a task open it; alerts about a source or an import open that page.
         if let id = n.taskId { model.openTaskId = id; return }
         let url = n.url ?? ""
-        if url.hasPrefix("/review") { route = "review" }
+        if url.hasPrefix("/chats/"), let id = url.dropFirst("/chats/".count).split(separator: "?").first, !id.isEmpty { route = "chat:\(id)" }
+        else if url.hasPrefix("/review") { route = "review" }
         else if url.hasPrefix("/sources") { route = "sources" }
         else if url.hasPrefix("/settings") { route = "settings" }
     }

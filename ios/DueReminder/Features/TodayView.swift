@@ -17,7 +17,11 @@ struct TodayView: View {
                 header
                 if let d = data { content(d) } else { LoadState(error: error, loading: true, retry: load) }
             }
-            .workspaceNavigation("Today", add: horizontalSizeClass == .regular ? { adding = true } : nil)
+            .workspaceNavigation("Today", copy: [
+                AIScopeChoice(label: "Today", scope: .today),
+                AIScopeChoice(label: "Today + next 7 days", scope: .next7),
+                AIScopeChoice(label: "All open tasks", scope: .open),
+            ], add: horizontalSizeClass == .regular ? { adding = true } : nil)
             .refreshable { await load() }
             .task(id: model.revision) { await load() }
             .sheet(isPresented: $adding) { QuickAddSheet().environment(model) }
