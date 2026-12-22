@@ -305,6 +305,8 @@ struct CanvasSchoolList: Decodable { let results: [CanvasSchool] }
 /// "UCSD", "UC San Diego" → the same key (src/lib/school.ts).
 func schoolKey(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber }.filter(\.isASCII) }
 
+struct TourSeen: Decodable { let web: Bool; let ios: Bool }
+
 struct Settings: Decodable {
     struct User: Decodable { let id: String; let email: String; let name: String?; let timezone: String; let isDemo: Bool; let demoExpiresAt: String? }
     struct Channels: Codable { var inApp: Bool; var email: Bool; var push: Bool }
@@ -325,6 +327,8 @@ struct Settings: Decodable {
     let schoolId: Int?
     let canvasDomain: String?
     let onboardedAt: String?
+    /// Where the first-run tour has been shown. Optional: older servers don't send it.
+    let tourSeen: TourSeen?
     let aiDecisionAt: String?
     let allowAiProcessing: Bool?
     let allowAiForGmail: Bool?

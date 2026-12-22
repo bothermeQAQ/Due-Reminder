@@ -162,6 +162,7 @@ struct PhoneTabBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .tourTarget(tab == .more ? "moreTab" : nil)
                 .accessibilityLabel(tab.title)
                 .accessibilityValue(tab == .more && alerts > 0 ? "\(alerts) alerts" : "")
                 .accessibilityAddTraits(selected ? .isSelected : [])

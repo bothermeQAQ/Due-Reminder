@@ -15,6 +15,7 @@ import { decideRequest, moderateMember } from "../src/server/community/review";
 import { requestAccess } from "../src/server/community/rooms";
 import { createPgDb, schema as s } from "../src/server/db/client";
 import { ingestCandidates } from "../src/server/engine/ingest";
+import { createManualTask, taskInputSchema } from "../src/server/services/tasks";
 
 const PASSWORD = "local-review-only";
 const TZ = "America/Los_Angeles";
@@ -24,12 +25,18 @@ async function main() {
   if (url.hostname !== "127.0.0.1" || url.search || !/(^|_)(test|e2e|qa)(_|$)/.test(url.pathname.slice(1))) throw new Error("Seeds only a disposable database on 127.0.0.1.");
   const { db, pool } = createPgDb(url.href);
   try {
+    const passwordHash = await hashPassword(PASSWORD);
+    // Out of setup with one task, and hasn't seen the first-run tour.
+    if (!(await db.select().from(s.users).where(eq(s.users.email, "new@review.example.edu"))).length) {
+      const [u] = await db.insert(s.users).values({ email: "new@review.example.edu", name: "Jo Park", passwordHash, timezone: TZ, emailVerifiedAt: new Date() }).returning();
+      await db.insert(s.userSettings).values({ userId: u.id, onboardedAt: new Date(), aiDecisionAt: new Date() });
+      await createManualTask(db, u.id, taskInputSchema.parse({ title: "Reading response", dueAt: DateTime.now().plus({ days: 2 }).toUTC().toISO() }), TZ, false);
+    }
     if ((await db.select().from(s.users).where(eq(s.users.email, "student@review.example.edu"))).length) return console.log("Already seeded.");
     const now = DateTime.now().setZone(TZ);
-    const passwordHash = await hashPassword(PASSWORD);
     const person = async (email: string, name: string) => {
       const [u] = await db.insert(s.users).values({ email, name, passwordHash, timezone: TZ, emailVerifiedAt: new Date() }).returning();
-      await db.insert(s.userSettings).values({ userId: u.id, onboardedAt: new Date(), aiDecisionAt: new Date() });
+      await db.insert(s.userSettings).values({ userId: u.id, onboardedAt: new Date(), aiDecisionAt: new Date(), tourWebSeenAt: new Date(), tourIosSeenAt: new Date() });
       return u;
     };
     const admin = await person("admin@review.example.edu", "Review Admin");

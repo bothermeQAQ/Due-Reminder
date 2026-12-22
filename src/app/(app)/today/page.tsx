@@ -117,9 +117,11 @@ export default function TodayPage() {
             title="Today"
             sub={sub}
             className="mb-4"
-            actions={<CopyForAIMenu scopes={[{ label: "Today", scope: { kind: "today" } }, { label: "Today + next 7 days", scope: { kind: "next7" } }, { label: "All open tasks", scope: { kind: "open" } }]} />}
+            actions={<span data-tour="copy" className="inline-flex"><CopyForAIMenu scopes={[{ label: "Today", scope: { kind: "today" } }, { label: "Today + next 7 days", scope: { kind: "next7" } }, { label: "All open tasks", scope: { kind: "open" } }]} /></span>}
           />
-          <QuickAdd compact className="mb-3" />
+          <div data-tour="add" className="mb-3">
+            <QuickAdd compact />
+          </div>
           {error && <LoadError error={error} retry={() => retry()} />}
           {!d && !error && <Skeleton rows={6} />}
           {d && attention > 0 && (

@@ -21,17 +21,17 @@ struct MoreView: View {
                 }
                 Section {
                     NavigationLink { ReviewListView() } label: {
-                        row("Review", "tray.and.arrow.down", badge: model.summary?.review ?? 0, tone: DR.warn)
+                        row("Review", "tray.and.arrow.down", badge: model.summary?.review ?? 0, tone: DR.warn).tourTarget("review")
                     }
                     NavigationLink { SourcesView() } label: {
-                        row("Sources", "point.3.connected.trianglepath.dotted", badge: model.summary?.sourceProblems.count ?? 0, tone: DR.danger)
+                        row("Sources", "point.3.connected.trianglepath.dotted", badge: model.summary?.sourceProblems.count ?? 0, tone: DR.danger).tourTarget("sources")
                     }
                     NavigationLink { NotificationsView() } label: {
                         row("Notifications", "bell", badge: model.summary?.unread ?? 0, tone: DR.accent)
                     }
                     if model.me?.isDemo == false {
                         NavigationLink { ClassChatsView() } label: {
-                            row("Class chats", "bubble.left.and.bubble.right", badge: model.summary?.chatUnread ?? 0, tone: DR.accent)
+                            row("Class chats", "bubble.left.and.bubble.right", badge: model.summary?.chatUnread ?? 0, tone: DR.accent).tourTarget("chats")
                         }
                     }
                 }

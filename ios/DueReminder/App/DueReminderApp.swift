@@ -106,6 +106,7 @@ struct MainTabs: View {
         VStack(spacing: 0) {
             TabView(selection: $tab) {
                 TodayView()
+                    .id(Tour.shared.replays)
                     .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
                     .tabItem { Label("Today", systemImage: "sun.horizon") }
                     .tag("today")
@@ -122,6 +123,7 @@ struct MainTabs: View {
                     .tabItem { Label("Tasks", systemImage: "checklist") }
                     .tag("tasks")
                 MoreView()
+                    .id(Tour.shared.replays)
                     .toolbar(phoneBar ? .hidden : .automatic, for: .tabBar)
                     .tabItem { Label("More", systemImage: "line.3.horizontal") }
                     .badge(moreBadge)
@@ -160,6 +162,7 @@ struct MainTabs: View {
                 }
             }
         }
+        .tour(tab: $tab)
         .sheet(item: Binding(get: { model.openTaskId.map(TaskRef.init) }, set: { model.openTaskId = $0?.id })) { ref in
             TaskDetailView(taskId: ref.id)
                 .environment(model)

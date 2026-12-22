@@ -19,6 +19,7 @@ These rules apply to every screen, component, sheet, dialog, empty state and onb
 - Keep necessary accessibility labels, security and privacy disclosures, consent, legal text, destructive-action consequences and error recovery, each as short as it can be.
 - Don't add copy to fill space. When copy is removed, remove the container that held it.
 - Treat unnecessary interface copy as a product quality defect.
+- The only exception is the skippable first-run tour. It never justifies teaching copy on an everyday screen.
 - Change the same copy on both platforms together.
 
 ## Deadline engine

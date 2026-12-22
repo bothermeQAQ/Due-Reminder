@@ -112,6 +112,8 @@ Due Reminder is for capable university students. Screens speak through layout, l
 - When copy is removed, remove the container, card or padding that held it too. Don't fill the space with something else.
 - Unnecessary interface copy is a product defect, reviewed like a bug, on iOS and web alike.
 
+**The one exception: the first-run tour** (`src/components/app/Tour.tsx`, `ios/DueReminder/Features/TourView.swift`). It may teach, because everyday screens don't. It runs once on Today after setup, can be skipped at any step, and is replayed only from Settings. At most five steps, each a title and one short line (or one line per item where a step covers several), and only for things a student wouldn't guess. It asks for nothing and creates nothing. This doesn't loosen any rule above: no tips, coach marks, badges or hints anywhere else, and a feature that needs explaining on its own screen gets a better screen. Change both platforms together.
+
 ## 9. Motion
 
 Short and functional: 140–200 ms fades and 4–16 px slides for popovers and sheets; a 220 ms scale on the check mark. All motion is disabled under `prefers-reduced-motion`.

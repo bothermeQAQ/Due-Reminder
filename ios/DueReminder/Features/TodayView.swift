@@ -53,6 +53,7 @@ struct TodayView: View {
                 .background(DR.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
+            .tourTarget("add")
         }
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))

@@ -154,4 +154,73 @@ final class ReviewUITests: XCTestCase {
         XCTAssertTrue(element("Request a chat").waitForExistence(timeout: 15))
         shot("no school")
     }
+
+    /// The bubble sits just under the toolbar button it is about.
+    private func assertBesideCopy() {
+        Thread.sleep(forTimeInterval: 1)
+        let button = app.navigationBars.buttons["Copy for AI"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        let gap = app.staticTexts["Paste your deadlines into any AI assistant"].frame.minY - button.frame.maxY
+        XCTAssertTrue((0...80).contains(gap), "gap \(gap)")
+    }
+
+    /// A new account: every step in order, back again, and it doesn't return on the next launch.
+    func testTourShowsOnceOnToday() {
+        open("new", ["DR_TAB": "today"])
+        XCTAssertTrue(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["1 of 3"].exists)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        shot("tour add")
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 5))
+        assertBesideCopy()
+        shot("tour copy")
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("Classmates in the same course").exists)
+        XCTAssertFalse(app.buttons["Skip"].exists)
+        // The page behind has to be there before the picture is worth taking.
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("tour more")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 5))
+        assertBesideCopy()
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["1 of 3"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("Reading response").waitForExistence(timeout: 5), "back on Today")
+        open("new", ["DR_TAB": "today"])
+        XCTAssertTrue(element("Reading response").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 4))
+    }
+
+    /// Someone already using the app isn't interrupted, and can open it from Settings and skip it.
+    func testTourReplaysFromSettings() {
+        open("student", ["DR_TAB": "today"])
+        XCTAssertTrue(element("Homework 3").waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 3))
+        open("student", ["DR_TAB": "more"])
+        let settings = app.buttons["Settings"].firstMatch
+        for _ in 0..<6 where !(settings.waitForExistence(timeout: 3) && settings.isHittable) { app.swipeUp() }
+        settings.tap()
+        let replay = app.buttons["Replay tour"]
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15))
+        for _ in 0..<12 where !(replay.exists && replay.isHittable) { app.swipeUp() }
+        replay.tap()
+        XCTAssertTrue(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 10))
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 5))
+        assertBesideCopy()
+        app.buttons["Next"].tap()
+        // More itself, not the Settings page the replay came from.
+        XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Settings"].exists)
+        Thread.sleep(forTimeInterval: 0.6)
+        shot("tour replay more")
+        app.buttons["Back"].tap()
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Copy for AI"].firstMatch.waitForExistence(timeout: 5))
+    }
 }

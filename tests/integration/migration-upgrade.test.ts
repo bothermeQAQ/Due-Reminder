@@ -80,7 +80,7 @@ describe("migration from the previous release", () => {
   it("stamps each release's new migration after the newest one production ran", () => {
     const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: Array<{ tag: string; when: number }> };
     const added = journal.entries.slice(journal.entries.findIndex((e) => e.tag === "0006_ai_consent_choice") + 1);
-    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice", "0009_signup_codes", "0010_auth_identities", "0011_class_chat", "0012_chat_sections"]);
+    expect(added.map((e) => e.tag)).toEqual(["0007_deadline_precision", "0008_optional_work_and_ai_notice", "0009_signup_codes", "0010_auth_identities", "0011_class_chat", "0012_chat_sections", "0013_first_run_tour"]);
     for (const e of added) expect(e.when).toBeGreaterThan(1796510612588);
     for (let i = 1; i < added.length; i++) expect(added[i].when).toBeGreaterThan(added[i - 1].when);
     expect(added[1].when).toBeGreaterThan(1796538828229);
@@ -265,6 +265,29 @@ describe("migration from the previous release", () => {
       await client.close();
     });
   }
+
+  it("doesn't show the tour to people already using the app, and does to accounts still in setup", async () => {
+    const folder = join(dir, "tour");
+    cpSync("drizzle", folder, { recursive: true });
+    const journalPath = join(folder, "meta", "_journal.json");
+    const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
+    journal.entries = journal.entries.slice(0, journal.entries.findIndex((e) => e.tag === "0013_first_run_tour"));
+    writeFileSync(journalPath, JSON.stringify(journal));
+    const client = new PGlite();
+    const db = drizzle(client);
+    await migrate(db as never, { migrationsFolder: folder });
+    const [using, inSetup] = ["00000000-0000-4000-8000-000000000401", "00000000-0000-4000-8000-000000000402"];
+    await client.exec(`
+      insert into users (id, email) values ('${using}', 'ana@example.edu'), ('${inSetup}', 'ben@example.edu');
+      insert into user_settings (user_id, onboarded_at, digest_hour) values ('${using}', now() - interval '30 days', 6), ('${inSetup}', null, 9);
+    `);
+    const old = async () => (await client.query("select user_id, onboarded_at, digest_hour, updated_at from user_settings order by user_id")).rows;
+    const before = await old();
+    await migrate(db as never, { migrationsFolder: "drizzle" });
+    expect(await old()).toEqual(before);
+    expect((await client.query("select tour_web_seen_at is not null as web, tour_ios_seen_at is not null as ios from user_settings order by user_id")).rows).toEqual([{ web: true, ios: true }, { web: false, ios: false }]);
+    await client.close();
+  });
 
   it("upgrades the released 1.0 database (0005) to 2.0's account tables without changing anyone's data", async () => {
     const released = "0005_release_consent";

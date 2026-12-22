@@ -42,15 +42,15 @@ Integration tests run against an **in-process PostgreSQL (PGlite)** with the rea
 
 | Suite | Result |
 |---|---|
-| Vitest unit + integration | **61 files, 696 tests, all passing** |
-| Playwright E2E | **86 passed (45 desktop, 41 mobile)**, 6 skipped: keyboard and modifier-click flows on mobile, the narrow layout on desktop |
+| Vitest unit + integration | **61 files, 697 tests, all passing** |
+| Playwright E2E | **96 passed**, 8 skipped: keyboard, window-resize and modifier-click flows on mobile, the narrow layout on desktop |
 | `tsc --noEmit` | clean |
 | ESLint | 0 errors, 10 existing navigation, download and ref warnings |
 | Production build (`next build`) | succeeds |
 | `npm audit` | 0 vulnerabilities |
 | `npm run bench` (measured, rules only) | unchanged from before the calendar changes: 90% found, 95% precision, 0 invented times |
 | Swift prompt comparison | 22 shared examples match, plus a separate 2,000-task run |
-| iOS simulator, iOS 27.2 | 5 tap tests on iPhone 17 Pro and on iPad Pro 11-inch, and all 21 self-checks on iPhone |
+| iOS simulator, iOS 27.2 | 7 tap tests on iPhone 17 Pro and on iPad Pro 11-inch, and all 21 self-checks on iPhone |
 
 Not verified here: a physical device, a live Canvas account, real email or push delivery.
 
@@ -84,6 +84,7 @@ Not verified here: a physical device, a live Canvas account, real email or push 
 | Security | `unit/safe-fetch.test.ts` (SSRF ranges, schemes, ports, credentials), `unit/semantic.test.ts` (injected and unsupported items dropped, mock refused in production) |
 | Persistence | Every integration test runs on real Postgres semantics (PGlite + migrations) |
 | Calendar events | `integration/calendar-events.test.ts`: lectures and meetings keep their start and end, unknown ends stay unknown, all-day entries, cancellations across re-syncs, identity by the entry's own id, a student's changes kept; cancellations with only an id (one meeting, later meetings, a whole series, an emailed file), unknown ids and same names left alone, and files with entries that can't be read |
+| First-run tour | The browser suite covers every step on desktop and phone layouts, Back, Skip, Escape, focus and shortcuts, showing once, accounts without tasks or class chats, waiting while a task is typed, a layout change, leaving Today and replay from Settings. The iPhone and iPad tap tests cover every step, showing once, replay and Skip. The migration test keeps it from people already using the app. |
 | Copy for AI | 46 unit tests cover scope, a date range across months and clock changes, events, exclusions, date-only entries, missing times, overnight exams, repeated DST hours, late deadlines, conflicts, redaction and large lists. Run scripts/check-ios-copy-for-ai.sh to compare Swift output with tests/fixtures/copy-for-ai.json. Regenerate deliberately with UPDATE_COPY_FOR_AI=1. The browser suite covers Today, Upcoming, Calendar, task and course pages, clipboard refusal and fallback, retries, and edits or completions during a slow save. The iOS DR_SELFTEST checks single, all-open, superseded and completed task copies. |
 | Frontend interactions | `e2e/app.spec.ts`: demo start, dashboard, task drawer (sources, evidence, history, mark done), import review commit, calendar list, paste-email update, integrations honesty, auth redirect, on desktop and mobile |
 

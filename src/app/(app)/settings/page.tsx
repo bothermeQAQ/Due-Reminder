@@ -12,6 +12,7 @@ import { useAppData } from "@/components/app/AppData";
 import { SchoolPresets, TermForm, TypicalTerms, presetsFor, templatesFor } from "@/components/app/TermDates";
 import { SchoolPicker, type SchoolPick } from "@/components/app/SchoolPicker";
 import { SignInMethods } from "@/components/app/SignInMethods";
+import { useTour } from "@/components/app/Tour";
 
 const OFFSETS = [
   { m: 20160, label: "2 weeks" },
@@ -476,9 +477,10 @@ function Privacy({ s, save }: { s: SettingsDTO; save: ReturnType<typeof useSave>
 export default function SettingsPage() {
   const { data: s, error, mutate } = useApi<SettingsDTO>("/api/settings");
   const save = useSave(mutate);
+  const { replay } = useTour();
   return (
     <div className="mx-auto max-w-[920px]">
-      <PageTitle title="Settings" />
+      <PageTitle title="Settings" actions={<Button onClick={replay}>Replay tour</Button>} />
       <nav aria-label="Settings sections" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1 text-small lg:hidden">
         {SECTIONS.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="shrink-0 rounded-control border border-line px-2.5 py-1 text-ink-2 hover:bg-subtle">

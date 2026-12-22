@@ -328,6 +328,7 @@ export interface SettingsDTO {
   /** The student's Canvas address, e.g. "canvas.ucsd.edu", for links to its Calendar page. */
   canvasDomain: string | null;
   onboardedAt: string | null;
+  tourSeen: { web: boolean; ios: boolean };
   /** Path of the private ICS subscription feed (null = disabled). Append to the app origin. */
   calendarFeedPath: string | null;
   capabilities: {

@@ -7,6 +7,7 @@
 #   scripts/local-review.sh ios [iphone|ipad]       build the app and open it signed in
 #                                            WHO=admin, DR_TAB=calendar, DR_PAGE=chats, DR_DEMO=1, SKIP_BUILD=1
 #   scripts/local-review.sh ios-test [iphone|ipad]  tap through chats and the calendar in the app, one device at a time
+#                                            ONLY="testA testB" for some of them
 #   scripts/local-review.sh stop             stop everything
 #   scripts/local-review.sh clean            stop, delete the test data and the simulators it created
 set -euo pipefail
@@ -53,6 +54,8 @@ psql_review() { "$PG_BIN/psql" -q -h 127.0.0.1 -p "$PG_PORT" -U review -d "$DB" 
 allow_sign_in() { psql_review "delete from rate_limits where key like 'login%'"; }
 # Members a test removed or left are back.
 restore_members() { psql_review "update chat_memberships m set status='active' from users u where u.id=m.user_id and m.status in ('left','removed') and u.email like '%@review.example.edu'"; }
+# The account that hasn't seen the first-run tour, again.
+reset_tour() { psql_review "update user_settings s set tour_web_seen_at=null, tour_ios_seen_at=null from users u where u.id=s.user_id and u.email='new@review.example.edu'"; }
 # Simulators of our own. Each one's id is written down when it is created here, and only those are ever
 # used, installed on or deleted: a device that merely has the same name is somebody else's.
 our_simulator() {
@@ -102,6 +105,8 @@ case "${1:-}" in
   e2e)
     need_app
     shift
+    # A run opens about 70 sample workspaces, so a few in an hour would reach the limits.
+    psql_review "delete from rate_limits where key like 'demo:%' or key like 'signup%' or key like 'login%'"
     if [ -z "${PLAYWRIGHT_CHROMIUM_PATH:-}" ]; then
       PLAYWRIGHT_CHROMIUM_PATH="$(find "$HOME/Library/Caches/ms-playwright" -type f -perm +111 \( -name 'Google Chrome for Testing' -o -name Chromium \) 2>/dev/null | sort | tail -1)"
       export PLAYWRIGHT_CHROMIUM_PATH
@@ -137,11 +142,12 @@ case "${1:-}" in
     DEVICE="$(simulator "${2:-iphone}")"
     allow_sign_in
     restore_members
+    reset_tour
     # Also afterwards, so the made-up chat is as it was for checking by hand.
-    trap restore_members EXIT
+    trap "restore_members; reset_tour" EXIT
     install_app "$DEVICE"
     RESULT="$WORK/ios-test-${2:-iphone}-$(date +%H%M%S).xcresult"
-    xcodebuild -quiet -project ios/Checks/ReviewUI/ReviewUI.xcodeproj -scheme ReviewUI -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$WORK/ios-test-build-${2:-iphone}" -resultBundlePath "$RESULT" test && echo "Passed on ${2:-iphone}. Screenshots: $RESULT"
+    xcodebuild -quiet -project ios/Checks/ReviewUI/ReviewUI.xcodeproj -scheme ReviewUI -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath "$WORK/ios-test-build-${2:-iphone}" -resultBundlePath "$RESULT" ${ONLY:+$(printf -- '-only-testing:ReviewUI/ReviewUITests/%s ' $ONLY)} test && echo "Passed on ${2:-iphone}. Screenshots: $RESULT"
     ;;
   stop)
     stop
@@ -156,7 +162,7 @@ case "${1:-}" in
     echo "Deleted the review data."
     ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

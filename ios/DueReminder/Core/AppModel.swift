@@ -188,6 +188,7 @@ final class AppModel {
         me = nil; courses = []; terms = []; presets = []; summary = nil; settings = nil
         school = nil; schoolPresets = []; typicalTerms = []; needsSetup = false
         openTaskId = nil; toast = nil; doneOverrides = [:]; offline = false; chatOpen = false
+        Tour.shared.reset()
         Reminders.shared.clear()
         phase = .signedOut
     }

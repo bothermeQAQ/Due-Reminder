@@ -13,6 +13,7 @@ import { AppDataProvider, useAppData } from "./AppData";
 import { CommandPalette } from "./CommandPalette";
 import { InspectorProvider } from "./Inspector";
 import { QuickAdd } from "./QuickAdd";
+import { TourProvider } from "./Tour";
 
 interface NavItem {
   href: string;
@@ -21,6 +22,8 @@ interface NavItem {
   destination?: AgendaDestination;
   count?: number;
   tone?: "danger";
+  /** What the first-run tour calls it (Tour.tsx). */
+  tour?: string;
 }
 
 function isTyping(e: KeyboardEvent) {
@@ -47,6 +50,7 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
   return (
     <Link
       data-destination={item.destination}
+      data-tour={item.tour}
       href={item.href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
@@ -70,10 +74,10 @@ function Sidebar({ onSearch, onAdd, onNavigate }: { onSearch: () => void; onAdd:
     { href: "/tasks", label: "All tasks", destination: "tasks" },
   ];
   const lower: NavItem[] = [
-    { href: "/review", label: "Review", icon: Inbox, count: (summary?.review ?? 0) + (summary?.conflicts ?? 0) },
-    { href: "/sources", label: "Sources", icon: Waypoints, count: summary?.sourceProblems.length, tone: "danger" },
+    { href: "/review", label: "Review", icon: Inbox, tour: "review", count: (summary?.review ?? 0) + (summary?.conflicts ?? 0) },
+    { href: "/sources", label: "Sources", icon: Waypoints, tour: "sources", count: summary?.sourceProblems.length, tone: "danger" },
     { href: "/notifications", label: "Notifications", icon: Bell, count: summary?.unread },
-    ...(user.isDemo ? [] : [{ href: "/chats", label: "Class chats", icon: MessagesSquare, count: summary?.chatUnread }]),
+    ...(user.isDemo ? [] : [{ href: "/chats", label: "Class chats", icon: MessagesSquare, tour: "chats", count: summary?.chatUnread }]),
     ...(summary?.staffQueue != null ? [{ href: "/admin", label: "Moderation", icon: ShieldCheck, count: summary.staffQueue }] : []),
     { href: "/settings", label: "Settings", icon: Settings },
   ];
@@ -171,7 +175,7 @@ function MobileTabs({ onMore }: { onMore: () => void }) {
             </Link>
           );
         })}
-        <button type="button" onClick={onMore} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-3">
+        <button type="button" data-tour="more" onClick={onMore} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-ink-3">
           <MenuIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
           More
           {attention > 0 && <span className="absolute right-[26%] top-2 h-2 w-2 rounded-full bg-danger" aria-label="Needs attention" />}
@@ -240,6 +244,8 @@ function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The tour covers the page: a search opened now would be under it.
+      if (document.body.classList.contains("driver-active")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPalette((p) => !p);
@@ -330,7 +336,9 @@ export function AppShell({ user, children }: { user: AppUserDTO; children: React
           {/* No Suspense here: the (app) layout renders dynamically, and a boundary would hydrate after
               SWR data arrived (hydration mismatch in the counts). */}
           <InspectorProvider>
-            <Shell>{children}</Shell>
+            <TourProvider>
+              <Shell>{children}</Shell>
+            </TourProvider>
           </InspectorProvider>
         </AppDataProvider>
       </ToastProvider>

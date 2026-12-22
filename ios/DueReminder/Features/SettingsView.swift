@@ -58,6 +58,7 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
             Section {
+                Button("Replay tour") { Tour.shared.replay() }
                 Link("Privacy policy", destination: model.serverURL.appending(path: "privacy"))
                 if model.me?.isDemo == false {
                     Button {

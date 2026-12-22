@@ -55,6 +55,7 @@ export async function getSettings(db: DB, userOrId: User | string): Promise<Sett
     schoolId: s.schoolId,
     canvasDomain: s.canvasDomain,
     onboardedAt: s.onboardedAt?.toISOString() ?? null,
+    tourSeen: { web: !!s.tourWebSeenAt, ios: !!s.tourIosSeenAt },
     calendarFeedPath: s.calendarToken ? `/api/calendar/${s.calendarToken}` : null,
     capabilities: {
       emailConfigured: emailConfigured(),
@@ -95,6 +96,8 @@ export const settingsPatchSchema = z.object({
   canvasDomain: z.string().trim().max(200).nullable().optional(),
   /** true = mark onboarding finished (or skipped). */
   onboarded: z.boolean().optional(),
+  /** The first-run tour ended or was skipped there. */
+  tourSeen: z.enum(["web", "ios"]).optional(),
 });
 
 export async function updateSettings(db: DB, user: User, patch: z.infer<typeof settingsPatchSchema>) {
@@ -124,7 +127,7 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   if (patch.allowAiForGmail && !(patch.allowAiProcessing ?? aiAllowed((await db.select().from(userSettings).where(eq(userSettings.userId, user.id)))[0]))) {
     throw new ApiError(400, "Turn on AI first.");
   }
-  const { name: _n, timezone: _t, onboarded, schoolId, canvasDomain, aiConsentNotice, ...rest } = patch;
+  const { name: _n, timezone: _t, onboarded, tourSeen, schoolId, canvasDomain, aiConsentNotice, ...rest } = patch;
   void aiConsentNotice;
   void _n;
   void _t;
@@ -151,6 +154,7 @@ export async function updateSettings(db: DB, user: User, patch: z.infer<typeof s
   if (canvasDomain !== undefined) set.canvasDomain = canvasDomain === null || canvasDomain === "" ? null : canvasHost(canvasDomain);
   if (rest.reminderOffsets) set.reminderOffsets = [...new Set(rest.reminderOffsets)].sort((a, b) => b - a);
   if (onboarded !== undefined) set.onboardedAt = onboarded ? new Date() : null;
+  if (tourSeen) set[tourSeen === "web" ? "tourWebSeenAt" : "tourIosSeenAt"] = new Date();
   if (Object.keys(set).length) {
     await db.update(userSettings).set({ ...set, updatedAt: new Date() }).where(eq(userSettings.userId, user.id));
   }

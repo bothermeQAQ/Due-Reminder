@@ -41,6 +41,7 @@
     "cheerio": "^1.2.0",
     "chrono-node": "^2.10.3",
     "csv-parse": "^7.0.3",
+    "driver.js": "^1.14.0",
     "drizzle-orm": "^0.45.4",
     "ical.js": "^2.2.1",
     "ipaddr.js": "^2.5.0",

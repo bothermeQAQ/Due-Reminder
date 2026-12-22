@@ -105,6 +105,9 @@ export const userSettings = pgTable("user_settings", {
   canvasDomain: text("canvas_domain"),
   /** Set when the user finishes (or skips) onboarding. */
   onboardedAt: ts("onboarded_at"),
+  /** When the first-run tour ended or was skipped. One each: the web and the iOS app are laid out differently. */
+  tourWebSeenAt: ts("tour_web_seen_at"),
+  tourIosSeenAt: ts("tour_ios_seen_at"),
   /** Secret token for the personal ICS subscription URL (null = disabled). */
   calendarToken: text("calendar_token"),
   updatedAt: updatedAt(),

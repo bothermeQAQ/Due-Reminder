@@ -65,7 +65,7 @@ test("class chat requires approval and clears the open conversation when staff r
   try {
     await db.transaction(async (tx) => {
       await tx.insert(s.users).values(people.map(({ id, email, name }) => ({ id, email, name, emailVerifiedAt: now })));
-      await tx.insert(s.userSettings).values(people.map(({ id }) => ({ userId: id, onboardedAt: now, aiDecisionAt: now })));
+      await tx.insert(s.userSettings).values(people.map(({ id }) => ({ userId: id, onboardedAt: now, aiDecisionAt: now, tourWebSeenAt: now })));
       await tx.insert(s.sessions).values(people.map(({ id, token }) => ({ id: sha256(token), userId: id, expiresAt: expires })));
       await tx.insert(s.staffRoles).values({ userId: staff.id, role: "platform_admin", grantedBy: "cli" });
       await tx.insert(s.chatInstitutions).values({ id: institutionId, name: `Example University ${tag}`, emailDomains: [domain] });

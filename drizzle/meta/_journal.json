@@ -92,6 +92,13 @@
       "when": 1797637927062,
       "tag": "0012_chat_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797903986632,
+      "tag": "0013_first_run_tour",
+      "breakpoints": true
     }
   ]
 }

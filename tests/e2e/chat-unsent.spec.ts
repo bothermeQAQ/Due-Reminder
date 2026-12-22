@@ -21,7 +21,7 @@ async function withChat(run: (x: { origin: string; db: ReturnType<typeof createP
   const now = new Date(), until = new Date(now.getTime() + 60 * 86_400_000);
   try {
     await db.insert(s.users).values(people.map(({ id, email, name }) => ({ id, email, name, emailVerifiedAt: now })));
-    await db.insert(s.userSettings).values(people.map(({ id }) => ({ userId: id, onboardedAt: now, aiDecisionAt: now })));
+    await db.insert(s.userSettings).values(people.map(({ id }) => ({ userId: id, onboardedAt: now, aiDecisionAt: now, tourWebSeenAt: now })));
     await db.insert(s.sessions).values(people.map(({ id, token }) => ({ id: sha256(token), userId: id, expiresAt: until })));
     await db.insert(s.staffRoles).values({ userId: staff.id, role: "platform_admin", grantedBy: "cli" });
     await db.insert(s.chatInstitutions).values({ id: institutionId, name: `Unsent University ${domain}`, emailDomains: [domain] });
