@@ -73,12 +73,13 @@ export function runTour(steps: TourStep[], onEnd: () => void): () => void {
         p.description.replaceChildren(list);
       }
     },
-    // Never flush with the edge of a phone.
+    // Never flush with the edge of a phone, nor past it on a short one.
     onPopoverPositioned: (p) => {
       p.wrapper.style.translate = "none";
       const r = p.wrapper.getBoundingClientRect();
       const dx = r.right > window.innerWidth - 12 ? window.innerWidth - 12 - r.right : r.left < 12 ? 12 - r.left : 0;
-      if (dx) p.wrapper.style.translate = `${dx}px 0`;
+      const dy = r.bottom > window.innerHeight - 8 ? Math.max(8 - r.top, window.innerHeight - 8 - r.bottom) : r.top < 8 ? 8 - r.top : 0;
+      if (dx || dy) p.wrapper.style.translate = `${dx}px ${dy}px`;
     },
     onDestroyed: () => {
       if (stopped) return;

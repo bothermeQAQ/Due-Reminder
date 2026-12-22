@@ -21,6 +21,8 @@ enum DebugLaunch {
     }
     static var tab: String? { env["DR_TAB"] }
     static var page: String? { env["DR_PAGE"] }
+    /// Seconds the first-run tour takes to load, so a UI test can act before it shows, as on a slow connection.
+    static var tourDelay: Double? { env["DR_TOUR_DELAY"].flatMap(Double.init) }
     static var openFirstTask: Bool { env["DR_TASK"] == "first" }
     #else
     static let server: String? = nil

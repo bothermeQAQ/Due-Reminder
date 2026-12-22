@@ -54,6 +54,8 @@ psql_review() { "$PG_BIN/psql" -q -h 127.0.0.1 -p "$PG_PORT" -U review -d "$DB" 
 allow_sign_in() { psql_review "delete from rate_limits where key like 'login%'"; }
 # Members a test removed or left are back.
 restore_members() { psql_review "update chat_memberships m set status='active' from users u where u.id=m.user_id and m.status in ('left','removed') and u.email like '%@review.example.edu'"; }
+# What testLeaveAndRejoin wrote on earlier runs, which would push the seeded messages off the screen.
+clear_test_messages() { psql_review "delete from chat_messages m using users u where u.id=m.author_id and u.email like '%@review.example.edu' and (m.body='Back again' or m.body ~ '^News [0-9A-F]{8}\$')"; }
 # The account that hasn't seen the first-run tour, again.
 reset_tour() { psql_review "update user_settings s set tour_web_seen_at=null, tour_ios_seen_at=null from users u where u.id=s.user_id and u.email='new@review.example.edu'"; }
 # Simulators of our own. Each one's id is written down when it is created here, and only those are ever
@@ -142,6 +144,7 @@ case "${1:-}" in
     DEVICE="$(simulator "${2:-iphone}")"
     allow_sign_in
     restore_members
+    clear_test_messages
     reset_tour
     # Also afterwards, so the made-up chat is as it was for checking by hand.
     trap "restore_members; reset_tour" EXIT

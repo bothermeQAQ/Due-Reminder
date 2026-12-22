@@ -28,6 +28,9 @@ final class Tour {
     /// Where each named place is on screen, in window coordinates.
     var frames: [String: CGRect] = [:]
 
+    /// Today itself is showing, not a page opened from it.
+    var todayOnTop = false
+
     var step: Step? { steps.indices.contains(index) ? steps[index] : nil }
     var isFirst: Bool { index == 0 }
     var isLast: Bool { index == steps.count - 1 }
@@ -94,20 +97,23 @@ private struct TourHost: ViewModifier {
             }
             .onChange(of: tour.replays) { tab = "today" }
             .onChange(of: tour.step) { _, step in if let step { tab = step.tab } }
-            .task(id: Trigger(ready: wanted && tour.step == nil && tab == "today" && scenePhase == .active && model.openTaskId == nil, replays: tour.replays)) {
+            .task(id: Trigger(ready: wanted && tour.step == nil && tab == "today" && tour.todayOnTop && scenePhase == .active && model.openTaskId == nil, replays: tour.replays)) {
                 await startWhenFree()
             }
     }
 
     private func startWhenFree() async {
-        guard wanted, tour.step == nil, tab == "today", scenePhase == .active, let user = model.me else { return }
+        guard wanted, tour.step == nil, tab == "today", tour.todayOnTop, scenePhase == .active, let user = model.me else { return }
         let open: [TaskItem]? = try? await model.api.get("/api/tasks?status=open&sort=due_asc")
         let chats: ChatHome? = user.isDemo ? nil : try? await model.api.get("/api/chats")
+        #if DEBUG
+        if let wait = DebugLaunch.tourDelay { try? await Task.sleep(for: .seconds(wait)) }
+        #endif
         // Never over a sheet, a menu or an alert.
         repeat {
             try? await Task.sleep(for: .milliseconds(700))
             if Task.isCancelled { return }
-        } while Self.covered || tour.frames["add"] == nil
+        } while Self.covered || !tour.todayOnTop || tour.frames["add"] == nil
         guard model.me?.id == user.id, tab == "today" else { return }
         tour.start(Tour.steps(hasTasks: open?.isEmpty == false, canChat: chats.map { $0.ineligible == nil || !$0.rooms.isEmpty } ?? false))
     }

@@ -466,6 +466,8 @@ html[data-chat="open"] #main { padding-top: 0; padding-bottom: 0; }
 .dr-tour .driver-popover-arrow { display: none; }
 .dr-tour .driver-popover-title { font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .dr-tour .driver-popover-description { font-family: inherit; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+/* On a short screen the text scrolls and the buttons stay: 148px is everything else in the bubble. */
+.dr-tour .driver-popover-description { max-height: max(48px, calc(100dvh - 148px)); overflow-y: auto; }
 .dr-tour dl { margin: 0; }
 .dr-tour dt { margin-top: 8px; font-weight: 600; color: var(--ink); }
 .dr-tour dd { margin: 0; }

@@ -23,6 +23,7 @@ struct TodayView: View {
                 AIScopeChoice(label: "All open tasks", scope: .open),
             ], add: horizontalSizeClass == .regular ? { adding = true } : nil)
             .refreshable { await load() }
+            .onChange(of: path.isEmpty, initial: true) { _, top in Tour.shared.todayOnTop = top }
             .task(id: model.revision) { await load() }
             .sheet(isPresented: $adding) { QuickAddSheet().environment(model) }
             .navigationDestination(for: String.self) { route in

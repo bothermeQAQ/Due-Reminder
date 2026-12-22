@@ -84,12 +84,13 @@ export function TourProvider({ children }: { children: ReactNode }) {
     let off = false;
     let stop: (() => void) | null = null;
     const start = async () => {
+      const { runTour, isShown } = await import("@/lib/tour-driver");
+      if (off) return;
+      // Asked after loading, right before it shows: on a slow connection the student may have started something.
       if (busy()) {
         timer = window.setTimeout(start, 800);
         return;
       }
-      const { runTour, isShown } = await import("@/lib/tour-driver");
-      if (off) return;
       window.scrollTo(0, 0);
       const steps = tourSteps({ wide: wide.matches, ...has.current }).filter((s) => isShown(s.target()));
       if (steps.length)

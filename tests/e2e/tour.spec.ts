@@ -139,6 +139,60 @@ test("the tour waits for a task being typed, and starts again where the layout c
   await expectPlaced(page, "add");
 });
 
+test("a tour that loads slowly doesn't interrupt what the student has started since", async ({ page, newcomer }) => {
+  await newcomer();
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let asked = false;
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("driver-popover-next-btn")) {
+      asked = true;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await page.goto("/today");
+  await expect.poll(() => asked).toBe(true);
+  const line = page.locator("#main").getByRole("textbox", { name: "Add a task" });
+  await line.click();
+  await line.pressSequentially("HW 5");
+  release();
+  await page.waitForTimeout(1500);
+  await expect(bubble(page)).toHaveCount(0);
+  await expect(line).toBeFocused();
+  await page.keyboard.press("Escape");
+  // The same with a dialog open.
+  await page.getByRole("button", { name: /^Add a task/ }).filter({ visible: true }).first().click();
+  await expect(page.getByRole("dialog", { name: "Add a task" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(bubble(page)).toHaveCount(0);
+  await page.getByRole("dialog", { name: "Add a task" }).getByRole("button", { name: "Close" }).click();
+  await expect(bubble(page)).toBeVisible();
+});
+
+test("on a short screen every step's buttons can still be reached", async ({ page, newcomer }) => {
+  await page.setViewportSize({ width: 568, height: 220 });
+  await newcomer();
+  await page.goto("/today");
+  for (const n of [1, 2, 3]) {
+    await expect(bubble(page).getByText(`${n} of 3`)).toBeVisible();
+    const button = bubble(page).getByRole("button", { name: n < 3 ? "Next" : "Done" });
+    await expect(async () => {
+      const b = (await bubble(page).boundingBox())!;
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.y + b.height).toBeLessThanOrEqual(220);
+    }).toPass({ timeout: 5000 });
+    if (n === 3) {
+      await bubble(page).getByText("Classmates in the same course").scrollIntoViewIfNeeded();
+      await expect(bubble(page).getByText("Classmates in the same course")).toBeInViewport();
+      await shot(page, `${test.info().project.name}-short`);
+    }
+    await button.click();
+  }
+  await expect(bubble(page)).toHaveCount(0);
+});
+
 test("leaving Today during the tour ends it", async ({ page, newcomer }) => {
   const account = await newcomer();
   await page.goto("/upcoming");

@@ -195,6 +195,19 @@ final class ReviewUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 4))
     }
 
+    /// Opening a page from Today before the tour starts: it waits for the student to come back.
+    /// Left unfinished, and named to run before testTourShowsOnceOnToday, which marks this account's tour as seen.
+    func testTourDefersToAPageOpenedFromToday() {
+        open("new", ["DR_TAB": "today", "DR_TOUR_DELAY": "5"])
+        let link = app.buttons["Connect Canvas"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 20))
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Sources"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 8))
+        app.navigationBars["Sources"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Add a task in one line"].waitForExistence(timeout: 20))
+    }
+
     /// Someone already using the app isn't interrupted, and can open it from Settings and skip it.
     func testTourReplaysFromSettings() {
         open("student", ["DR_TAB": "today"])
